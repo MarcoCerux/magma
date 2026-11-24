@@ -1,0 +1,22 @@
+# Build artifacts (Rust, Foundry, Windows symbols)
+target/
+out/
+cache/
+broadcast/
+*.pdb
+
+# Dependencies & portable local toolchains
+node_modules/
+.tools/
+
+# Runtime logs
+*.log
+*.err.log
+
+# Secrets & local environment overrides
+.env
+.env.local
+.env.*.local
+
+# Untracked local scratch files (preserved on disk, excluded from Git)
+workspace/Nuovo Documento di testo.txt

@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/magma-core",
+    "crates/magma-telemetry",
+    "crates/magma-ledger",
+    "crates/magma-qvac",
+    "crates/magma-worker",
+    "crates/magma-trust-node",
+    "crates/magma-chat",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"

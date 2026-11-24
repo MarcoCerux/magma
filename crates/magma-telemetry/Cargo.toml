@@ -1,0 +1,9 @@
+[package]
+name = "magma-telemetry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Real-time GPU, VRAM, thermal, and AC power telemetry for Magma Worker pre-flight checks"
+
+[dependencies]
+magma-core = { path = "../magma-core" }

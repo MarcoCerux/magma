@@ -1,0 +1,9 @@
+[package]
+name = "magma-qvac"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ComputeBackend trait and HTTP adapter for Tether QVAC local inference runtime"
+
+[dependencies]
+magma-core = { path = "../magma-core" }

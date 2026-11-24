@@ -1,0 +1,15 @@
+{
+  "name": "magma-qvac-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local Tether QVAC AI runtime sidecar for Magma Worker Node",
+  "scripts": {
+    "serve": "qvac serve",
+    "doctor": "qvac doctor --deep"
+  },
+  "dependencies": {
+    "@qvac/cli": "latest",
+    "@qvac/sdk": "latest"
+  }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "magma-worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Magma Worker Node CLI: live GPU Pre-Flight Guard, HITL policy engine, and 10 USDt cottimo simulator"
+
+[dependencies]
+magma-core = { path = "../magma-core" }
+magma-telemetry = { path = "../magma-telemetry" }
+magma-ledger = { path = "../magma-ledger" }
+magma-qvac = { path = "../magma-qvac" }

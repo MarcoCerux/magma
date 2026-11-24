@@ -1,0 +1,8 @@
+[package]
+name = "magma-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Core domain types, Kaizen task state machine, USDt tokenomics, and HITL policy for Magma"
+
+[dependencies]

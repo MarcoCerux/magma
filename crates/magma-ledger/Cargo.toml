@@ -1,0 +1,9 @@
+[package]
+name = "magma-ledger"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "EVM Ledger adapter for MagmaComputeEscrow & MockUSDT (Anvil / Sepolia, BIP-39 compatible with Tether WDK)"
+
+[dependencies]
+magma-core = { path = "../magma-core" }

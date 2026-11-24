@@ -1,0 +1,10 @@
+[package]
+name = "magma-trust-node"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "24/7 Trust Network Server (Trusted Advisor): receives live Worker Hardware Passports and performs Model-Aware Routing"
+
+[dependencies]
+magma-core = { path = "../magma-core" }
+magma-ledger = { path = "../magma-ledger" }

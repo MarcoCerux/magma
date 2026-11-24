@@ -1,0 +1,12 @@
+[package]
+name = "magma-chat"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "End-to-End interactive LLM Chat over Magma (QVAC local GPU + Anvil EVM + 10 USDt Subscription Split)"
+
+[dependencies]
+magma-core = { path = "../magma-core" }
+magma-telemetry = { path = "../magma-telemetry" }
+magma-ledger = { path = "../magma-ledger" }
+magma-qvac = { path = "../magma-qvac" }

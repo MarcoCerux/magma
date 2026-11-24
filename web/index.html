@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magma Console — magma.crypto | Tether QVAC + WDK</title>
+  <style>
+    :root {
+      --bg: #0c0d11;
+      --surface: #14161e;
+      --surface-2: #1c1f2b;
+      --surface-3: #242838;
+      --border: #2a2f42;
+      --text: #f3f4f8;
+      --text-muted: #9aa0b4;
+      --magma: #ff5722;
+      --magma-soft: rgba(255, 87, 34, 0.14);
+      --teal: #00c4a7;
+      --teal-soft: rgba(0, 196, 167, 0.14);
+      --danger: #ff4d6d;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      width: 248px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 14px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 10px 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, #ff5722, #ff8a50);
+      display: grid; place-items: center;
+      font-weight: 900; font-size: 18px; color: #fff;
+      box-shadow: 0 0 18px rgba(255, 87, 34, 0.4);
+    }
+    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: 0.6px; }
+    .brand-sub { font-size: 11px; color: var(--teal); font-family: var(--mono); }
+
+    .nav-btn {
+      width: 100%; background: transparent; border: 1px solid transparent;
+      color: var(--text-muted); padding: 11px 12px; border-radius: 9px;
+      text-align: left; cursor: pointer; font-size: 13.5px; font-weight: 600;
+      display: flex; align-items: center; gap: 10px; margin-bottom: 6px;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: var(--surface-2); color: var(--text); }
+    .nav-btn.active { background: var(--magma-soft); border-color: rgba(255,87,34,0.45); color: #fff; }
+
+    .sidebar-footer {
+      margin-top: auto; padding: 12px; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 10px;
+      font-size: 11.5px; color: var(--text-muted); line-height: 1.5;
+    }
+    .dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--teal); margin-right: 6px; box-shadow: 0 0 8px var(--teal);
+    }
+    .dot.offline { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .topbar {
+      height: 58px; background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 0 22px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .topbar-title { font-weight: 700; font-size: 15px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; font-family: var(--mono);
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .pill.magma { background: var(--magma-soft); border-color: rgba(255,87,34,0.4); color: #ff8a65; }
+    .pill.teal { background: var(--teal-soft); border-color: rgba(0,196,167,0.4); color: var(--teal); }
+
+    .view { display: none; flex: 1; overflow: auto; padding: 18px 22px; }
+    .view.active { display: flex; flex-direction: column; gap: 16px; }
+
+    .chat-layout {
+      display: grid; grid-template-columns: 1fr 315px; gap: 18px; flex: 1; min-height: 0;
+    }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .panel-header {
+      padding: 12px 15px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; background: var(--surface-2); flex-wrap: wrap;
+    }
+    .panel-title { font-size: 13.5px; font-weight: 700; }
+
+    /* Model Info Banner */
+    .model-info-bar {
+      padding: 9px 15px;
+      background: #101219;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .model-desc { flex: 1; min-width: 240px; line-height: 1.4; }
+    .model-desc strong { color: var(--text); }
+    .thinking-sublevel {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface-2); padding: 4px 6px; border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .thinking-sublevel.hidden { display: none; }
+    .sub-pill {
+      padding: 5px 10px; border-radius: 6px; border: none; cursor: pointer;
+      font-size: 11.5px; font-weight: 700; background: transparent; color: var(--text-muted);
+      transition: all 0.15s ease;
+    }
+    .sub-pill.active-fast { background: var(--teal-soft); color: var(--teal); }
+    .sub-pill.active-deep { background: var(--magma-soft); color: #ff8a65; }
+
+    select, input[type="text"] {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 8px 11px; font-family: var(--sans); font-size: 13px; outline: none;
+    }
+    select:focus, input:focus { border-color: var(--magma); }
+
+    .btn {
+      padding: 8px 13px; border-radius: 8px; border: 1px solid transparent;
+      font-weight: 700; font-size: 12.5px; cursor: pointer; transition: all 0.15s ease;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-magma { background: var(--magma); color: #fff; }
+    .btn-magma:hover:not(:disabled) { background: #ff6e40; }
+    .btn-teal { background: var(--teal); color: #081c18; }
+    .btn-teal:hover:not(:disabled) { background: #1de9b6; }
+    .btn-ghost { background: var(--surface-3); color: var(--text); border-color: var(--border); }
+
+    .messages {
+      flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    }
+    .msg {
+      max-width: 88%; padding: 12px 14px; border-radius: 12px;
+      font-size: 13.5px; line-height: 1.55; white-space: pre-wrap;
+    }
+    .msg.user { align-self: flex-end; background: #232738; border: 1px solid #353b54; }
+    .msg.assistant { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); }
+    .msg.system {
+      align-self: center; max-width: 96%;
+      background: rgba(0,196,167,0.08); border: 1px solid rgba(0,196,167,0.3);
+      color: #b2f5ea; font-size: 12px; font-family: var(--mono);
+    }
+    .msg.error {
+      align-self: center; max-width: 96%;
+      background: rgba(255,77,109,0.12); border: 1px solid rgba(255,77,109,0.45);
+      color: #ffb3c1; font-size: 12.5px;
+    }
+    .think-box {
+      margin-bottom: 8px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(255, 87, 34, 0.07); border: 1px solid rgba(255, 87, 34, 0.25);
+      font-size: 12px; color: #c7cbd9;
+    }
+    .think-box summary { cursor: pointer; font-weight: 700; color: #ff8a65; margin-bottom: 4px; }
+    .think-content { font-style: italic; color: var(--text-muted); white-space: pre-wrap; margin-top: 6px; }
+    .msg-meta {
+      margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07);
+      font-size: 11px; font-family: var(--mono); color: var(--text-muted);
+    }
+
+    .chat-input-bar {
+      padding: 12px 14px; border-top: 1px solid var(--border);
+      display: flex; gap: 10px; background: var(--surface-2);
+    }
+    .chat-input-bar input { flex: 1; }
+
+    .side-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+    .stat-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); margin-bottom: 5px; }
+    .stat-value { font-size: 22px; font-weight: 800; font-family: var(--mono); }
+    .stat-value.magma { color: var(--magma); }
+    .stat-value.teal { color: var(--teal); }
+    .stat-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; }
+
+    .bar-track { width: 100%; height: 9px; border-radius: 999px; background: var(--bg); overflow: hidden; margin-top: 8px; border: 1px solid var(--border); }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--teal), var(--magma)); transition: width 0.3s ease; }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+    .chip-list { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+    .chip { padding: 4px 9px; border-radius: 6px; font-size: 11.5px; font-family: var(--mono); background: var(--teal-soft); color: var(--teal); border: 1px solid rgba(0,196,167,0.35); }
+    .chip.excluded { background: rgba(255,255,255,0.04); color: var(--text-muted); border-color: var(--border); text-decoration: line-through; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); background: var(--surface-2); }
+    .mono { font-family: var(--mono); }
+    .delta-pos { color: var(--teal); font-weight: 700; font-family: var(--mono); }
+    .delta-neg { color: #ff8a65; font-weight: 700; font-family: var(--mono); }
+
+    .slider-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .slider-row label { display: flex; justify-content: space-between; font-size: 13px; }
+    input[type="range"] { width: 100%; accent-color: var(--magma); }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; place-items: center; z-index: 50; }
+    .modal-backdrop.open { display: grid; }
+    .modal { width: 460px; max-width: 92vw; background: var(--surface); border: 1px solid var(--magma); border-radius: 14px; padding: 22px; }
+    .modal h3 { font-size: 18px; margin-bottom: 10px; }
+    .modal p { font-size: 13.5px; color: var(--text-muted); line-height: 1.5; margin-bottom: 16px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+    .tx-log { font-family: var(--mono); font-size: 11.5px; color: var(--text-muted); max-height: 155px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .tx-item { padding: 6px 8px; background: var(--bg); border-radius: 6px; border: 1px solid var(--border); word-break: break-all; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">M</div>
+      <div>
+        <div class="brand-title">MAGMA</div>
+        <div class="brand-sub">magma.crypto</div>
+      </div>
+    </div>
+    <button class="nav-btn active" onclick="switchTab('chat', this)">⚡ Chat &amp; Compute Studio</button>
+    <button class="nav-btn" onclick="switchTab('worker', this)">🖥️ Worker GPU &amp; HITL</button>
+    <button class="nav-btn" onclick="switchTab('network', this)">🏦 Trust Network &amp; Staking</button>
+    <div class="sidebar-footer">
+      <div><span id="statusDot" class="dot"></span><strong id="statusNet" data-i18n="status_connecting">Connessione...</strong></div>
+      <div style="margin-top:6px;"><span data-i18n="side_model_label">Modello in VRAM:</span> <strong id="sideModel" style="color:var(--teal)">—</strong></div>
+      <div><span data-i18n="side_ai_label">Motore AI:</span> <strong>Tether QVAC v0.24</strong></div>
+      <div><span data-i18n="side_settle_label">Settlement:</span> <strong>Anvil / WDK mUSDt</strong></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="topbar-title" id="topbarTitle">Chat &amp; Compute Studio</span>
+        <span class="pill teal" data-i18n="stake_pill">Stake: 100,000 mUSDt</span>
+      </div>
+      <div class="topbar-right">
+        <div class="thinking-sublevel" style="padding:3px 4px;">
+          <button id="langIt" class="sub-pill" onclick="setLanguage('it')">🇮🇹 IT</button>
+          <button id="langEn" class="sub-pill" onclick="setLanguage('en')">🇬🇧 EN</button>
+        </div>
+        <span class="pill" id="topGpuPill">GPU: ...</span>
+        <span class="pill magma" id="topCuPill">CU: 10,000 / 10,000</span>
+      </div>
+    </header>
+
+    <!-- TAB 1 -->
+    <section id="tab-chat" class="view active">
+      <div class="chat-layout">
+        <div class="panel">
+          <div class="panel-header">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <select id="modelSelect" onchange="onModelChange()"></select>
+              <select id="workloadSelect">
+                <option value="chat">💬 Chat (1x CU)</option>
+                <option value="code">💻 Coding Agent (5x CU)</option>
+              </select>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button id="btnOpenSession" class="btn btn-magma" onclick="openMagmaSession()">
+                1. Compra Pass 10 mUSDt &amp; Apri Cottimo
+              </button>
+              <button id="btnCloseSession" class="btn btn-teal" onclick="closeMagmaSession()" disabled>
+                2. Chiudi &amp; Liquida
+              </button>
+            </div>
+          </div>
+
+          <!-- Descrizione parlante del modello + Sottolivello Thinking dinamico -->
+          <div class="model-info-bar">
+            <div class="model-desc" id="modelDescText" data-i18n="loading_catalog">Caricamento catalogo modelli...</div>
+            <div id="thinkingControl" class="thinking-sublevel hidden">
+              <span style="font-size:11px; color:var(--text-muted); padding:0 4px;" data-i18n="reasoning_label">Ragionamento:</span>
+              <button id="btnThinkOff" class="sub-pill active-fast" onclick="setThinkingMode(false)">⚡ Fast (No-Think)</button>
+              <button id="btnThinkOn" class="sub-pill" onclick="setThinkingMode(true)">🧠 Deep Thinking</button>
+            </div>
+            <span id="noThinkingBadge" class="pill" style="display:none; font-size:11px;">Modalità Standard</span>
+          </div>
+
+          <div id="chatMessages" class="messages">
+            <div class="msg system" data-i18n="welcome_msg">
+              Benvenuto in Magma Console! Qwen 3 8B è già pronto nella VRAM della tua RTX 3070 in modalità ⚡ Fast (No-Think) con streaming live.
+            </div>
+          </div>
+
+          <div class="chat-input-bar">
+            <input id="chatInput" type="text" placeholder="Scrivi qui (es. Mi traduci 'quanti anni hai' in inglese?)..." disabled onkeydown="if(event.key==='Enter') sendChat()" />
+            <button id="btnSend" class="btn btn-magma" onclick="sendChat()" disabled>Invia</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><span class="panel-title" data-i18n="panel_session">Sessione &amp; Cottimo Kaizen</span></div>
+          <div class="side-body">
+            <div class="stat-box">
+              <div class="stat-label" data-i18n="quota_label">Quota Abbonamento (Starter 10 mUSDt)</div>
+              <div class="stat-value teal" id="cuValue">10,000 CU</div>
+              <div class="bar-track"><div id="cuBar" class="bar-fill" style="width:100%"></div></div>
+              <div class="stat-sub" id="cuSub">0 CU • 0 QVAC</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label" data-i18n="active_task_label">Cottimo Attivo</div>
+              <div class="stat-value magma" id="activeTaskLabel" data-i18n="active_task_none">Nessuno</div>
+              <div class="stat-sub" id="activeWorkerLabel" data-i18n="waiting_routing">In attesa di routing dal Trust Node</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label" data-i18n="econ_title">Economia Pro-Rata + Breakage</div>
+              <div style="font-size:11.5px; line-height:1.65; font-family:var(--mono); margin-top:4px;">
+                <div><strong data-i18n="econ_active">Su CU eseguite:</strong> 80% W / 9% Op / 8% St / 3% Pr</div>
+                <div><strong data-i18n="econ_breakage">Breakage fine mese:</strong> 40% W / 30% St / 27% Op / 3% Pr</div>
+                <div style="color:var(--teal);margin-top:4px;"><span data-i18n="econ_pool">Pool custodito:</span> <strong id="sidePoolVal">—</strong></div>
+              </div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label" data-i18n="tx_log_title">Log Transazioni On-Chain</div>
+              <div id="txLog" class="tx-log"><div class="tx-item" data-tx-empty="1" data-i18n="tx_log_empty">Nessuna transazione ancora inviata.</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2 -->
+    <section id="tab-worker" class="view">
+      <div class="grid-4">
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="w_gpu">GPU Locale Rilevata</div>
+          <div class="stat-value" style="font-size:15px;" id="wGpuName">—</div>
+          <div class="stat-sub" id="wEndpoint">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="w_temp">Temperatura Live</div>
+          <div class="stat-value magma" id="wTemp">— °C</div>
+          <div class="stat-sub" data-i18n="w_temp_sub">Aggiornata live da nvidia-smi</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="w_vram">VRAM Libera</div>
+          <div class="stat-value teal" id="wVram">— MiB</div>
+          <div class="stat-sub" id="wActiveModelSub">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="w_class">Classe Auto-Scoperta</div>
+          <div class="stat-value" style="font-size:18px;" id="wClass">—</div>
+          <div class="stat-sub" id="wSpeed">—</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title" data-i18n="vault_title">💰 Worker Vault — Redeem On-Demand &amp; Auto-Staking Flywheel</span>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button id="btnToggleAutoStake" class="btn btn-ghost" onclick="toggleWorkerAutoStake()">🔥 Auto-Stake: OFF</button>
+            <button class="btn btn-magma" onclick="restakeWorkerVault()" data-i18n="btn_restake">🔥 Converti Vault in Staking</button>
+            <button class="btn btn-teal" onclick="redeemWorkerVault()" data-i18n="btn_redeem">💰 Redeem to Wallet</button>
+          </div>
+        </div>
+        <div class="side-body">
+          <div class="grid-2">
+            <div class="stat-box">
+              <div class="stat-label" data-i18n="vault_redeemable_label">Guadagni Accumulati in Vault (Redeemable subito)</div>
+              <div class="stat-value teal" id="wVaultBal">0.00 mUSDt</div>
+              <div class="stat-sub" data-i18n="vault_redeemable_sub">Zero gas per singolo micro-task: incassi quando vuoi con Redeem.</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label" data-i18n="vault_staked_label">Guadagni del Worker messi in Staking (Real Yield)</div>
+              <div class="stat-value magma" id="wStakedBal">0.00 mUSDt</div>
+              <div class="stat-sub" data-i18n="vault_staked_sub">Lasciandoli nel Trust Network generano yield da Staker (8% attivo + 30% breakage).</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title" data-i18n="passport_title">Passaporto Hardware (Auto-Discovery)</span>
+            <span class="pill teal">Heartbeat Live</span>
+          </div>
+          <div class="side-body">
+            <div>
+              <div class="stat-label" data-i18n="passport_eligible">Modelli QVAC accettati automaticamente dalla tua GPU</div>
+              <div id="wEligibleChips" class="chip-list"></div>
+            </div>
+            <div>
+              <div class="stat-label" data-i18n="passport_excluded">Modelli esclusi automaticamente (Anti-Downgrade / VRAM)</div>
+              <div class="chip-list">
+                <span class="chip excluded">QWEN3_6_35B_A3B (23 GB)</span>
+                <span class="chip excluded">GEMMA4_31B (24 GB)</span>
+                <span class="chip excluded">DEEPSEEK_V4_304B (126 GB)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title" data-i18n="hitl_title">Policy Human-in-the-Loop (HITL)</span>
+            <button class="btn btn-magma" onclick="openHitlModal()" data-i18n="btn_sim_hitl">Simula Offerta &gt; 30 min</button>
+          </div>
+          <div class="side-body">
+            <div class="slider-row">
+              <label><span data-i18n="slider_auto">Auto-Accept sotto durata stimata:</span><strong id="lblAutoMin" class="mono">30 min</strong></label>
+              <input type="range" min="5" max="90" value="30" oninput="document.getElementById('lblAutoMin').textContent=this.value+' min'" />
+            </div>
+            <div class="slider-row">
+              <label><span data-i18n="slider_temp">Soglia termica massima di partenza:</span><strong id="lblMaxTemp" class="mono">74 °C</strong></label>
+              <input type="range" min="60" max="85" value="74" oninput="document.getElementById('lblMaxTemp').textContent=this.value+' °C'" />
+            </div>
+            <div class="stat-box" id="hitlDecisionBanner" data-hitl-default="1" data-i18n="hitl_default_banner" style="font-size:12.5px; color:var(--text-muted);">
+              Le offerte entro la soglia vengono accettate automaticamente se la GPU è fresca e su rete AC. Quelle più lunghe mostrano il consenso umano.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3 -->
+    <section id="tab-network" class="view">
+      <div class="grid-4">
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="net_total_stake">Stake Totale Network</div>
+          <div class="stat-value teal" id="netTotalStake">100,000.00 mUSDt</div>
+          <div class="stat-sub" data-i18n="net_stake_sub">Sale in automatico con Worker Auto-Stake!</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="net_sub_pool">Subscription Pool Custodito</div>
+          <div class="stat-value magma" id="netSubPool">0.00 mUSDt</div>
+          <div class="stat-sub" data-i18n="net_pool_sub">Residuo dei Pass custodito on-chain (non speso)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="net_bounty">Bounty Vault (Useful Work)</div>
+          <div class="stat-value">5,000 mUSDt</div>
+          <div class="stat-sub" data-i18n="net_bounty_sub">Auto-Tapering su domanda organica</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="net_workers">Worker Online</div>
+          <div class="stat-value" id="netWorkersCount">0</div>
+          <div class="stat-sub" data-i18n="net_workers_sub">Breakage fine mese: 40/30/27/3%</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title" data-i18n="balances_title">Saldi On-Chain Live (Anvil EVM • MockUSDT 6 decimali)</span>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-magma" onclick="settleMonthBreakage()" data-i18n="btn_breakage">📅 Simula Fine Mese (Breakage 40/30/27/3%)</button>
+            <button class="btn btn-ghost" onclick="refreshBalances()" data-i18n="btn_refresh">↻ Aggiorna Saldi</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="th_role">Ruolo nella Catena</th>
+              <th data-i18n="th_wallet">Indirizzo Wallet (BIP-39 / WDK)</th>
+              <th data-i18n="th_share">Quota / Regola</th>
+              <th data-i18n="th_balance">Saldo Live On-Chain</th>
+              <th data-i18n="th_delta">Variazione Sessione</th>
+            </tr>
+          </thead>
+          <tbody id="balancesBody">
+            <tr><td colspan="5" style="color:var(--text-muted)" data-i18n="loading_balances">Caricamento saldi da Anvil...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="hitlModal" class="modal-backdrop">
+    <div class="modal">
+      <h3>🔥 Richiesta Consenso HITL — Cottimo Lungo</h3>
+      <p>
+        Il Trust Network <strong>Magma Privacy Pool (Tether Genesis Bounty)</strong> propone un cottimo di fine-tuning LoRA:<br /><br />
+        • <strong>Durata stimata sulla RTX 3070:</strong> ~45 minuti (supera soglia Auto-Accept 30 min)<br />
+        • <strong>Compenso netto Worker:</strong> <span style="color:var(--teal);font-weight:700;">+15.00 mUSDt</span> (20.00 mUSDt/h)<br />
+        • <strong>Impatto PC:</strong> GPU impegnata all'85%, ventole attive, alimentazione AC verificata.
+      </p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" onclick="resolveHitl(false)" data-i18n="btn_reject">Rifiuta</button>
+        <button class="btn btn-magma" onclick="resolveHitl(true)" data-i18n="btn_accept_claim">Accetta &amp; Firma claimTask()</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentLang = 'en';
+    let i18n = {};
+    let currentTab = 'chat';
+    let modelCatalog = [];
+    let activeTaskId = null;
+    let activeModelMultiplier = 4;
+    let thinkingEnabled = false;
+    let remainingCu = 10000;
+    let consumedCu = 0;
+    let totalTokens = 0;
+    let initialBalances = null;
+
+    function t(key) { return i18n[key] || key; }
+    function tf(key, vars = {}) {
+      let s = t(key);
+      for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
+      return s;
+    }
+    function modelName(m, fallback = '') {
+      if (!m) return fallback;
+      return typeof m.name === 'object' ? (m.name[currentLang] || m.name.en || fallback) : (m.name || fallback);
+    }
+
+    function resolveInitialLanguage() {
+      // 1. Direct URL parameter (?lang=it | ?lang=en) wins
+      const urlLang = new URLSearchParams(window.location.search).get('lang');
+      if (urlLang && ['it', 'en'].includes(urlLang.toLowerCase())) return urlLang.toLowerCase();
+      // 2. User saved preference
+      const saved = localStorage.getItem('magma_lang');
+      if (saved && ['it', 'en'].includes(saved)) return saved;
+      // 3. Browser / OS auto-detect
+      const nav = (navigator.language || 'en').toLowerCase();
+      if (nav.startsWith('it')) return 'it';
+      // 4. Universal fallback
+      return 'en';
+    }
+
+    async function setLanguage(lang, updateUrl = true) {
+      currentLang = ['it', 'en'].includes(lang) ? lang : 'en';
+      localStorage.setItem('magma_lang', currentLang);
+      document.documentElement.lang = currentLang;
+      if (updateUrl) {
+        const u = new URL(window.location.href);
+        u.searchParams.set('lang', currentLang);
+        window.history.replaceState({}, '', u.toString());
+      }
+      document.getElementById('langIt').className = 'sub-pill' + (currentLang === 'it' ? ' active-fast' : '');
+      document.getElementById('langEn').className = 'sub-pill' + (currentLang === 'en' ? ' active-fast' : '');
+
+      const res = await fetch(`/locales/${currentLang}.json`);
+      i18n = await res.json();
+      applyTranslations();
+      renderModelSelect();
+      updateCuUi();
+      pollTelemetry();
+      refreshBalances();
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        // Don't overwrite dynamic states that have already changed
+        if (el.id === 'activeTaskLabel' && activeTaskId) return;
+        if (el.id === 'activeWorkerLabel' && activeTaskId) return;
+        if (el.id === 'statusNet' && !el.textContent.includes('...')) return;
+        if (el.id === 'hitlDecisionBanner' && el.getAttribute('data-hitl-default') !== '1') return;
+        if (el.classList.contains('msg') && document.querySelectorAll('#chatMessages .msg').length > 1) return;
+        if (key && i18n[key]) el.textContent = i18n[key];
+      });
+
+      const navBtns = document.querySelectorAll('.nav-btn');
+      if (navBtns[0]) navBtns[0].textContent = t('nav_chat');
+      if (navBtns[1]) navBtns[1].textContent = t('nav_worker');
+      if (navBtns[2]) navBtns[2].textContent = t('nav_network');
+
+      const titleMap = { chat: t('title_chat'), worker: t('title_worker'), network: t('title_network') };
+      document.getElementById('topbarTitle').textContent = titleMap[currentTab] || t('title_chat');
+
+      const wl = document.getElementById('workloadSelect');
+      if (wl && wl.options.length >= 2) {
+        wl.options[0].textContent = t('workload_chat');
+        wl.options[1].textContent = t('workload_code');
+      }
+      document.getElementById('btnOpenSession').textContent = activeTaskId
+        ? tf('btn_task_active', { id: activeTaskId })
+        : t('btn_open');
+      if (activeTaskId) {
+        document.getElementById('activeTaskLabel').textContent = t('task_label_prefix') + activeTaskId;
+      }
+      document.getElementById('btnCloseSession').textContent = t('btn_close');
+      document.getElementById('btnSend').textContent = t('btn_send');
+      document.getElementById('chatInput').placeholder = t('chat_placeholder');
+      document.getElementById('btnThinkOff').textContent = t('think_fast');
+      document.getElementById('btnThinkOn').textContent = t('think_deep');
+      document.getElementById('noThinkingBadge').textContent = t('standard_mode');
+
+      const modalH3 = document.querySelector('#hitlModal h3');
+      const modalP = document.querySelector('#hitlModal p');
+      if (modalH3) modalH3.textContent = t('modal_hitl_title');
+      if (modalP) modalP.innerHTML = t('modal_hitl_body');
+    }
+
+    function fmtUsdt(micro) { return (micro / 1_000_000).toFixed(2) + " mUSDt"; }
+
+    function switchTab(id, btn) {
+      currentTab = id;
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+      const titles = { chat: t('title_chat'), worker: t('title_worker'), network: t('title_network') };
+      document.getElementById('topbarTitle').textContent = titles[id];
+      if (id === 'network') refreshBalances();
+    }
+
+    async function loadCatalog() {
+      const res = await fetch('/models');
+      const data = await res.json();
+      modelCatalog = data.models || [];
+      window.__defaultActiveModel = data.active_model;
+      renderModelSelect();
+    }
+
+    function renderModelSelect() {
+      if (!modelCatalog.length) return;
+      const sel = document.getElementById('modelSelect');
+      const prevVal = sel.value || window.__defaultActiveModel;
+      sel.innerHTML = '';
+      for (const m of modelCatalog) {
+        const opt = document.createElement('option');
+        const mName = typeof m.name === 'object' ? (m.name[currentLang] || m.name.en) : m.name;
+        opt.value = m.id;
+        opt.textContent = `${mName}  —  ${m.classLabel} (${m.vramLabel})${m.supportsThinking ? ' 🧠' : ''}`;
+        if (m.id === prevVal) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      onModelChange();
+    }
+
+    function onModelChange() {
+      const id = document.getElementById('modelSelect').value;
+      const m = modelCatalog.find(x => x.id === id);
+      if (!m) return;
+      const mName = typeof m.name === 'object' ? (m.name[currentLang] || m.name.en) : m.name;
+      const mDesc = typeof m.description === 'object' ? (m.description[currentLang] || m.description.en) : m.description;
+      document.getElementById('modelDescText').innerHTML =
+        `<strong>${mName}</strong> (${m.classLabel} • ${m.vramLabel}): ${mDesc}`;
+
+      const ctrl = document.getElementById('thinkingControl');
+      const noBadge = document.getElementById('noThinkingBadge');
+      if (m.supportsThinking) {
+        ctrl.classList.remove('hidden');
+        noBadge.style.display = 'none';
+      } else {
+        ctrl.classList.add('hidden');
+        noBadge.style.display = 'inline-flex';
+        thinkingEnabled = false;
+      }
+    }
+
+    function setThinkingMode(enabled) {
+      thinkingEnabled = enabled;
+      document.getElementById('btnThinkOff').className = 'sub-pill' + (!enabled ? ' active-fast' : '');
+      document.getElementById('btnThinkOn').className = 'sub-pill' + (enabled ? ' active-deep' : '');
+    }
+
+    function appendMsg(role, text, meta = '') {
+      const box = document.getElementById('chatMessages');
+      const el = document.createElement('div');
+      el.className = 'msg ' + role;
+      el.textContent = text;
+      if (meta) {
+        const m = document.createElement('div');
+        m.className = 'msg-meta';
+        m.textContent = meta;
+        el.appendChild(m);
+      }
+      box.appendChild(el);
+      box.scrollTop = box.scrollHeight;
+      return el;
+    }
+
+    function logTx(label, hash) {
+      const box = document.getElementById('txLog');
+      if (box.children.length === 1 && box.children[0].getAttribute('data-tx-empty') === '1') box.innerHTML = '';
+      const div = document.createElement('div');
+      div.className = 'tx-item';
+      div.innerHTML = `<strong style="color:var(--teal)">${label}</strong><br/>${hash}`;
+      box.prepend(div);
+    }
+
+    function updateCuUi() {
+      const loc = currentLang === 'it' ? 'it-IT' : 'en-US';
+      const pct = Math.max(0, Math.min(100, (remainingCu / 10000) * 100));
+      document.getElementById('cuValue').textContent = remainingCu.toLocaleString(loc) + ' CU';
+      document.getElementById('topCuPill').textContent = `CU: ${remainingCu.toLocaleString(loc)} / ${(10000).toLocaleString(loc)}`;
+      document.getElementById('cuBar').style.width = pct + '%';
+      document.getElementById('cuSub').textContent = tf('cu_sub_fmt', {
+        consumed: consumedCu.toLocaleString(loc),
+        tokens: totalTokens
+      });
+    }
+
+    async function openMagmaSession() {
+      const modelId = document.getElementById('modelSelect').value;
+      const modelMeta = modelCatalog.find(x => x.id === modelId);
+      const mLabel = modelName(modelMeta, modelId);
+      const btnOpen = document.getElementById('btnOpenSession');
+      btnOpen.disabled = true;
+      btnOpen.textContent = t('btn_opening');
+
+      try {
+        const routeRes = await fetch('/route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: modelId })
+        });
+        const routeData = await routeRes.json();
+        if (!routeRes.ok || !routeData.routed) {
+          appendMsg('error', `${t('anti_downgrade_prefix')} (HTTP ${routeRes.status}): ${routeData.reason}`);
+          btnOpen.disabled = false;
+          btnOpen.textContent = t('btn_open');
+          return;
+        }
+
+        const subRes = await fetch('/subscribe', { method: 'POST' });
+        const subData = await subRes.json();
+        if (!subRes.ok || !subData.ok) throw new Error(subData.error || 'Subscribe failed');
+        logTx('subscribe(10 mUSDt)', subData.tx_subscribe);
+
+        appendMsg('system', tf('msg_preparing', { model: mLabel }));
+        const openRes = await fetch('/session/open', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: modelId, reward_usdt: 10000000 })
+        });
+        const openData = await openRes.json();
+        if (!openRes.ok || !openData.ok) throw new Error(openData.reason || openData.error);
+
+        activeTaskId = openData.task_id;
+        activeModelMultiplier = modelMeta ? modelMeta.mult : 1;
+        remainingCu = 10000;
+        consumedCu = 0;
+        totalTokens = 0;
+        updateCuUi();
+
+        logTx(`dispatchTask(#${activeTaskId})`, openData.tx_dispatch);
+        logTx(`claimTask(#${activeTaskId})`, openData.tx_claim);
+
+        document.getElementById('activeTaskLabel').textContent = t('task_label_prefix') + activeTaskId;
+        document.getElementById('activeWorkerLabel').textContent = `${openData.gpu} • ${mLabel}`;
+        document.getElementById('btnCloseSession').disabled = false;
+        document.getElementById('chatInput').disabled = false;
+        document.getElementById('btnSend').disabled = false;
+        document.getElementById('chatInput').focus();
+
+        const modeTxt = (modelMeta?.supportsThinking)
+          ? (thinkingEnabled ? t('think_deep') : t('think_fast'))
+          : t('standard_mode');
+        appendMsg('system', tf('msg_pass_ready', { id: activeTaskId, model: mLabel, mode: modeTxt }));
+        await refreshBalances();
+      } catch (err) {
+        appendMsg('error', `${t('err_prefix')} ${err.message}`);
+        btnOpen.disabled = false;
+      } finally {
+        btnOpen.textContent = activeTaskId ? tf('btn_task_active', { id: activeTaskId }) : t('btn_open');
+      }
+    }
+
+    async function sendChat() {
+      if (!activeTaskId) return;
+      const input = document.getElementById('chatInput');
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      const mode = document.getElementById('workloadSelect').value;
+      const weight = mode === 'code' ? 5 : 1;
+      const label = (mode === 'code' ? 'Coding (5x)' : 'Chat (1x)') + (thinkingEnabled ? ' • 🧠 Thinking' : ' • ⚡ Fast');
+
+      input.value = '';
+      input.disabled = true;
+      document.getElementById('btnSend').disabled = true;
+      appendMsg('user', prompt, label);
+
+      const box = document.getElementById('chatMessages');
+      const bubble = document.createElement('div');
+      bubble.className = 'msg assistant';
+
+      let thinkDetails = null;
+      let thinkPre = null;
+      if (thinkingEnabled) {
+        thinkDetails = document.createElement('details');
+        thinkDetails.className = 'think-box';
+        thinkDetails.open = true;
+        const sum = document.createElement('summary');
+        sum.textContent = t('think_running');
+        thinkPre = document.createElement('div');
+        thinkPre.className = 'think-content';
+        thinkDetails.appendChild(sum);
+        thinkDetails.appendChild(thinkPre);
+        bubble.appendChild(thinkDetails);
+      }
+
+      const contentDiv = document.createElement('div');
+      contentDiv.textContent = '▌';
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'msg-meta';
+      metaDiv.textContent = t('generating_live');
+      bubble.appendChild(contentDiv);
+      bubble.appendChild(metaDiv);
+      box.appendChild(bubble);
+      box.scrollTop = box.scrollHeight;
+
+      try {
+        const res = await fetch('/session/chat/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            task_id: activeTaskId,
+            system: t('llm_system_prompt'),
+            prompt,
+            thinking: thinkingEnabled
+          })
+        });
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let fullText = '';
+        let fullThink = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            if (!line.trim()) continue;
+            const ev = JSON.parse(line);
+            if (ev.type === 'thinking' && thinkPre) {
+              fullThink += ev.text;
+              thinkPre.textContent = fullThink;
+              box.scrollTop = box.scrollHeight;
+            } else if (ev.type === 'content') {
+              fullText += ev.text;
+              contentDiv.textContent = fullText + '▌';
+              box.scrollTop = box.scrollHeight;
+            } else if (ev.type === 'done') {
+              contentDiv.textContent = fullText.trim() || t('empty_reply');
+              if (thinkDetails) {
+                thinkDetails.open = false;
+                thinkDetails.querySelector('summary').textContent = t('think_done');
+              }
+              const tok = Number(ev.total_tokens || 1);
+              const cuCost = tok * weight * activeModelMultiplier;
+              totalTokens += tok;
+              consumedCu += cuCost;
+              remainingCu = Math.max(0, remainingCu - cuCost);
+              updateCuUi();
+              const speedStr = ev.tok_per_sec ? ` • ${ev.tok_per_sec} tok/s` : '';
+              metaDiv.textContent = `${ev.model} • ${ev.elapsed_ms} ms${speedStr} • GPU ${ev.gpu_temp_c}°C • ${tok} tok × ${weight}x × ${activeModelMultiplier}x = -${cuCost} CU`;
+            } else if (ev.type === 'error') {
+              throw new Error(ev.error);
+            }
+          }
+        }
+      } catch (err) {
+        contentDiv.textContent = `${t('err_inference')} ${err.message}`;
+        metaDiv.textContent = t('err_failed');
+      } finally {
+        input.disabled = false;
+        document.getElementById('btnSend').disabled = false;
+        input.focus();
+      }
+    }
+
+    async function closeMagmaSession() {
+      if (!activeTaskId) return;
+      const btnClose = document.getElementById('btnCloseSession');
+      btnClose.disabled = true;
+      btnClose.textContent = t('btn_closing');
+      try {
+        const closeRes = await fetch('/session/close', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ task_id: activeTaskId, consumed_cu: consumedCu || 100 })
+        });
+        const closeData = await closeRes.json();
+        if (!closeRes.ok || !closeData.settled) throw new Error(closeData.error || 'Settlement failed');
+
+        logTx(`submitResult(#${activeTaskId})`, closeData.tx_submit);
+        logTx(`settleProRata(${fmtUsdt(closeData.pro_rata_micro_usdt)})`, closeData.tx_settle);
+        await fetch('/claim-all', { method: 'POST' });
+
+        const workerCredit = Math.floor((closeData.pro_rata_micro_usdt * 8000) / 10000);
+        const keptInPool = 10000000 - closeData.pro_rata_micro_usdt;
+        appendMsg('system', tf('msg_settled_summary', {
+          id: activeTaskId,
+          cu: closeData.consumed_cu,
+          proRata: fmtUsdt(closeData.pro_rata_micro_usdt),
+          workerCredit: fmtUsdt(workerCredit),
+          kept: fmtUsdt(keptInPool)
+        }));
+
+        activeTaskId = null;
+        document.getElementById('activeTaskLabel').textContent = t('active_task_settled');
+        document.getElementById('btnOpenSession').disabled = false;
+        document.getElementById('btnOpenSession').textContent = t('btn_open');
+        document.getElementById('chatInput').disabled = true;
+        document.getElementById('btnSend').disabled = true;
+        await refreshBalances();
+      } catch (err) {
+        appendMsg('error', `${t('err_settlement')} ${err.message}`);
+        btnClose.disabled = false;
+      } finally {
+        btnClose.textContent = t('btn_close');
+      }
+    }
+
+    async function pollTelemetry() {
+      try {
+        const [hRes, wRes] = await Promise.all([fetch('/health'), fetch('/workers')]);
+        const h = await hRes.json();
+        const workers = await wRes.json();
+        document.getElementById('statusDot').className = 'dot';
+        document.getElementById('statusNet').textContent = `${h.network} (${h.workers_online} online)`;
+        document.getElementById('sideModel').textContent = h.active_model || '—';
+        document.getElementById('netWorkersCount').textContent = h.workers_online;
+
+        if (workers.length > 0) {
+          const w = workers[0];
+          document.getElementById('topGpuPill').textContent = `RTX 3070 • ${w.temp_c}°C • ${w.vram_free_mib} MiB`;
+          document.getElementById('wGpuName').textContent = w.gpu;
+          document.getElementById('wEndpoint').textContent = `${w.endpoint} • ${w.worker.slice(0,10)}...`;
+          document.getElementById('wTemp').textContent = `${w.temp_c} °C`;
+          document.getElementById('wVram').textContent = `${w.vram_free_mib} MiB`;
+          document.getElementById('wActiveModelSub').textContent = `${t('in_vram_prefix')} ${w.active_model}`;
+          document.getElementById('wClass').textContent = w.max_class;
+          document.getElementById('wSpeed').textContent = `${w.tok_per_sec} ${t('w_speed_suffix')}`;
+          const chips = document.getElementById('wEligibleChips');
+          chips.innerHTML = '';
+          (w.eligible_models || []).forEach(m => {
+            const s = document.createElement('span');
+            s.className = 'chip';
+            s.textContent = m;
+            chips.appendChild(s);
+          });
+        }
+      } catch {
+        document.getElementById('statusDot').className = 'dot offline';
+        document.getElementById('statusNet').textContent = t('status_offline');
+      }
+    }
+
+    let workerAutoStakeOn = false;
+
+    async function refreshBalances() {
+      try {
+        const res = await fetch('/balances');
+        const b = await res.json();
+        if (!b.ok) return;
+        if (!initialBalances) initialBalances = { ...b };
+
+        workerAutoStakeOn = Boolean(b.worker_auto_stake);
+        document.getElementById('wVaultBal').textContent = fmtUsdt(b.worker_vault || 0);
+        document.getElementById('wStakedBal').textContent = fmtUsdt(b.worker_staked || 0);
+        document.getElementById('netSubPool').textContent = fmtUsdt(b.subscription_pool || 0);
+        document.getElementById('sidePoolVal').textContent = fmtUsdt(b.subscription_pool || 0);
+        document.getElementById('netTotalStake').textContent = fmtUsdt(b.total_network_stake || 0);
+        const btnAuto = document.getElementById('btnToggleAutoStake');
+        btnAuto.textContent = workerAutoStakeOn ? '🔥 Auto-Stake: ON' : '🔥 Auto-Stake: OFF';
+        btnAuto.className = workerAutoStakeOn ? 'btn btn-teal' : 'btn btn-ghost';
+
+        const rows = [
+          { name: t('role_client'), addr: b.client_addr, share: t('share_client'), val: b.client, init: initialBalances.client },
+          { name: t('role_worker'), addr: b.worker_addr, share: t('share_worker'), val: b.worker, init: initialBalances.worker },
+          { name: t('role_operator'), addr: b.operator_addr, share: t('share_operator'), val: b.operator, init: initialBalances.operator },
+          { name: t('role_staker'), addr: b.staker_addr, share: t('share_staker'), val: b.staker, init: initialBalances.staker },
+          { name: t('role_treasury'), addr: b.treasury_addr, share: t('share_treasury'), val: b.treasury, init: initialBalances.treasury },
+        ];
+        document.getElementById('balancesBody').innerHTML = rows.map(r => {
+          const delta = r.val - r.init;
+          const deltaStr = delta === 0
+            ? '<span class="mono" style="color:var(--text-muted)">0.00 mUSDt</span>'
+            : delta > 0
+              ? `<span class="delta-pos">+${fmtUsdt(delta)}</span>`
+              : `<span class="delta-neg">${fmtUsdt(delta)}</span>`;
+          return `<tr>
+            <td><strong>${r.name}</strong></td>
+            <td class="mono" style="font-size:11.5px;color:var(--text-muted)">${r.addr}</td>
+            <td class="mono">${r.share}</td>
+            <td class="mono"><strong>${fmtUsdt(r.val)}</strong></td>
+            <td>${deltaStr}</td>
+          </tr>`;
+        }).join('');
+      } catch {}
+    }
+
+    async function redeemWorkerVault() {
+      const res = await fetch('/worker/redeem', { method: 'POST' });
+      const d = await res.json();
+      if (!res.ok || !d.ok) { alert(d.error || t('err_vault_empty')); return; }
+      logTx('redeemWorkerEarnings()', d.tx);
+      await refreshBalances();
+      alert(t('alert_redeem_ok'));
+    }
+
+    async function restakeWorkerVault() {
+      const res = await fetch('/worker/restake', { method: 'POST' });
+      const d = await res.json();
+      if (!res.ok || !d.ok) { alert(d.error || t('err_vault_empty')); return; }
+      logTx(`restake(${fmtUsdt(d.amount)})`, d.tx);
+      await refreshBalances();
+      alert(tf('alert_restake_ok', { amount: fmtUsdt(d.amount) }));
+    }
+
+    async function toggleWorkerAutoStake() {
+      const next = !workerAutoStakeOn;
+      const res = await fetch('/worker/autostake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: next })
+      });
+      const d = await res.json();
+      if (d.ok) {
+        logTx(`setAutoStake(${next})`, d.tx);
+        await refreshBalances();
+      }
+    }
+
+    async function settleMonthBreakage() {
+      const res = await fetch('/epoch/breakage', { method: 'POST' });
+      const d = await res.json();
+      if (!res.ok || !d.ok) { alert(d.error || t('err_pool_empty')); return; }
+      logTx(`epochBreakage(${fmtUsdt(d.breakage_settled)})`, d.tx);
+      await refreshBalances();
+      alert(tf('alert_breakage_ok', { amount: fmtUsdt(d.breakage_settled) }));
+    }
+
+    function openHitlModal() { document.getElementById('hitlModal').classList.add('open'); }
+    function resolveHitl(accepted) {
+      document.getElementById('hitlModal').classList.remove('open');
+      const banner = document.getElementById('hitlDecisionBanner');
+      banner.setAttribute('data-hitl-default', '0');
+      banner.innerHTML = accepted ? t('hitl_accepted') : t('hitl_rejected');
+    }
+
+    (async () => {
+      await loadCatalog();
+      await setLanguage(resolveInitialLanguage(), false);
+      pollTelemetry();
+      refreshBalances();
+      setInterval(pollTelemetry, 4000);
+    })();
+  </script>
+</body>
+</html>
