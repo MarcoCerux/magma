@@ -1,5 +1,5 @@
 # LIVING ROADMAP — Magma (`magma.crypto`)
-*Ultimo aggiornamento: 2026-11-24 | Versione Core: `v0.1.1` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
+*Ultimo aggiornamento: 2026-11-24 | Versione Core: `v0.2.0-beta` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
 
 ---
 
@@ -8,10 +8,10 @@
 - **Metriche di Guardrail (Qualità & Economia):**
   - *Task Completion & Verification Rate:* $\ge 98\%$ dei cottimi presi in carico (*claimed*) chiusi entro la deadline senza slashing.
   - *Thermal & Hardware Safety Compliance:* $100\%$ di rispetto soglie pre-flight (`VRAM libera >= 1.15x`, `T_GPU <= 78°C`, blocco Anti-Model-Downgrade attivo).
-  - *Zero Hardcoded Secrets & Regression Pass Rate:* $100\%$ suite QA (`19 Rust + 6 Foundry + 3 Node + 114 i18n`) verde prima di ogni rilascio.
+  - *Zero Hardcoded Secrets & Regression Pass Rate:* $100\%$ suite QA (`20 Rust + 8 Foundry + Node syntax + 114 i18n`) verde prima di ogni rilascio.
 - **Target Progressivi:**
   - **Baseline MVP (`v0.1.1` — Locale Anvil, Stabilizzata ✅):** `10.000 CU/settimana` su singolo nodo RTX 3070 (`internal-staging`), 100% flusso E2E QVAC + Escrow verificato, 0 segreti hardcoded.
-  - **Target Beta Testnet (`v0.2.0-beta` — Q1):** `>= 250.000 CU/settimana` su Testnet EVM pubblica (Sepolia / Plasma / Arbitrum Sepolia) con `>= 5 Worker indipendenti` non-custodial WDK e `>= 2 Trust Network` attivi.
+  - **Target Beta Testnet (`v0.2.0-beta` — Sepolia Live ✅, Scale-Out in Corso):** `>= 250.000 CU/settimana` su Testnet EVM pubblica (Sepolia / Plasma / Arbitrum Sepolia) con `>= 5 Worker indipendenti` non-custodial WDK e `>= 2 Trust Network` attivi.
   - **Target Pilot Produzione (`v0.3.0-pilot` — Q2):** `>= 1.000.000 CU/settimana` liquidate in USDt reali con retention settimanale Worker $\ge 70\%$ e $0$ incidenti di sicurezza/downgrade.
 
 ---
@@ -20,11 +20,11 @@
 
 | ID | Obiettivo / Outcome | Origine (Discovery / VoC / Strategy) | Kaizen Collegati | Stato |
 |---|---|---|---|---|
-| **RM-03** | **Real Tether WDK Non-Custodial Wallet & Testnet EVM Settlement:** abilitare generazione wallet BIP-39 compatibile tra Node (`@tetherto/wdk-wallet-evm`) e Rust (`magma-ledger`), firma non-custodial, hardening `SafeERC20` e deploy verificato di `MagmaComputeEscrow` + `MockUSDT` su Testnet EVM pubblica (Sepolia / Plasma / Arbitrum Sepolia). | Roadmap Strategica & Architettura Non-Custodial | `KZ-005`, `KZ-006` | **Pronto — In attesa via libera Founder** |
+| **RM-04** | **Multi-Worker P2P Discovery, Distributed Trust Node & Anti-Sybil Telemetry:** passare dal singolo worker locale a una rete multi-worker gestita da `magma-trust-node` con discovery P2P/heartbeat firmati, verifica deterministica anti-downgrade (spot-check su seed/logprobs) e protezione Anti-Sybil sulla telemetria hardware. | Roadmap Strategica & Scale-Out Architetturale | `KZ-007` *(in definizione)* | **Pronto — In attesa via libera Founder** |
 
 ### Ipotesi di Valore (NOW)
-- **RM-03 (JTBD Trust & Non-Custodial):** *Come Worker o Cliente AI, voglio possedere le mie chiavi BIP-39 e verificare ogni accredito USDt su un block explorer pubblico per fidarmi del cottimo senza intermediari custodiali.*
-- **Rischi & Dipendenze:** Medio — Prerequisiti `RM-02` (`.env` e feature flag dinamici) **completati in `v0.1.1`**; dipendenze residue: stabilità SDK `@tetherto/wdk-wallet-evm` e faucet gas Sepolia.
+- **RM-04 (JTBD Orchestrazione & Integrità Rete):** *Come Trusted Advisor (Operatore H24), voglio orchestrare più GPU eterogenee (`Class S/M/L`) con verifica crittografica dell'hardware e dei risultati per proteggere il mio Self-Bond first-loss e garantire SLA reali.*
+- **Rischi & Dipendenze:** **Alto** — Prerequisiti `RM-03` (WDK non-custodial BIP-39 & Settlement Sepolia live) **completati in `v0.2.0-beta`**; rischi principali: complessità NAT traversal / P2P, latenza spot-check e attacchi Sybil/spoofing `nvidia-smi`.
 
 ---
 
@@ -32,7 +32,6 @@
 
 | ID | Obiettivo / Outcome | Ipotesi di Valore (JTBD) | Kaizen Collegati | Rischio / Dipendenze |
 |---|---|---|---|---|
-| **RM-04** | **Multi-Worker P2P Discovery, Distributed Trust Node & Anti-Sybil Telemetry:** passare dal singolo worker locale a una rete multi-worker gestita da `magma-trust-node` con discovery P2P/heartbeat firmati, verifica deterministica anti-downgrade (spot-check su seed/logprobs) e protezione Anti-Sybil sulla telemetria hardware. | *Come Trusted Advisor (Operatore H24), voglio orchestrare più GPU eterogenee (`Class S/M/L`) con verifica crittografica dell'hardware e dei risultati per proteggere il mio Self-Bond first-loss e garantire SLA reali.* | `KZ-007` *(in definizione)* | **Alto** — Complessità di rete (NAT traversal / P2P), latenza spot-check e attacchi Sybil/spoofing `nvidia-smi`. |
 | **RM-05** | **Packaging Produzione Windows/Linux & Pilot Onboarding:** rilasciare binari nativi firmati (`Code Signing` per `magma-worker` e `magma-trust-node` con zero falsi positivi AV/Norton su Windows), meccanismo di Auto-Updater sicuro e onboarding guidato per i primi 5–10 Worker pilota. | *Come possessore di GPU consumer/workstation, voglio installare e avviare il nodo Magma in < 3 minuti senza blocchi antivirus né setup manuale CLI, impostando la mia policy HITL in totale sicurezza termica.* | *(Da pianificare post RM-04)* | **Medio** — Certificato EV/OV Code Signing Windows, pipeline CI/CD cross-platform e firma checksum rilasci. |
 
 ---
@@ -53,3 +52,4 @@
 |---|---|---|---|
 | **RM-01** | **Baseline Audit, Governance Multi-Agent & Git Versioning dell'MVP:** mappatura completa architettura/CMDB/roadmap, repository Git pulito con tag baseline e script QA regression one-command. | `KZ-001`, `KZ-002` | **Completato ✅ (`v0.1.1`)** — QA Gate PASS (`19/19 Rust`, `6/6 Foundry`, `3/3 Node`, `114/114 i18n`). |
 | **RM-02** | **Stabilizzazione & Feature Flag Enforcement per Multi-Client Readiness:** caricamento dinamico Feature Flag da `CLIENT_CONFIG_MATRIX.yaml`, esternalizzazione segreti/RPC via `.env`, metering CU server-side e pin versioni `@qvac/sdk`. | `KZ-003`, `KZ-004` | **Completato ✅ (`v0.1.1`)** — QA Gate PASS (`0 hardcoded secrets`, multi-profile verified). |
+| **RM-03** | **Real Tether WDK Non-Custodial Wallet & Testnet EVM Settlement:** integrazione `@tetherto/wdk-wallet-evm` BIP-39 allineata a `magma-ledger` Rust, hardening `SafeERC20` e deploy live verificato su Ethereum Sepolia. | `KZ-005`, `KZ-006` | **Completato ✅ (`v0.2.0-beta`)** — Sepolia live (`MockUSDT 0x73d0b9...`, `MagmaComputeEscrow 0x94ee3f...`, E2E WDK Settle TX `0x092632...`, `20/20 Rust`, `8/8 Foundry`). |

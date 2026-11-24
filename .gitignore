@@ -15,8 +15,8 @@ node_modules/
 
 # Secrets & local environment overrides
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # Untracked local scratch files (preserved on disk, excluded from Git)
 workspace/Nuovo Documento di testo.txt

@@ -28,24 +28,58 @@ import {
   loadClientConfig,
   loadDotEnv,
   loadRuntimeAccounts,
+  resolveEnvFilePath,
 } from './config-loader.mjs';
+import {
+  deriveWdkAddresses,
+  wdkCallContract,
+  wdkKeccak,
+  wdkSendContractTx,
+} from './wdk-wallet.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const HTML_PATH = path.join(ROOT, 'web', 'index.html');
 
-// Load .env (without overwriting shell env), CMDB feature flags, and required runtime accounts fail-fast
-loadDotEnv(path.join(ROOT, '.env'));
+// Load .env (or MAGMA_ENV_FILE, e.g. .env.sepolia), CMDB feature flags, and runtime accounts fail-fast
+loadDotEnv(resolveEnvFilePath(ROOT, process.env));
 const clientConfig = loadClientConfig({
   matrixPath: path.join(ROOT, 'workspace', 'CLIENT_CONFIG_MATRIX.yaml'),
   profileName: process.env.MAGMA_CLIENT_PROFILE,
 });
-const ACCOUNTS = loadRuntimeAccounts(process.env);
+const wdkEnabled = clientConfig.isFeatureEnabled('ff_real_wdk_wallet');
+const ACCOUNTS = loadRuntimeAccounts(process.env, { wdkEnabled });
+
+const ROLE_ADDRESSES = wdkEnabled
+  ? (() => {
+      // Populated via top-level await immediately below
+      return { governance: '', operator: '', staker: '', worker: '', client: '' };
+    })()
+  : {
+      governance: ACCOUNTS.GOV_ADDR,
+      operator: ACCOUNTS.OPERATOR_ADDR,
+      staker: ACCOUNTS.STAKER_ADDR,
+      worker: ACCOUNTS.WORKER_ADDR,
+      client: ACCOUNTS.CLIENT_ADDR,
+    };
+
+if (wdkEnabled) {
+  const derived = await deriveWdkAddresses(
+    ACCOUNTS.WDK_SEED_PHRASE,
+    ACCOUNTS.WDK_SINGLE_ACCOUNT ? 1 : 5
+  );
+  ROLE_ADDRESSES.governance = derived[ACCOUNTS.ROLE_INDICES.gov];
+  ROLE_ADDRESSES.operator = derived[ACCOUNTS.ROLE_INDICES.operator];
+  ROLE_ADDRESSES.staker = derived[ACCOUNTS.ROLE_INDICES.staker];
+  ROLE_ADDRESSES.worker = derived[ACCOUNTS.ROLE_INDICES.worker];
+  ROLE_ADDRESSES.client = derived[ACCOUNTS.ROLE_INDICES.client];
+}
 
 const PORT = Number(process.env.MAGMA_CONSOLE_PORT || 7710);
 const RPC_URL = ACCOUNTS.RPC_URL;
 const USDT_ADDR = ACCOUNTS.USDT_ADDR;
 const ESCROW_ADDR = ACCOUNTS.ESCROW_ADDR;
+const EXPLORER_URL = ACCOUNTS.EXPLORER_URL || '';
 const CAST_BIN = process.env.MAGMA_CAST_BIN || path.join(ROOT, '.tools', 'foundry', 'cast.exe');
 
 const QVAC_PRESETS = {
@@ -135,8 +169,13 @@ const transcripts = new Map();
 const sessionCuUsage = new Map();
 
 function sanitizeSecretText(msg) {
-  return String(msg || '')
+  let out = String(msg || '');
+  if (ACCOUNTS.WDK_SEED_PHRASE) {
+    out = out.split(ACCOUNTS.WDK_SEED_PHRASE).join('[REDACTED_MNEMONIC]');
+  }
+  return out
     .replace(/--private-key\s+\S+/gi, '--private-key [REDACTED]')
+    .replace(/--mnemonic\s+["']?[^"'\n]+["']?/gi, '--mnemonic [REDACTED]')
     .replace(/0x[0-9a-fA-F]{64}/g, '0x[REDACTED]');
 }
 
@@ -163,7 +202,7 @@ function readGpuPassport() {
       }
     }
     return {
-      worker: ACCOUNTS.WORKER_ADDR,
+      worker: ROLE_ADDRESSES.worker,
       endpoint: `http://127.0.0.1:${PORT}`,
       gpu,
       vram_total_mib: vramTotal,
@@ -176,7 +215,7 @@ function readGpuPassport() {
     };
   } catch {
     return {
-      worker: ACCOUNTS.WORKER_ADDR,
+      worker: ROLE_ADDRESSES.worker,
       endpoint: `http://127.0.0.1:${PORT}`,
       gpu: 'NVIDIA GPU (fallback)',
       vram_free_mib: 6000,
@@ -213,6 +252,76 @@ function castSend(pk, target, sig, args = []) {
 
 function castKeccak(text) {
   return execFileSync(CAST_BIN, ['keccak', text], { encoding: 'utf8', timeout: 5000 }).trim();
+}
+
+function formatCastArg(arg) {
+  if (Array.isArray(arg)) return `[${arg.map((item) => String(item)).join(',')}]`;
+  if (typeof arg === 'boolean') return arg ? 'true' : 'false';
+  return String(arg);
+}
+
+async function chainSend(role, target, abiSignature, args = []) {
+  if (wdkEnabled) {
+    return await wdkSendContractTx({
+      seedPhrase: ACCOUNTS.WDK_SEED_PHRASE,
+      rpcUrl: RPC_URL,
+      index: ACCOUNTS.ROLE_INDICES[role] ?? 0,
+      to: target,
+      abiSignature,
+      args,
+    });
+  }
+  const pkByRole = {
+    gov: ACCOUNTS.GOV_PK,
+    operator: ACCOUNTS.OPERATOR_PK,
+    staker: ACCOUNTS.STAKER_PK,
+    worker: ACCOUNTS.WORKER_PK,
+    client: ACCOUNTS.CLIENT_PK,
+  };
+  return castSend(pkByRole[role], target, abiSignature, args.map(formatCastArg));
+}
+
+async function chainCallUint(target, abiSignature, args = []) {
+  if (wdkEnabled) {
+    const res = await wdkCallContract({ rpcUrl: RPC_URL, to: target, abiSignature, args });
+    return Number(res || 0n);
+  }
+  return castCall(target, abiSignature, args.map(formatCastArg));
+}
+
+async function chainCallBool(target, abiSignature, args = []) {
+  if (wdkEnabled) {
+    const res = await wdkCallContract({ rpcUrl: RPC_URL, to: target, abiSignature, args });
+    return Boolean(res);
+  }
+  const raw = execFileSync(
+    CAST_BIN,
+    ['call', '--rpc-url', RPC_URL, target, abiSignature, ...args.map(formatCastArg)],
+    { encoding: 'utf8', timeout: 8000 }
+  ).trim();
+  return raw === 'true';
+}
+
+async function chainCallWorkerStaked() {
+  if (wdkEnabled) {
+    const res = await wdkCallContract({
+      rpcUrl: RPC_URL,
+      to: ESCROW_ADDR,
+      abiSignature: 'stakers(uint256,address)(uint256,uint256,uint256)',
+      args: ['1', ROLE_ADDRESSES.worker],
+    });
+    return Number((Array.isArray(res) ? res[0] : res) || 0n);
+  }
+  const workerStakeRaw = execFileSync(
+    CAST_BIN,
+    ['call', '--rpc-url', RPC_URL, ESCROW_ADDR, 'stakers(uint256,address)(uint256,uint256,uint256)', '1', ROLE_ADDRESSES.worker],
+    { encoding: 'utf8', timeout: 8000 }
+  ).trim();
+  return Number((workerStakeRaw.split(/\r?\n/)[0] || '0').split(/\s+/)[0] || 0);
+}
+
+function chainKeccak(text) {
+  return wdkEnabled ? wdkKeccak(text) : castKeccak(text);
 }
 
 function readBody(req) {
@@ -289,7 +398,17 @@ async function initQvac() {
   await ensureModelLoaded(targetModel);
 }
 
-function readSubscriptionPool() {
+async function readSubscriptionPool() {
+  if (wdkEnabled) {
+    const res = await wdkCallContract({
+      rpcUrl: RPC_URL,
+      to: ESCROW_ADDR,
+      abiSignature:
+        'networks(uint256)(uint256,address,string,uint8,bool,uint16,uint16,uint16,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256)',
+      args: ['1'],
+    });
+    return Number((Array.isArray(res) ? res[15] : 0n) || 0n);
+  }
   const netRaw = execFileSync(
     CAST_BIN,
     [
@@ -353,6 +472,26 @@ const server = http.createServer(async (req, res) => {
         client_profile: clientConfig.profileName,
         deployed_version: clientConfig.deployedVersion,
         active_feature_flags: clientConfig.activeFlags,
+        wdk_enabled: wdkEnabled,
+        explorer_url: EXPLORER_URL,
+      });
+    }
+
+    if (req.method === 'GET' && pathname === '/wallet/wdk') {
+      return sendJson(res, 200, {
+        ok: true,
+        mode: wdkEnabled ? 'tether-wdk-bip39' : 'anvil-local-cast',
+        wdk_enabled: wdkEnabled,
+        single_account: Boolean(ACCOUNTS.WDK_SINGLE_ACCOUNT),
+        rpc_url: RPC_URL,
+        explorer_url: EXPLORER_URL,
+        addresses: {
+          governance: ROLE_ADDRESSES.governance,
+          operator: ROLE_ADDRESSES.operator,
+          staker: ROLE_ADDRESSES.staker,
+          worker: ROLE_ADDRESSES.worker,
+          client: ROLE_ADDRESSES.client,
+        },
       });
     }
 
@@ -361,38 +500,47 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && pathname === '/balances') {
-      const workerVault = castCall(ESCROW_ADDR, 'workerVaultBalance(uint256,address)(uint256)', ['1', ACCOUNTS.WORKER_ADDR]);
-      const autoStakeRaw = execFileSync(
-        CAST_BIN,
-        ['call', '--rpc-url', RPC_URL, ESCROW_ADDR, 'workerAutoStake(uint256,address)(bool)', '1', ACCOUNTS.WORKER_ADDR],
-        { encoding: 'utf8', timeout: 8000 }
-      ).trim();
-      const totalNetworkStake = castCall(ESCROW_ADDR, 'totalNetworkStake(uint256)(uint256)', ['1']);
-      const subscriptionPool = readSubscriptionPool();
-      const workerStakeRaw = execFileSync(
-        CAST_BIN,
-        ['call', '--rpc-url', RPC_URL, ESCROW_ADDR, 'stakers(uint256,address)(uint256,uint256,uint256)', '1', ACCOUNTS.WORKER_ADDR],
-        { encoding: 'utf8', timeout: 8000 }
-      ).trim();
-      const workerStaked = Number((workerStakeRaw.split(/\r?\n/)[0] || '0').split(/\s+/)[0] || 0);
+      const [
+        workerVault,
+        workerAutoStake,
+        totalNetworkStake,
+        subscriptionPool,
+        workerStaked,
+        clientBal,
+        workerBal,
+        operatorBal,
+        stakerBal,
+        treasuryBal,
+      ] = await Promise.all([
+        chainCallUint(ESCROW_ADDR, 'workerVaultBalance(uint256,address)(uint256)', ['1', ROLE_ADDRESSES.worker]),
+        chainCallBool(ESCROW_ADDR, 'workerAutoStake(uint256,address)(bool)', ['1', ROLE_ADDRESSES.worker]),
+        chainCallUint(ESCROW_ADDR, 'totalNetworkStake(uint256)(uint256)', ['1']),
+        readSubscriptionPool(),
+        chainCallWorkerStaked(),
+        chainCallUint(USDT_ADDR, 'balanceOf(address)(uint256)', [ROLE_ADDRESSES.client]),
+        chainCallUint(USDT_ADDR, 'balanceOf(address)(uint256)', [ROLE_ADDRESSES.worker]),
+        chainCallUint(USDT_ADDR, 'balanceOf(address)(uint256)', [ROLE_ADDRESSES.operator]),
+        chainCallUint(USDT_ADDR, 'balanceOf(address)(uint256)', [ROLE_ADDRESSES.staker]),
+        chainCallUint(USDT_ADDR, 'balanceOf(address)(uint256)', [ROLE_ADDRESSES.governance]),
+      ]);
 
       return sendJson(res, 200, {
         ok: true,
-        client: castCall(USDT_ADDR, 'balanceOf(address)(uint256)', [ACCOUNTS.CLIENT_ADDR]),
-        worker: castCall(USDT_ADDR, 'balanceOf(address)(uint256)', [ACCOUNTS.WORKER_ADDR]),
-        operator: castCall(USDT_ADDR, 'balanceOf(address)(uint256)', [ACCOUNTS.OPERATOR_ADDR]),
-        staker: castCall(USDT_ADDR, 'balanceOf(address)(uint256)', [ACCOUNTS.STAKER_ADDR]),
-        treasury: castCall(USDT_ADDR, 'balanceOf(address)(uint256)', [ACCOUNTS.GOV_ADDR]),
+        client: clientBal,
+        worker: workerBal,
+        operator: operatorBal,
+        staker: stakerBal,
+        treasury: treasuryBal,
         worker_vault: workerVault,
-        worker_auto_stake: autoStakeRaw === 'true',
+        worker_auto_stake: workerAutoStake,
         worker_staked: workerStaked,
         subscription_pool: subscriptionPool,
         total_network_stake: totalNetworkStake,
-        client_addr: ACCOUNTS.CLIENT_ADDR,
-        worker_addr: ACCOUNTS.WORKER_ADDR,
-        operator_addr: ACCOUNTS.OPERATOR_ADDR,
-        staker_addr: ACCOUNTS.STAKER_ADDR,
-        treasury_addr: ACCOUNTS.GOV_ADDR,
+        client_addr: ROLE_ADDRESSES.client,
+        worker_addr: ROLE_ADDRESSES.worker,
+        operator_addr: ROLE_ADDRESSES.operator,
+        staker_addr: ROLE_ADDRESSES.staker,
+        treasury_addr: ROLE_ADDRESSES.governance,
       });
     }
 
@@ -411,8 +559,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && pathname === '/subscribe') {
-      castSend(ACCOUNTS.CLIENT_PK, USDT_ADDR, 'approve(address,uint256)', [ESCROW_ADDR, '10000000']);
-      const tx_subscribe = castSend(ACCOUNTS.CLIENT_PK, ESCROW_ADDR, 'subscribe(uint256)', ['1']);
+      await chainSend('client', USDT_ADDR, 'approve(address,uint256)', [ESCROW_ADDR, '10000000']);
+      const tx_subscribe = await chainSend('client', ESCROW_ADDR, 'subscribe(uint256)', ['1']);
       return sendJson(res, 200, { ok: true, tx_subscribe });
     }
 
@@ -429,15 +577,15 @@ const server = http.createServer(async (req, res) => {
       const targetLoadModel = QVAC_PRESETS[model] ? model : 'QWEN3_8B_INST_Q4_K_M';
       await ensureModelLoaded(targetLoadModel);
 
-      const taskId = castCall(ESCROW_ADDR, 'nextTaskId()(uint256)');
-      const specHash = castKeccak(`magma:console:${model}:${Date.now()}`);
-      const tx_dispatch = castSend(
-        ACCOUNTS.OPERATOR_PK,
+      const taskId = await chainCallUint(ESCROW_ADDR, 'nextTaskId()(uint256)');
+      const specHash = chainKeccak(`magma:console:${model}:${Date.now()}`);
+      const tx_dispatch = await chainSend(
+        'operator',
         ESCROW_ADDR,
         'dispatchSubscriptionTask(uint256,bytes32,uint256,uint64)',
         ['1', specHash, String(reward_usdt), '3600']
       );
-      const tx_claim = castSend(ACCOUNTS.WORKER_PK, ESCROW_ADDR, 'claimTask(uint256)', [String(taskId)]);
+      const tx_claim = await chainSend('worker', ESCROW_ADDR, 'claimTask(uint256)', [String(taskId)]);
       const sessionKey = String(taskId);
       transcripts.set(sessionKey, '');
       sessionCuUsage.set(sessionKey, { consumedCu: 0, totalTokens: 0 });
@@ -557,7 +705,7 @@ const server = http.createServer(async (req, res) => {
       const { task_id } = JSON.parse((await readBody(req)) || '{}');
       const sessionKey = String(task_id);
       const text = transcripts.get(sessionKey) || `magma-session-${task_id}`;
-      const result_hash = castKeccak(text);
+      const result_hash = chainKeccak(text);
 
       // Metering CU autoritativo lato server (ignora qualsiasi consumed_cu inviato dal browser)
       const usage = sessionCuUsage.get(sessionKey);
@@ -568,19 +716,19 @@ const server = http.createServer(async (req, res) => {
       // Pro-rata esatto sulle Compute Units: 10.00 mUSDt / 10.000 CU = 1.000 micro-USDt per CU
       const settledMicroUsdt = proRataEnabled ? cuUsed * 1000 : 10000000;
 
-      const tx_submit = castSend(ACCOUNTS.WORKER_PK, ESCROW_ADDR, 'submitResult(uint256,bytes32)', [
+      const tx_submit = await chainSend('worker', ESCROW_ADDR, 'submitResult(uint256,bytes32)', [
         String(task_id),
         result_hash,
       ]);
       const tx_settle = proRataEnabled
-        ? castSend(
-            ACCOUNTS.OPERATOR_PK,
+        ? await chainSend(
+            'operator',
             ESCROW_ADDR,
             'verifyAndSettleProRata(uint256,uint256)',
             [String(task_id), String(settledMicroUsdt)]
           )
-        : castSend(
-            ACCOUNTS.OPERATOR_PK,
+        : await chainSend(
+            'operator',
             ESCROW_ADDR,
             'verifyAndSettle(uint256)',
             [String(task_id)]
@@ -606,7 +754,7 @@ const server = http.createServer(async (req, res) => {
       if (!clientConfig.isFeatureEnabled('ff_worker_vault_autostake')) {
         return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_worker_vault_autostake' });
       }
-      const tx = castSend(ACCOUNTS.WORKER_PK, ESCROW_ADDR, 'redeemWorkerEarnings(uint256)', ['1']);
+      const tx = await chainSend('worker', ESCROW_ADDR, 'redeemWorkerEarnings(uint256)', ['1']);
       return sendJson(res, 200, { ok: true, tx });
     }
 
@@ -614,9 +762,9 @@ const server = http.createServer(async (req, res) => {
       if (!clientConfig.isFeatureEnabled('ff_worker_vault_autostake')) {
         return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_worker_vault_autostake' });
       }
-      const vault = castCall(ESCROW_ADDR, 'workerVaultBalance(uint256,address)(uint256)', ['1', ACCOUNTS.WORKER_ADDR]);
+      const vault = await chainCallUint(ESCROW_ADDR, 'workerVaultBalance(uint256,address)(uint256)', ['1', ROLE_ADDRESSES.worker]);
       if (vault <= 0) return sendJson(res, 400, { ok: false, error: 'Nessun saldo nel Worker Vault da mettere in staking.' });
-      const tx = castSend(ACCOUNTS.WORKER_PK, ESCROW_ADDR, 'restakeWorkerEarnings(uint256,uint256)', ['1', String(vault)]);
+      const tx = await chainSend('worker', ESCROW_ADDR, 'restakeWorkerEarnings(uint256,uint256)', ['1', String(vault)]);
       return sendJson(res, 200, { ok: true, amount: vault, tx });
     }
 
@@ -625,7 +773,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_worker_vault_autostake' });
       }
       const { enabled = false } = JSON.parse((await readBody(req)) || '{}');
-      const tx = castSend(ACCOUNTS.WORKER_PK, ESCROW_ADDR, 'setWorkerAutoStake(uint256,bool)', ['1', enabled ? 'true' : 'false']);
+      const tx = await chainSend('worker', ESCROW_ADDR, 'setWorkerAutoStake(uint256,bool)', ['1', Boolean(enabled)]);
       return sendJson(res, 200, { ok: true, enabled, tx });
     }
 
@@ -633,28 +781,28 @@ const server = http.createServer(async (req, res) => {
       if (!clientConfig.isFeatureEnabled('ff_epoch_breakage_40_30_27_3')) {
         return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_epoch_breakage_40_30_27_3' });
       }
-      const pool = readSubscriptionPool();
+      const pool = await readSubscriptionPool();
       if (pool <= 0) {
         return sendJson(res, 400, { ok: false, error: 'Nessun breakage residuo nel subscriptionPool.' });
       }
       const weight = Math.max(1, totalEpochCuWorked);
-      const tx = castSend(
-        ACCOUNTS.OPERATOR_PK,
+      const tx = await chainSend(
+        'operator',
         ESCROW_ADDR,
         'settleEpochBreakage(uint256,uint256,address[],uint256[])',
-        ['1', String(pool), `[${ACCOUNTS.WORKER_ADDR}]`, `[${weight}]`]
+        ['1', String(pool), [ROLE_ADDRESSES.worker], [String(weight)]]
       );
       totalEpochCuWorked = 0;
-      try { castSend(ACCOUNTS.OPERATOR_PK, ESCROW_ADDR, 'claimOperatorRewards(uint256)', ['1']); } catch {}
-      try { castSend(ACCOUNTS.STAKER_PK, ESCROW_ADDR, 'claimStakerRewards(uint256)', ['1']); } catch {}
-      try { castSend(ACCOUNTS.GOV_PK, ESCROW_ADDR, 'withdrawProtocolFees()', []); } catch {}
+      try { await chainSend('operator', ESCROW_ADDR, 'claimOperatorRewards(uint256)', ['1']); } catch {}
+      try { await chainSend('staker', ESCROW_ADDR, 'claimStakerRewards(uint256)', ['1']); } catch {}
+      try { await chainSend('gov', ESCROW_ADDR, 'withdrawProtocolFees()', []); } catch {}
       return sendJson(res, 200, { ok: true, breakage_settled: pool, tx });
     }
 
     if (req.method === 'POST' && pathname === '/claim-all') {
-      try { castSend(ACCOUNTS.OPERATOR_PK, ESCROW_ADDR, 'claimOperatorRewards(uint256)', ['1']); } catch {}
-      try { castSend(ACCOUNTS.STAKER_PK, ESCROW_ADDR, 'claimStakerRewards(uint256)', ['1']); } catch {}
-      try { castSend(ACCOUNTS.GOV_PK, ESCROW_ADDR, 'withdrawProtocolFees()', []); } catch {}
+      try { await chainSend('operator', ESCROW_ADDR, 'claimOperatorRewards(uint256)', ['1']); } catch {}
+      try { await chainSend('staker', ESCROW_ADDR, 'claimStakerRewards(uint256)', ['1']); } catch {}
+      try { await chainSend('gov', ESCROW_ADDR, 'withdrawProtocolFees()', []); } catch {}
       return sendJson(res, 200, { ok: true });
     }
 
@@ -685,7 +833,9 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(`==================================================================`);
   console.log(`  MAGMA CONSOLE ONLINE -> http://127.0.0.1:${PORT}`);
   console.log(`  Profilo CMDB   : ${clientConfig.profileName} (${clientConfig.deployedVersion})`);
+  console.log(`  Wallet Mode    : ${wdkEnabled ? 'Tether WDK BIP-39' : 'Anvil Local Cast'}`);
   console.log(`  Modello attivo : ${currentModelKey}`);
   console.log(`  EVM RPC        : ${RPC_URL}`);
+  if (EXPLORER_URL) console.log(`  Explorer       : ${EXPLORER_URL}`);
   console.log(`==================================================================`);
 });

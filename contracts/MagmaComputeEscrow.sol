@@ -47,6 +47,7 @@ contract MagmaComputeEscrow {
 
     IERC20 public immutable usdt;
     address public governance;
+    address public pendingGovernance;
     address public protocolTreasury;
 
     uint256 private _locked = 1;
@@ -188,10 +189,12 @@ contract MagmaComputeEscrow {
     uint256 public nextSubscriptionId = 1;
     uint256 public protocolAccruedFees;
     uint256 public bountyVaultBalance;
+    uint64 public minBreakageInterval;
 
     BountyPolicy public bountyPolicy;
 
     mapping(uint256 => TrustNetwork) public networks;
+    mapping(uint256 => uint64) public lastBreakageAt;
     mapping(uint256 => mapping(address => bool)) public approvedWorkers;
     mapping(uint256 => mapping(address => StakerPosition)) public stakers;
     mapping(uint256 => mapping(address => UnbondingRequest[])) public unbondingRequests;
@@ -203,8 +206,18 @@ contract MagmaComputeEscrow {
     mapping(address => WorkerStats) public workerStats;
 
     // -------------------------------------------------------------------------
+    // Custom Errors
+    // -------------------------------------------------------------------------
+
+    error BreakageIntervalNotElapsed();
+
+    // -------------------------------------------------------------------------
     // Events
     // -------------------------------------------------------------------------
+
+    event GovernanceProposed(address indexed currentGovernance, address indexed pendingGovernance);
+    event GovernanceTransferred(address indexed previousGovernance, address indexed newGovernance);
+    event MinBreakageIntervalUpdated(uint64 interval);
 
     event TrustNetworkRegistered(
         uint256 indexed networkId,
@@ -733,6 +746,13 @@ contract MagmaComputeEscrow {
         require(breakageAmount > 0 && breakageAmount <= net.subscriptionPool, "Invalid breakage amount");
         require(activeWorkers.length == cuWeights.length, "Array mismatch");
 
+        if (minBreakageInterval > 0 && lastBreakageAt[networkId] > 0) {
+            if (block.timestamp < uint256(lastBreakageAt[networkId]) + uint256(minBreakageInterval)) {
+                revert BreakageIntervalNotElapsed();
+            }
+        }
+        lastBreakageAt[networkId] = uint64(block.timestamp);
+
         net.subscriptionPool -= breakageAmount;
 
         uint256 workerBonusPool = (breakageAmount * BREAKAGE_WORKER_BONUS_BPS) / BPS_DENOMINATOR;
@@ -1019,8 +1039,27 @@ contract MagmaComputeEscrow {
     }
 
     // -------------------------------------------------------------------------
-    // 6. Protocol Treasury Withdrawal
+    // 6. Protocol Governance & Treasury
     // -------------------------------------------------------------------------
+
+    function setMinBreakageInterval(uint64 interval) external onlyGovernance {
+        minBreakageInterval = interval;
+        emit MinBreakageIntervalUpdated(interval);
+    }
+
+    function proposeGovernance(address newGov) external onlyGovernance {
+        require(newGov != address(0), "Zero governance");
+        pendingGovernance = newGov;
+        emit GovernanceProposed(governance, newGov);
+    }
+
+    function acceptGovernance() external {
+        require(msg.sender == pendingGovernance, "Only pending governance");
+        address previousGovernance = governance;
+        governance = pendingGovernance;
+        pendingGovernance = address(0);
+        emit GovernanceTransferred(previousGovernance, governance);
+    }
 
     function withdrawProtocolFees() external nonReentrant onlyGovernance {
         uint256 amount = protocolAccruedFees;
@@ -1137,10 +1176,22 @@ contract MagmaComputeEscrow {
     }
 
     function _safeTransfer(address to, uint256 amount) internal {
-        require(usdt.transfer(to, amount), "ERC20 transfer failed");
+        (bool success, bytes memory returndata) = address(usdt).call(
+            abi.encodeWithSelector(IERC20.transfer.selector, to, amount)
+        );
+        require(
+            success && (returndata.length == 0 || (returndata.length >= 32 && abi.decode(returndata, (bool)))),
+            "ERC20 transfer failed"
+        );
     }
 
     function _safeTransferFrom(address from, address to, uint256 amount) internal {
-        require(usdt.transferFrom(from, to, amount), "ERC20 transferFrom failed");
+        (bool success, bytes memory returndata) = address(usdt).call(
+            abi.encodeWithSelector(IERC20.transferFrom.selector, from, to, amount)
+        );
+        require(
+            success && (returndata.length == 0 || (returndata.length >= 32 && abi.decode(returndata, (bool)))),
+            "ERC20 transferFrom failed"
+        );
     }
 }

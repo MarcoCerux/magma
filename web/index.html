@@ -251,7 +251,7 @@
       <div><span id="statusDot" class="dot"></span><strong id="statusNet" data-i18n="status_connecting">Connessione...</strong></div>
       <div style="margin-top:6px;"><span data-i18n="side_model_label">Modello in VRAM:</span> <strong id="sideModel" style="color:var(--teal)">—</strong></div>
       <div><span data-i18n="side_ai_label">Motore AI:</span> <strong>Tether QVAC v0.24</strong></div>
-      <div><span data-i18n="side_settle_label">Settlement:</span> <strong>Anvil / WDK mUSDt</strong></div>
+      <div><span data-i18n="side_settle_label">Settlement:</span> <strong id="sideSettlementVal">Anvil / WDK mUSDt</strong></div>
     </div>
   </aside>
 
@@ -519,6 +519,8 @@
     let consumedCu = 0;
     let totalTokens = 0;
     let initialBalances = null;
+    let explorerUrl = '';
+    let wdkEnabled = false;
 
     function t(key) { return i18n[key] || key; }
     function tf(key, vars = {}) {
@@ -695,8 +697,26 @@
       if (box.children.length === 1 && box.children[0].getAttribute('data-tx-empty') === '1') box.innerHTML = '';
       const div = document.createElement('div');
       div.className = 'tx-item';
-      div.innerHTML = `<strong style="color:var(--teal)">${label}</strong><br/>${hash}`;
+      const isTxHash = typeof hash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(hash);
+      const hashHtml = (explorerUrl && isTxHash)
+        ? `<a href="${explorerUrl}/tx/${hash}" target="_blank" rel="noopener noreferrer" style="color:var(--magma);text-decoration:underline;">${hash}</a>`
+        : hash;
+      div.innerHTML = `<strong style="color:var(--teal)">${label}</strong><br/>${hashHtml}`;
       box.prepend(div);
+    }
+
+    async function loadWalletInfo() {
+      try {
+        const res = await fetch('/wallet/wdk');
+        if (!res.ok) return;
+        const w = await res.json();
+        wdkEnabled = Boolean(w.wdk_enabled);
+        explorerUrl = (w.explorer_url || '').replace(/\/+$/, '');
+        const settleEl = document.getElementById('sideSettlementVal');
+        if (settleEl && wdkEnabled) {
+          settleEl.textContent = explorerUrl ? 'WDK BIP-39 • Sepolia' : 'WDK BIP-39 • EVM';
+        }
+      } catch {}
     }
 
     function updateCuUi() {
@@ -1065,6 +1085,7 @@
     }
 
     (async () => {
+      await loadWalletInfo();
       await loadCatalog();
       await setLanguage(resolveInitialLanguage(), false);
       pollTelemetry();

@@ -68,6 +68,12 @@ toolchain_pins:
     cli_resolved_version: "0.19.0"
     pin_compliance: "pinned"
 
+  wdk_sdk:
+    package: "@tetherto/wdk-wallet-evm"
+    declared_spec: "1.0.0-beta.27"
+    resolved_version: "1.0.0-beta.27"
+    pin_compliance: "pinned"
+
 product_versions:
   v0.1.0-mvp:
     branch: "main"
@@ -155,6 +161,14 @@ product_versions:
     release_date: "2026-11-24"
     notes: "RM-01 + RM-02 complete: Git baseline, QA one-command regression, dynamic feature flags from CMDB, externalized .env secrets (0 hardcoded PK), server-side authoritative CU metering, exact QVAC SDK 0.24.0 pin."
     qa_gate: "PASS (19/19 Rust, 6/6 Foundry, 3/3 Node, 0 secrets, 114/114 i18n keys)"
+
+  v0.2.0-beta:
+    branch: "main"
+    status: "active-testnet"
+    release_date: "2026-11-24"
+    test_baseline: "20/20 Rust + 8/8 Foundry"
+    notes: "RM-03: Tether WDK BIP-39 non-custodial signing, SafeERC20 Tether Mainnet USDt compatibility, epoch breakage guard, 2-step governance, Sepolia testnet profile."
+    qa_gate: "PASS (20/20 Rust, 8/8 Foundry, 5/5 Node, 0 secrets, Sepolia E2E 6/6 TX verified)"
 
 feature_flag_registry:
   ff_pro_rata_cu_settlement:
@@ -268,14 +282,26 @@ feature_flag_registry:
       - "scripts/start-magma.ps1"
 
   ff_real_wdk_wallet:
-    status: "planned"
+    status: "active"
     default_enabled: false
-    introduced_in: "unreleased"
-    target_release: "v0.2.0"
+    introduced_in: "v0.2.0-beta"
     layer: "ledger + web-ui + runtime"
     description: "Production Tether WDK (@tetherto/wdk-wallet-evm) BIP-39 non-custodial wallet integration replacing hardcoded Anvil dev private keys."
     code_refs:
+      - "qvac-runtime/wdk-wallet.mjs"
+      - "qvac-runtime/magma-console-server.mjs"
       - "crates/magma-ledger/src/lib.rs"
+
+  ff_sepolia_testnet_settlement:
+    status: "active"
+    default_enabled: false
+    introduced_in: "v0.2.0-beta"
+    layer: "smart-contract + devops + console"
+    description: "Public Ethereum Sepolia testnet settlement with SafeERC20 Escrow and Etherscan TX verification."
+    code_refs:
+      - "contracts/script/DeployTestnetMagma.s.sol"
+      - "scripts/start-sepolia.ps1"
+      - "web/index.html"
 
   ff_multi_worker_p2p:
     status: "planned"
@@ -325,6 +351,49 @@ clients:
       - "ff_externalized_env_secrets"
     disabled_feature_flags:
       - "ff_real_wdk_wallet"
+      - "ff_multi_worker_p2p"
+    custom_overrides:
+      default_model: "QWEN3_8B_INST_Q4_K_M"
+      default_locale_fallback: "en"
+      console_max_temp_c: 78
+      hitl_max_start_temp_c: 74
+      context_size: 4096
+
+  sepolia-alpha:
+    client_name: "Magma Sepolia Alpha (Public Testnet)"
+    environment: "public-testnet-sepolia"
+    deployed_version: "v0.2.0-beta"
+    branch: "main"
+    sla_tier: "testnet-alpha"
+    trust_network:
+      id: 1
+      name: "Magma Sepolia Alpha"
+      tier: "Verified"
+      chain_id: 11155111
+      settlement_token: "MockUSDT (6 decimals, Sepolia)"
+      usdt_address: "0x73d0b93c58657c6013ccaa5b0dfc456ba3965945"
+      escrow_address: "0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4"
+      first_e2e_settle_tx: "0x092632a32789c1052e0f0a1c688439a7ff48852fea537a2bccdb2718823624f4"
+      blockscout_escrow_url: "https://eth-sepolia.blockscout.com/address/0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4"
+      etherscan_escrow_url: "https://sepolia.etherscan.io/address/0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4"
+    infrastructure:
+      evm_rpc_url: "https://ethereum-sepolia-rpc.publicnode.com"
+      explorer_url: "https://sepolia.etherscan.io"
+      console_url: "http://127.0.0.1:7710"
+    active_feature_flags:
+      - "ff_pro_rata_cu_settlement"
+      - "ff_worker_vault_autostake"
+      - "ff_epoch_breakage_40_30_27_3"
+      - "ff_qwen3_thinking_sublevel"
+      - "ff_i18n_auto_and_url"
+      - "ff_anti_model_downgrade"
+      - "ff_hitl_thermal_guard"
+      - "ff_bounty_auto_tapering"
+      - "ff_dynamic_client_config"
+      - "ff_externalized_env_secrets"
+      - "ff_real_wdk_wallet"
+      - "ff_sepolia_testnet_settlement"
+    disabled_feature_flags:
       - "ff_multi_worker_p2p"
     custom_overrides:
       default_model: "QWEN3_8B_INST_Q4_K_M"

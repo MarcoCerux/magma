@@ -27,6 +27,25 @@ export const REQUIRED_RUNTIME_ACCOUNT_VARS = Object.freeze([
   'MAGMA_CLIENT_PK',
 ]);
 
+export const REQUIRED_WDK_RUNTIME_VARS = Object.freeze([
+  'MAGMA_RPC_URL',
+  'MAGMA_USDT_ADDR',
+  'MAGMA_ESCROW_ADDR',
+  'MAGMA_WDK_SEED_PHRASE',
+]);
+
+/**
+ * Resolves the active `.env` file path: uses `MAGMA_ENV_FILE` if provided
+ * (e.g. `.env.sepolia`), otherwise defaults to `.env` in `rootDir`.
+ */
+export function resolveEnvFilePath(rootDir, env = process.env) {
+  const custom = env && typeof env.MAGMA_ENV_FILE === 'string' ? env.MAGMA_ENV_FILE.trim() : '';
+  if (custom) {
+    return path.isAbsolute(custom) ? custom : path.join(rootDir, custom);
+  }
+  return path.join(rootDir, '.env');
+}
+
 /**
  * Parse a single .env value (supports double quotes, single quotes, and unquoted inline `#` comments).
  */
@@ -164,10 +183,53 @@ export function loadClientConfig({ matrixPath = DEFAULT_MATRIX_PATH, profileName
 }
 
 /**
- * Validates and loads all required EVM RPC, contract address, and role account variables fail-fast.
- * Error messages ONLY list missing variable names — NEVER values or private keys.
+ * Validates and loads all required EVM RPC, contract address, and signer variables fail-fast.
+ * - When `wdkEnabled` is `true` (`ff_real_wdk_wallet`), validates Tether WDK BIP-39 variables
+ *   (`MAGMA_RPC_URL`, `MAGMA_USDT_ADDR`, `MAGMA_ESCROW_ADDR`, `MAGMA_WDK_SEED_PHRASE`).
+ * - When `wdkEnabled` is `false`, validates the 13 local Anvil role variables.
+ * Error messages ONLY list missing variable names — NEVER values, seed phrases, or private keys.
  */
-export function loadRuntimeAccounts(env = process.env) {
+export function loadRuntimeAccounts(env = process.env, { wdkEnabled = false } = {}) {
+  const explorerUrl =
+    env && typeof env.MAGMA_EXPLORER_URL === 'string'
+      ? env.MAGMA_EXPLORER_URL.trim().replace(/\/+$/, '')
+      : '';
+
+  if (wdkEnabled) {
+    const missing = [];
+    for (const key of REQUIRED_WDK_RUNTIME_VARS) {
+      const val = env ? env[key] : undefined;
+      if (typeof val !== 'string' || val.trim() === '') {
+        missing.push(key);
+      }
+    }
+
+    if (missing.length > 0) {
+      throw new Error(
+        `Missing required Magma Tether WDK environment variable(s): ${missing.join(', ')}. ` +
+          `Generate .env.sepolia via qvac-runtime/wdk-keygen.mjs (see .env.example).`
+      );
+    }
+
+    const singleAccount = ['true', '1', 'yes'].includes(
+      String(env.MAGMA_WDK_SINGLE_ACCOUNT || '').trim().toLowerCase()
+    );
+
+    return {
+      mode: 'tether-wdk-bip39',
+      wdkEnabled: true,
+      RPC_URL: env.MAGMA_RPC_URL.trim(),
+      USDT_ADDR: env.MAGMA_USDT_ADDR.trim(),
+      ESCROW_ADDR: env.MAGMA_ESCROW_ADDR.trim(),
+      EXPLORER_URL: explorerUrl,
+      WDK_SEED_PHRASE: env.MAGMA_WDK_SEED_PHRASE.trim(),
+      WDK_SINGLE_ACCOUNT: singleAccount,
+      ROLE_INDICES: singleAccount
+        ? { gov: 0, operator: 0, staker: 0, worker: 0, client: 0 }
+        : { gov: 0, operator: 1, staker: 2, worker: 3, client: 4 },
+    };
+  }
+
   const missing = [];
   for (const key of REQUIRED_RUNTIME_ACCOUNT_VARS) {
     const val = env ? env[key] : undefined;
@@ -184,9 +246,13 @@ export function loadRuntimeAccounts(env = process.env) {
   }
 
   return {
+    mode: 'anvil-local-cast',
+    wdkEnabled: false,
     RPC_URL: env.MAGMA_RPC_URL.trim(),
     USDT_ADDR: env.MAGMA_USDT_ADDR.trim(),
     ESCROW_ADDR: env.MAGMA_ESCROW_ADDR.trim(),
+    EXPLORER_URL: explorerUrl,
+    WDK_SINGLE_ACCOUNT: false,
     GOV_ADDR: env.MAGMA_GOV_ADDR.trim(),
     GOV_PK: env.MAGMA_GOV_PK.trim(),
     OPERATOR_ADDR: env.MAGMA_OPERATOR_ADDR.trim(),

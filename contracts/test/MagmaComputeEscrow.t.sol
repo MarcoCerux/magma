@@ -12,6 +12,56 @@ interface Vm {
     function expectRevert(bytes calldata) external;
 }
 
+/**
+ * @dev Non-standard ERC-20 mock matching Tether Mainnet USDt (0xdAC17F958D2ee523a2206206994597C13D831ec7):
+ *      `transfer`, `transferFrom`, and `approve` intentionally have VOID return values (returndata.length == 0).
+ */
+contract NonStandardUSDT {
+    string public constant name = "Tether USD";
+    string public constant symbol = "USDT";
+    uint8 public constant decimals = 6;
+
+    uint256 public totalSupply;
+    mapping(address => uint256) public balanceOf;
+    mapping(address => mapping(address => uint256)) public allowance;
+
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event Approval(address indexed owner, address indexed spender, uint256 value);
+
+    function mint(address to, uint256 amount) external {
+        require(to != address(0), "Zero address");
+        totalSupply += amount;
+        balanceOf[to] += amount;
+        emit Transfer(address(0), to, amount);
+    }
+
+    function approve(address spender, uint256 amount) external {
+        allowance[msg.sender][spender] = amount;
+        emit Approval(msg.sender, spender, amount);
+    }
+
+    function transfer(address to, uint256 amount) external {
+        _transfer(msg.sender, to, amount);
+    }
+
+    function transferFrom(address from, address to, uint256 amount) external {
+        uint256 allowed = allowance[from][msg.sender];
+        require(allowed >= amount, "Insufficient allowance");
+        if (allowed != type(uint256).max) {
+            allowance[from][msg.sender] = allowed - amount;
+        }
+        _transfer(from, to, amount);
+    }
+
+    function _transfer(address from, address to, uint256 amount) internal {
+        require(to != address(0), "Zero address");
+        require(balanceOf[from] >= amount, "Insufficient balance");
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+        emit Transfer(from, to, amount);
+    }
+}
+
 contract MagmaComputeEscrowTest {
     Vm constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
@@ -263,7 +313,175 @@ contract MagmaComputeEscrowTest {
         assertEq(escrow.totalNetworkStake(1), 100_000 * USDT + 8 * USDT);
     }
 
+    function test_NonStandardTetherMainnetUSDT_SafeTransfer() public {
+        // Deploy void-returning Tether Mainnet-compatible USDT and a fresh escrow pointing to it
+        NonStandardUSDT nsUsdt = new NonStandardUSDT();
+        MagmaComputeEscrow nsEscrow = new MagmaComputeEscrow(address(nsUsdt), treasury);
+
+        nsUsdt.mint(operator, 20_000 * USDT);
+        nsUsdt.mint(staker, 80_000 * USDT);
+        nsUsdt.mint(client, 100 * USDT);
+
+        // 1. registerTrustNetwork + approve worker + create subscription plan
+        vm.startPrank(operator);
+        nsUsdt.approve(address(nsEscrow), type(uint256).max);
+        uint256 netId = nsEscrow.registerTrustNetwork(
+            "Magma Tether Mainnet Compat",
+            MagmaComputeEscrow.TrustTier.Verified,
+            8_000,
+            900,
+            800,
+            20_000 * USDT
+        );
+        nsEscrow.setWorkerApproval(netId, worker, true);
+        uint256 planId = nsEscrow.createSubscriptionPlan(
+            netId,
+            "Starter Chat & Code",
+            10 * USDT,
+            30 days,
+            10_000,
+            1_200_000,
+            3,
+            1,
+            1
+        );
+        vm.stopPrank();
+
+        // 2. Delegate stake (80k -> 100k total stake, 20% self-bond / 80% delegated)
+        vm.startPrank(staker);
+        nsUsdt.approve(address(nsEscrow), type(uint256).max);
+        nsEscrow.delegateStake(netId, 80_000 * USDT);
+        vm.stopPrank();
+
+        // 3. Client subscribes for 10.00 USDT
+        vm.startPrank(client);
+        nsUsdt.approve(address(nsEscrow), 10 * USDT);
+        nsEscrow.subscribe(planId);
+        vm.stopPrank();
+
+        // 4. Operator dispatches a 10.00 USDT subscription session
+        vm.prank(operator);
+        uint256 taskId = nsEscrow.dispatchSubscriptionTask(netId, keccak256("tether-mainnet-session"), 10 * USDT, 1 hours);
+
+        // 5. Worker claims and submits result
+        vm.prank(worker);
+        nsEscrow.claimTask(taskId);
+        vm.prank(worker);
+        nsEscrow.submitResult(taskId, keccak256("tether-mainnet-output"));
+
+        // 6. Pro-rata settle 2.00 USDT (8.00 USDT returned to subscriptionPool)
+        vm.prank(operator);
+        nsEscrow.verifyAndSettleProRata(taskId, 2 * USDT);
+
+        // 7. Worker redeems earnings (80% of 2.00 = 1.60 USDT)
+        assertEq(nsEscrow.workerVaultBalance(netId, worker), 1_600_000);
+        vm.prank(worker);
+        nsEscrow.redeemWorkerEarnings(netId);
+        assertEq(nsEscrow.workerVaultBalance(netId, worker), 0);
+        assertEq(nsUsdt.balanceOf(worker), 1_600_000);
+
+        // 8. Operator claims commission + self-bond yield (0.18 + 0.032 = 0.212 USDT)
+        vm.prank(operator);
+        nsEscrow.claimOperatorRewards(netId);
+        assertEq(nsUsdt.balanceOf(operator), 212_000);
+
+        // 9. Staker claims delegated yield (80% of 0.16 = 0.128 USDT)
+        vm.prank(staker);
+        nsEscrow.claimStakerRewards(netId);
+        assertEq(nsUsdt.balanceOf(staker), 128_000);
+
+        // 10. Protocol Treasury withdraws 3% fee (0.06 USDT)
+        nsEscrow.withdrawProtocolFees();
+        assertEq(nsUsdt.balanceOf(treasury), 60_000);
+
+        // 11. Conservation of funds: Client spent 10, Escrow retains 100k stake + 8 unused subscriptionPool
+        assertEq(nsUsdt.balanceOf(client), 90 * USDT);
+        assertEq(nsUsdt.balanceOf(address(nsEscrow)), 100_000 * USDT + 8 * USDT);
+    }
+
+    function test_BreakageIntervalGuard_And_TwoStepGovernance() public {
+        // --- Part 1: Epoch Breakage Interval Guard ---
+        vm.prank(operator);
+        uint256 planId = escrow.createSubscriptionPlan(1, "Starter", 10 * USDT, 30 days, 10_000, 1_200_000, 3, 1, 1);
+
+        vm.startPrank(client);
+        usdt.approve(address(escrow), 20 * USDT);
+        escrow.subscribe(planId);
+        escrow.subscribe(planId);
+        vm.stopPrank();
+
+        // Only governance can configure minBreakageInterval
+        vm.prank(intruder);
+        vm.expectRevert(bytes("Only governance"));
+        escrow.setMinBreakageInterval(30 days);
+
+        escrow.setMinBreakageInterval(30 days);
+        assertEq(escrow.minBreakageInterval(), 30 days);
+
+        vm.warp(1_700_000_000);
+
+        address[] memory workers = new address[](1);
+        workers[0] = worker;
+        uint256[] memory weights = new uint256[](1);
+        weights[0] = 1_000;
+
+        // First epoch breakage succeeds immediately and records lastBreakageAt
+        vm.prank(operator);
+        escrow.settleEpochBreakage(1, 5 * USDT, workers, weights);
+        assertEq(escrow.lastBreakageAt(1), 1_700_000_000);
+
+        // Second breakage before 30 days MUST revert with BreakageIntervalNotElapsed()
+        vm.warp(1_700_000_000 + 29 days);
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.BreakageIntervalNotElapsed.selector));
+        escrow.settleEpochBreakage(1, 5 * USDT, workers, weights);
+
+        // After 30 days have elapsed, second breakage succeeds
+        vm.warp(1_700_000_000 + 30 days);
+        vm.prank(operator);
+        escrow.settleEpochBreakage(1, 5 * USDT, workers, weights);
+        assertEq(escrow.lastBreakageAt(1), 1_700_000_000 + 30 days);
+
+        // --- Part 2: 2-Step Governance Transfer ---
+        address newGov = address(0x9009);
+
+        vm.prank(intruder);
+        vm.expectRevert(bytes("Only governance"));
+        escrow.proposeGovernance(newGov);
+
+        vm.expectRevert(bytes("Zero governance"));
+        escrow.proposeGovernance(address(0));
+
+        // Step 1: Current governance proposes newGov (does NOT transfer yet)
+        escrow.proposeGovernance(newGov);
+        assertEq(escrow.pendingGovernance(), newGov);
+        assertEq(escrow.governance(), address(this));
+
+        // Intruder cannot accept
+        vm.prank(intruder);
+        vm.expectRevert(bytes("Only pending governance"));
+        escrow.acceptGovernance();
+
+        // Step 2: Pending governance accepts transfer
+        vm.prank(newGov);
+        escrow.acceptGovernance();
+        assertEq(escrow.governance(), newGov);
+        assertEq(escrow.pendingGovernance(), address(0));
+
+        // Old governance loses privileges; new governance holds full control
+        vm.expectRevert(bytes("Only governance"));
+        escrow.setMinBreakageInterval(7 days);
+
+        vm.prank(newGov);
+        escrow.setMinBreakageInterval(7 days);
+        assertEq(escrow.minBreakageInterval(), 7 days);
+    }
+
     function assertEq(uint256 a, uint256 b) internal pure {
         require(a == b, "Assertion failed: values not equal");
+    }
+
+    function assertEq(address a, address b) internal pure {
+        require(a == b, "Assertion failed: addresses not equal");
     }
 }

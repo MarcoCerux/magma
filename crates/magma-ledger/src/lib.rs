@@ -100,6 +100,41 @@ impl CastLedger {
         parse_cast_uint(&out)
     }
 
+    /// Deriva un indirizzo EVM deterministico BIP-39/BIP-44 (`m/44'/60'/0'/0/{index}`)
+    /// compatibile 1:1 con Tether WDK (`@tetherto/wdk-wallet-evm`), senza loggare mai la mnemonica.
+    pub fn derive_wdk_address(&self, mnemonic: &str, index: u32) -> Result<String, LedgerError> {
+        let trimmed = mnemonic.trim();
+        if trimmed.is_empty() {
+            return Err(LedgerError::ParseError(
+                "Mnemonica BIP-39 vuota".to_string(),
+            ));
+        }
+        let idx_str = index.to_string();
+        let output = Command::new(&self.cast_bin)
+            .args([
+                "wallet",
+                "address",
+                "--mnemonic",
+                trimmed,
+                "--mnemonic-index",
+                &idx_str,
+            ])
+            .output()
+            .map_err(|e| LedgerError::CommandFailed(e.to_string()))?;
+        if !output.status.success() {
+            return Err(LedgerError::CommandFailed(
+                "cast wallet address fallito (verifica formato mnemonica BIP-39)".to_string(),
+            ));
+        }
+        let addr = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if !addr.starts_with("0x") || addr.len() != 42 {
+            return Err(LedgerError::ParseError(format!(
+                "Indirizzo EVM derivato non valido: '{addr}'"
+            )));
+        }
+        Ok(addr)
+    }
+
     /// Calcola `keccak256` deterministico di una stringa (per `specHash` / `resultHash`).
     pub fn keccak(&self, text: &str) -> Result<String, LedgerError> {
         let output = Command::new(&self.cast_bin)
@@ -293,5 +328,40 @@ mod tests {
         assert_eq!(parse_cast_uint("8000000 [8e6]").unwrap(), 8_000_000);
         assert_eq!(parse_cast_uint("640000 [6.4e5]").unwrap(), 640_000);
         assert_eq!(parse_cast_uint("0").unwrap(), 0);
+    }
+
+    #[test]
+    fn derives_deterministic_bip39_addresses_matching_tether_wdk() {
+        let cast_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join(".tools")
+            .join("foundry")
+            .join("cast.exe");
+        let cast_bin = if cast_path.exists() {
+            cast_path
+        } else {
+            PathBuf::from("cast")
+        };
+
+        let ledger = CastLedger::new(cast_bin, "http://127.0.0.1:8545", "0x0", "0x0");
+        // Mnemonica pubblica di test standard (BIP-39 / BIP-44 m/44'/60'/0'/0/{index})
+        let test_mnemonic = "test test test test test test test test test test test junk";
+        let expected = [
+            (0u32, LocalDevAccounts::GOV_ADDR),
+            (1u32, LocalDevAccounts::OPERATOR_ADDR),
+            (2u32, LocalDevAccounts::STAKER_ADDR),
+            (3u32, LocalDevAccounts::WORKER_ADDR),
+            (4u32, LocalDevAccounts::CLIENT_ADDR),
+        ];
+
+        for (index, expected_addr) in expected {
+            let derived = ledger.derive_wdk_address(test_mnemonic, index).unwrap();
+            assert_eq!(
+                derived.to_lowercase(),
+                expected_addr.to_lowercase(),
+                "Mismatch BIP-39/WDK sull'indice {index}"
+            );
+        }
     }
 }

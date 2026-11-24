@@ -4,6 +4,8 @@
 - **ID:** KZ-XXX
 - **Collegato a Roadmap:** RM-XX
 - **Titolo:** [Azione atomica misurabile]
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** [Versione Base -> Versione Applicata | Tag/Commit]
+- **Tracciamento Temporale:** Avvio: YYYY-MM-DD HH:MM | Fine: YYYY-MM-DD HH:MM | Durata: X min
 - **Ipotesi PDCA (Plan):** Se facciamo [X], otterremo [Y misurabile] entro [tempo/rilascio].
 - **Scope Tecnico:** [Frontend / Backend / Full-Stack] | **Feature Flag:** `ff_nome_flag`
 - **Criteri di Accettazione (Do & Check):**
@@ -14,44 +16,36 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — pronto per RM-03)*
+*(Nessun task in corso — pronto per RM-04)*
 
 ---
 
 ## READY FOR DEV
-
-- **ID:** KZ-005
-- **Collegato a Roadmap:** RM-03
-- **Titolo:** Integrazione Tether WDK SDK per wallet BIP-39 client/worker e firma non-custodial su Testnet
-- **Ipotesi PDCA (Plan):** Se integriamo `@tetherto/wdk-wallet-evm` con derivazione BIP-39/BIP-44 (`m/44'/60'/0'/0/0`) per generare/importare wallet non-custodial client e worker, elimineremo la dipendenza da `cast.exe --private-key` per la firma delle transazioni utente raggiungendo il `100%` di compatibilità seed tra Console Node e `magma-ledger` Rust entro `v0.2.0-beta`.
-- **Scope Tecnico:** Full-Stack (`qvac-runtime/`, `web/index.html`, `crates/magma-ledger`) | **Feature Flag:** `ff_real_wdk_wallet`
-- **Criteri di Accettazione (Do & Check):**
-  - [ ] Integrazione `@tetherto/wdk-wallet-evm` protetta da feature flag `ff_real_wdk_wallet` per creazione/importazione mnemonica BIP-39 e derivazione indirizzo `m/44'/60'/0'/0/0`
-  - [ ] Verifica incrociata deterministica: la stessa frase BIP-39 genera il medesimo indirizzo EVM sia in Tether WDK (Node) sia in `crates/magma-ledger` (Rust `alloy`)
-  - [ ] Firma e broadcast non-custodial di almeno 2 operazioni core (`subscribe` lato client e `claimTask`/`redeemWorkerEarnings` lato worker) su RPC EVM configurato, con seed mai persistito in chiaro nei log o nel repo
-  - [ ] Test di regressione (inclusa modalità legacy con flag off su Anvil) superato su `QA Agent`
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
-
-- **ID:** KZ-006
-- **Collegato a Roadmap:** RM-03
-- **Titolo:** Deploy contratti `MagmaComputeEscrow` + `MockUSDT` su Testnet pubblica (Sepolia) con verifica Explorer
-- **Ipotesi PDCA (Plan):** Se effettuiamo il deploy riproducibile di `MagmaComputeEscrow.sol` e `MockUSDT.sol` su Sepolia con sorgenti verificate su Etherscan/Blockscout e profili registrati nella CM Matrix, consentiremo a worker e tester esterni di validare almeno 1 ciclo completo di cottimo/settlement su blockchain pubblica entro `v0.2.0-beta`.
-- **Scope Tecnico:** Smart Contracts / DevOps (`contracts/script/`, `foundry.toml`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_sepolia_testnet_settlement`
-- **Criteri di Accettazione (Do & Check):**
-  - [ ] Hardening `MagmaComputeEscrow.sol`: adozione wrapper `SafeERC20` low-level (compatibile con Tether USDt Mainnet non-standard senza return `bool`), guardia temporale on-chain su `settleEpochBreakage()` e verifica governance
-  - [ ] Script Foundry dedicato (es. `contracts/script/DeployTestnetMagma.s.sol`) parametrizza Chain ID, RPC e deployer esclusivamente via `.env` (zero chiavi nel sorgente)
-  - [ ] `MockUSDT` e `MagmaComputeEscrow` deployati su Sepolia con codice sorgente verificato pubblicamente (link Etherscan o Blockscout documentato) e Trust Network iniziale bootstrap configurato
-  - [ ] Indirizzi contratti e profilo `sepolia-alpha` registrati con `ff_sepolia_testnet_settlement` (coordinato con `Configuration Management Agent`)
-  - [ ] Eseguita e tracciata almeno 1 transazione end-to-end verificata su Sepolia (`subscribe` -> `dispatchSubscriptionTask` -> `claimTask` -> `submitResult` -> `verifyAndSettleProRata`) + test di regressione Forge (`6/6`) e Rust (`19/19`) superati su `QA Agent`
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
+*(Nessun task in coda — prossimo candidato: `KZ-007` su `RM-04`)*
 
 ---
 
 ## DONE & VERIFIED
 
+### Velocity & CM Lineage Summary
+| ID | Roadmap | Versione CM (`CLIENT_CONFIG_MATRIX.yaml`) | Git Tag / Commit | Avvio | Fine | Durata Attiva | QA Gate |
+|---|---|---|---|---|---|---|---|
+| **KZ-001** | RM-01 | `v0.1.0-mvp` *(chiusura governance su `v0.1.1`, schema `2.0.0`)* | `e01c503` | `2026-11-24 12:59` | `2026-11-24 13:05` *(sign-off `13:53`)* | `~6 min` | ✅ PASS |
+| **KZ-002** | RM-01 | `v0.1.0-mvp` (`main`) | `v0.1.0-mvp` / `e01c503` | `2026-11-24 13:12` | `2026-11-24 13:17` | `~5 min` | ✅ PASS |
+| **KZ-003** | RM-02 | `v0.1.0-mvp` → **`v0.1.1`** (`main`) | `v0.1.1` / `f085ccc` | `2026-11-24 13:42` | `2026-11-24 13:55` | `~6 min` *(batch 13 min)* | ✅ PASS |
+| **KZ-004** | RM-02 | `v0.1.0-mvp` → **`v0.1.1`** (`main`) | `v0.1.1` / `f085ccc` | `2026-11-24 13:42` | `2026-11-24 13:55` | `~7 min` *(batch 13 min)* | ✅ PASS |
+| **KZ-005** | RM-03 | `v0.1.1` → **`v0.2.0-beta`** (`main`) | `v0.2.0-beta` | `2026-11-24 16:30` | `2026-11-24 16:59` | `~14 min` *(parallelo 29 min)* | ✅ PASS |
+| **KZ-006** | RM-03 | `v0.1.1` → **`v0.2.0-beta`** (`main`) | `v0.2.0-beta` | `2026-11-24 16:30` | `2026-11-24 16:59` | `~15 min` *(parallelo 29 min)* | ✅ PASS |
+
+*Totale Cicli `RM-01` + `RM-02` + `RM-03` (**6 Kaizen Card**): **~53 min** di esecuzione attiva complessiva su 3 rilasci certificati (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta`).*
+
+---
+
 - **ID:** KZ-001
 - **Collegato a Roadmap:** RM-01
 - **Titolo:** Baseline Audit architetturale, strategico e CMDB dell'MVP `v0.1.0-mvp`
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.1.0-mvp` (chiusura governance su `v0.1.1`, `CLIENT_CONFIG_MATRIX.yaml` schema `2.0.0`, commit `e01c503`)
+- **Tracciamento Temporale:** Avvio: `2026-11-24 12:59` | Fine: `2026-11-24 13:05` (sign-off finale `13:53`) | Durata attiva: `~6 min`
 - **Ipotesi PDCA (Plan):** Se completiamo la mappatura reale di codebase (`7 crate Rust`, `MagmaComputeEscrow.sol`, `magma-console-server.mjs`), configurazioni e roadmap in artefatti sincronizzati, otterremo il 100% di allineamento tra tutti i sub-agent e zero gap non tracciati prima di avviare lo sprint `RM-01`/`RM-02` entro il rilascio `v0.1.0-mvp`.
 - **Scope Tecnico:** Governance / Full-Stack Documentation | **Feature Flag:** `N/A (Baseline Governance)`
 - **Criteri di Accettazione (Do & Check):**
@@ -65,6 +59,8 @@
 - **ID:** KZ-002
 - **Collegato a Roadmap:** RM-01
 - **Titolo:** Inizializzazione Git repository, `.gitignore` pulito, tag `v0.1.0-mvp` e script QA regression one-command
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.1.0-mvp` (`main`, commit `e01c503`, tag `v0.1.0-mvp`)
+- **Tracciamento Temporale:** Avvio: `2026-11-24 13:12` | Fine: `2026-11-24 13:17` | Durata attiva: `~5 min` *(incluso 1 min conferma identità Git)*
 - **Ipotesi PDCA (Plan):** Se inizializziamo il repository Git escludendo log/artefatti spuri, fissiamo il tag `v0.1.0-mvp` e automatizziamo l'intera suite di test in un unico comando, ridurremo a `< 2 minuti` il tempo di verifica pre-rilascio eliminando il 100% dei file temporanei dal tracking entro lo sprint corrente.
 - **Scope Tecnico:** DevOps / QA Automation (Full-Stack) | **Feature Flag:** `N/A (Repo & CI Baseline)`
 - **Criteri di Accettazione (Do & Check):**
@@ -77,6 +73,8 @@
 - **ID:** KZ-003
 - **Collegato a Roadmap:** RM-02
 - **Titolo:** Caricamento dinamico dei Feature Flag da `CLIENT_CONFIG_MATRIX.yaml` in `magma-console-server.mjs`
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.1.0-mvp` → **`v0.1.1`** (`main`, commit `f085ccc`, tag `v0.1.1`)
+- **Tracciamento Temporale:** Avvio: `2026-11-24 13:42` | Fine: `2026-11-24 13:55` | Durata attiva: `~6 min` *(eseguito in batch con KZ-004 + QA Gate & Release: 13 min totali)*
 - **Ipotesi PDCA (Plan):** Se carichiamo i feature flag a runtime dal profilo selezionato (`MAGMA_CLIENT_PROFILE`, default `internal-staging`) in `workspace/CLIENT_CONFIG_MATRIX.yaml`, potremo abilitare o isolare funzionalità per singolo ambiente/cliente con `0` modifiche al codice sorgente entro il rilascio `v0.1.1`.
 - **Scope Tecnico:** Backend (`qvac-runtime/magma-console-server.mjs`) | **Feature Flag:** `ff_dynamic_client_config`
 - **Criteri di Accettazione (Do & Check):**
@@ -89,6 +87,8 @@
 - **ID:** KZ-004
 - **Collegato a Roadmap:** RM-02
 - **Titolo:** Esternalizzazione chiavi/profili RPC via `.env` sicuro e rimozione private key hardcoded dalla Console
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.1.0-mvp` → **`v0.1.1`** (`main`, commit `f085ccc`, tag `v0.1.1`)
+- **Tracciamento Temporale:** Avvio: `2026-11-24 13:42` | Fine: `2026-11-24 13:55` | Durata attiva: `~7 min` *(eseguito in batch con KZ-003 + QA Gate & Release: 13 min totali)*
 - **Ipotesi PDCA (Plan):** Se rimuoviamo l'oggetto `DEV` con le 5 private key hardcoded da `qvac-runtime/magma-console-server.mjs` spostando RPC, indirizzi contratti e chiavi in variabili d'ambiente/`.env` non tracciato, porteremo a `0` i segreti esposti nel codice sorgente e abiliteremo lo switch sicuro Anvil/Testnet entro il rilascio `v0.1.1`.
 - **Scope Tecnico:** Backend / Security (`qvac-runtime/magma-console-server.mjs`, `.env.example`, `scripts/start-magma.ps1`) | **Feature Flag:** `ff_externalized_env_secrets`
 - **Criteri di Accettazione (Do & Check):**
@@ -98,3 +98,32 @@
   - [x] Validazione fail-fast all'avvio del server: se mancano variabili critiche (`MAGMA_RPC_URL`, `MAGMA_ESCROW_ADDR`, `MAGMA_USDT_ADDR` o signer richiesto), il processo termina con errore esplicito senza stampare segreti nei log
   - [x] Compatibilità retroattiva mantenuta con lo script locale di avvio (`scripts/start-magma.ps1`) e test di regressione superato su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.1.1` — `19/19 Rust`, `6/6 Foundry`, `3/3 Node`, `0 hardcoded secrets`, `114/114 i18n`).
+
+- **ID:** KZ-005
+- **Collegato a Roadmap:** RM-03
+- **Titolo:** Integrazione Tether WDK SDK per wallet BIP-39 client/worker e firma non-custodial su Testnet
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.1.1` → **`v0.2.0-beta`** (`main`, tag `v0.2.0-beta`)
+- **Tracciamento Temporale:** Avvio: `2026-11-24 16:30` | Fine: `2026-11-24 16:59` | Durata Attiva: `~14 min` *(eseguito in parallelo con KZ-006 + QA Gate + E2E Sepolia: 29 min wall-clock totali)*
+- **Ipotesi PDCA (Plan):** Se integriamo `@tetherto/wdk-wallet-evm` con derivazione BIP-39/BIP-44 (`m/44'/60'/0'/0/0`) per generare/importare wallet non-custodial client e worker, elimineremo la dipendenza da `cast.exe --private-key` per la firma delle transazioni utente raggiungendo il `100%` di compatibilità seed tra Console Node e `magma-ledger` Rust entro `v0.2.0-beta`.
+- **Scope Tecnico:** Full-Stack (`qvac-runtime/`, `web/index.html`, `crates/magma-ledger`) | **Feature Flag:** `ff_real_wdk_wallet`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Integrazione `@tetherto/wdk-wallet-evm` protetta da feature flag `ff_real_wdk_wallet` per creazione/importazione mnemonica BIP-39 e derivazione indirizzo `m/44'/60'/0'/0/0`
+  - [x] Verifica incrociata deterministica: la stessa frase BIP-39 genera il medesimo indirizzo EVM sia in Tether WDK (Node) sia in `crates/magma-ledger` (Rust `alloy`)
+  - [x] Firma e broadcast non-custodial di almeno 2 operazioni core (`subscribe` lato client e `claimTask`/`redeemWorkerEarnings` lato worker) su RPC EVM configurato, con seed mai persistito in chiaro nei log o nel repo
+  - [x] Test di regressione (inclusa modalità legacy con flag off su Anvil) superato su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.2.0-beta` — E2E WDK Settle TX `0x092632...` certificata live su Ethereum Sepolia, `20/20 Rust`, `8/8 Foundry`).
+
+- **ID:** KZ-006
+- **Collegato a Roadmap:** RM-03
+- **Titolo:** Deploy contratti `MagmaComputeEscrow` + `MockUSDT` su Testnet pubblica (Sepolia) con verifica Explorer
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.1.1` → **`v0.2.0-beta`** (`main`, tag `v0.2.0-beta`)
+- **Tracciamento Temporale:** Avvio: `2026-11-24 16:30` | Fine: `2026-11-24 16:59` | Durata Attiva: `~15 min` *(eseguito in parallelo con KZ-005 + QA Gate + Deploy Sepolia 14/14 TX + E2E 6/6 TX)*
+- **Ipotesi PDCA (Plan):** Se effettuiamo il deploy riproducibile di `MagmaComputeEscrow.sol` e `MockUSDT.sol` su Sepolia con sorgenti verificate su Etherscan/Blockscout e profili registrati nella CM Matrix, consentiremo a worker e tester esterni di validare almeno 1 ciclo completo di cottimo/settlement su blockchain pubblica entro `v0.2.0-beta`.
+- **Scope Tecnico:** Smart Contracts / DevOps (`contracts/script/`, `foundry.toml`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_sepolia_testnet_settlement`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Hardening `MagmaComputeEscrow.sol`: adozione wrapper `SafeERC20` low-level (compatibile con Tether USDt Mainnet non-standard senza return `bool`), guardia temporale on-chain su `settleEpochBreakage()` e verifica governance
+  - [x] Script Foundry dedicato (es. `contracts/script/DeployTestnetMagma.s.sol`) parametrizza Chain ID, RPC e deployer esclusivamente via `.env` (zero chiavi nel sorgente)
+  - [x] `MockUSDT` e `MagmaComputeEscrow` deployati su Sepolia con codice sorgente verificato pubblicamente (link Etherscan o Blockscout documentato) e Trust Network iniziale bootstrap configurato
+  - [x] Indirizzi contratti e profilo `sepolia-alpha` registrati con `ff_sepolia_testnet_settlement` (coordinato con `Configuration Management Agent`)
+  - [x] Eseguita e tracciata almeno 1 transazione end-to-end verificata su Sepolia (`subscribe` -> `dispatchSubscriptionTask` -> `claimTask` -> `submitResult` -> `verifyAndSettleProRata`) + test di regressione Forge (`8/8`) e Rust (`20/20`) superati su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.2.0-beta` — Deploy Sepolia 14/14 TX + E2E 6/6 TX: `MockUSDT 0x73d0b9...`, `MagmaComputeEscrow 0x94ee3f...`, Settle TX `0x092632...`, `20/20 Rust`, `8/8 Foundry`).
