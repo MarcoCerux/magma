@@ -14,60 +14,11 @@
 ---
 
 ## IN PROGRESS
-
-- **ID:** KZ-001
-- **Collegato a Roadmap:** RM-01
-- **Titolo:** Baseline Audit architetturale, strategico e CMDB dell'MVP `v0.1.0-mvp`
-- **Ipotesi PDCA (Plan):** Se completiamo la mappatura reale di codebase (`7 crate Rust`, `MagmaComputeEscrow.sol`, `magma-console-server.mjs`), configurazioni e roadmap in artefatti sincronizzati, otterremo il 100% di allineamento tra tutti i sub-agent e zero gap non tracciati prima di avviare lo sprint `RM-01`/`RM-02` entro il rilascio `v0.1.0-mvp`.
-- **Scope Tecnico:** Governance / Full-Stack Documentation | **Feature Flag:** `N/A (Baseline Governance)`
-- **Criteri di Accettazione (Do & Check):**
-  - [x] `workspace/ARCHITECTURE.md` creato e validato sullo stato reale di contratti Solidity, crate Rust e Web Console Node/QVAC
-  - [x] `workspace/CLIENT_CONFIG_MATRIX.yaml` configurato con baseline `v0.1.0-mvp`, toolchain pins, feature flag registry e profili ambiente/cliente iniziali (YAML validato)
-  - [x] `workspace/LIVING_ROADMAP.md` aggiornato al `2026-11-24` con North Star Metric, `NOW` (`RM-01`/`RM-02`), `NEXT` (`RM-03`/`RM-04`/`RM-05`) e `LATER`
-  - [x] `workspace/KAIZEN_BOARD.md` popolato con card atomiche PDCA (`KZ-002`..`KZ-006`) allineate ai flag canonici del CMDB
-  - [ ] Approvazione Founder su Roadmap/Kaizen prioritari + chiusura via QA regression (`KZ-002`)
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
+*(Nessun task in corso — pronto per RM-03)*
 
 ---
 
 ## READY FOR DEV
-
-- **ID:** KZ-002
-- **Collegato a Roadmap:** RM-01
-- **Titolo:** Inizializzazione Git repository, `.gitignore` pulito, tag `v0.1.0-mvp` e script QA regression one-command
-- **Ipotesi PDCA (Plan):** Se inizializziamo il repository Git escludendo log/artefatti spuri, fissiamo il tag `v0.1.0-mvp` e automatizziamo l'intera suite di test in un unico comando, ridurremo a `< 2 minuti` il tempo di verifica pre-rilascio eliminando il 100% dei file temporanei dal tracking entro lo sprint corrente.
-- **Scope Tecnico:** DevOps / QA Automation (Full-Stack) | **Feature Flag:** `N/A (Repo & CI Baseline)`
-- **Criteri di Accettazione (Do & Check):**
-  - [ ] Repository Git inizializzato su branch `main` con commit baseline e tag annotato `v0.1.0-mvp`
-  - [ ] `.gitignore` aggiornato e verificato: nessun file log spurio (`*.log`, `*.err.log`, es. `anvil.log`, `qvac-server.log`, `trust-node*.log`, `worker-*.log`), binari `.tools/`, `target/`, `out/`, `cache/`, `broadcast/` o `node_modules/` risulta tracciato in `git status`
-  - [ ] Script one-command QA regression (es. `scripts/qa-regression.ps1`) esegue in sequenza e con exit-code rigoroso: `cargo test` (`19` test Rust), `forge test` (`6` test Solidity) e check sintattico Node (`node --check qvac-runtime/magma-console-server.mjs` e `magma-qvac-server.mjs`)
-  - [ ] Test di regressione superato al 100% (`19 Rust + 6 Forge + Node syntax`) e certificato su `QA Agent`
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
-
-- **ID:** KZ-003
-- **Collegato a Roadmap:** RM-02
-- **Titolo:** Caricamento dinamico dei Feature Flag da `CLIENT_CONFIG_MATRIX.yaml` in `magma-console-server.mjs`
-- **Ipotesi PDCA (Plan):** Se carichiamo i feature flag a runtime dal profilo selezionato (`MAGMA_CLIENT_PROFILE`, default `internal-staging`) in `workspace/CLIENT_CONFIG_MATRIX.yaml`, potremo abilitare o isolare funzionalità per singolo ambiente/cliente con `0` modifiche al codice sorgente entro il rilascio `v0.1.1`.
-- **Scope Tecnico:** Backend (`qvac-runtime/magma-console-server.mjs`) | **Feature Flag:** `ff_dynamic_client_config`
-- **Criteri di Accettazione (Do & Check):**
-  - [ ] Il server Console legge `workspace/CLIENT_CONFIG_MATRIX.yaml` all'avvio in base a `MAGMA_CLIENT_PROFILE` (fallback sicuro su `internal-staging`) senza dipendenze non dichiarate (riuso pacchetto `yaml` già presente in `qvac-runtime`)
-  - [ ] Helper `isFeatureEnabled(flagName)` gestisce correttamente `all_experimental_features` e singoli flag puntuali per cliente
-  - [ ] Endpoint `/health` espone `client_profile`, `deployed_version` e lista `active_feature_flags` (senza esporre segreti)
-  - [ ] Test manuale/automatico verifica il cambio di comportamento su almeno 1 flag disabilitato in un profilo di test + test di regressione superato su `QA Agent`
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
-
-- **ID:** KZ-004
-- **Collegato a Roadmap:** RM-02
-- **Titolo:** Esternalizzazione chiavi/profili RPC via `.env` sicuro e rimozione private key hardcoded dalla Console
-- **Ipotesi PDCA (Plan):** Se rimuoviamo l'oggetto `DEV` con le 5 private key hardcoded da `qvac-runtime/magma-console-server.mjs` spostando RPC, indirizzi contratti e chiavi in variabili d'ambiente/`.env` non tracciato, porteremo a `0` i segreti esposti nel codice sorgente e abiliteremo lo switch sicuro Anvil/Testnet entro il rilascio `v0.1.1`.
-- **Scope Tecnico:** Backend / Security (`qvac-runtime/magma-console-server.mjs`, `.env.example`, `scripts/start-magma.ps1`) | **Feature Flag:** `ff_externalized_env_secrets`
-- **Criteri di Accettazione (Do & Check):**
-  - [ ] Nessuna private key hardcoded (`0xac09...`, `0x59c6...`, `0x5de4...`, `0x7c85...`, `0x47e1...`) presente in `qvac-runtime/magma-console-server.mjs` (verificato con grep/secret scan = `0` match)
-  - [ ] Creato `.env.example` documentato con tutte le variabili richieste (`MAGMA_RPC_URL`, `MAGMA_USDT_ADDR`, `MAGMA_ESCROW_ADDR`, indirizzi/chiavi di ruolo per ambiente dev) e aggiunto `.env` a `.gitignore`
-  - [ ] Metering CU autoritativo lato server in `magma-console-server.mjs` (non più fidandosi di `consumed_cu` inviato dal browser in `POST /session/close`) + pin esatto di `@qvac/sdk` (`0.24.0`) e `@qvac/cli` (`0.19.0`) in `qvac-runtime/package.json`
-  - [ ] Validazione fail-fast all'avvio del server: se mancano variabili critiche (`MAGMA_RPC_URL`, `MAGMA_ESCROW_ADDR`, `MAGMA_USDT_ADDR` o signer richiesto), il processo termina con errore esplicito senza stampare segreti nei log
-  - [ ] Compatibilità retroattiva mantenuta con lo script locale di avvio (`scripts/start-magma.ps1`) e test di regressione superato su `QA Agent`
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
 
 - **ID:** KZ-005
 - **Collegato a Roadmap:** RM-03
@@ -97,4 +48,53 @@
 ---
 
 ## DONE & VERIFIED
-*(Nessun task completato)*
+
+- **ID:** KZ-001
+- **Collegato a Roadmap:** RM-01
+- **Titolo:** Baseline Audit architetturale, strategico e CMDB dell'MVP `v0.1.0-mvp`
+- **Ipotesi PDCA (Plan):** Se completiamo la mappatura reale di codebase (`7 crate Rust`, `MagmaComputeEscrow.sol`, `magma-console-server.mjs`), configurazioni e roadmap in artefatti sincronizzati, otterremo il 100% di allineamento tra tutti i sub-agent e zero gap non tracciati prima di avviare lo sprint `RM-01`/`RM-02` entro il rilascio `v0.1.0-mvp`.
+- **Scope Tecnico:** Governance / Full-Stack Documentation | **Feature Flag:** `N/A (Baseline Governance)`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] `workspace/ARCHITECTURE.md` creato e validato sullo stato reale di contratti Solidity, crate Rust e Web Console Node/QVAC
+  - [x] `workspace/CLIENT_CONFIG_MATRIX.yaml` configurato con baseline `v0.1.0-mvp`, toolchain pins, feature flag registry e profili ambiente/cliente iniziali (YAML validato)
+  - [x] `workspace/LIVING_ROADMAP.md` aggiornato al `2026-11-24` con North Star Metric, `NOW` (`RM-01`/`RM-02`), `NEXT` (`RM-03`/`RM-04`/`RM-05`) e `LATER`
+  - [x] `workspace/KAIZEN_BOARD.md` popolato con card atomiche PDCA (`KZ-002`..`KZ-006`) allineate ai flag canonici del CMDB
+  - [x] Approvazione Founder su Roadmap/Kaizen prioritari + chiusura via QA regression (`KZ-002`)
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.1.1` — `19/19 Rust`, `6/6 Foundry`, `3/3 Node`, `0 hardcoded secrets`, `114/114 i18n`). Founder approvato NSM e Roadmap il `2026-11-24`.
+
+- **ID:** KZ-002
+- **Collegato a Roadmap:** RM-01
+- **Titolo:** Inizializzazione Git repository, `.gitignore` pulito, tag `v0.1.0-mvp` e script QA regression one-command
+- **Ipotesi PDCA (Plan):** Se inizializziamo il repository Git escludendo log/artefatti spuri, fissiamo il tag `v0.1.0-mvp` e automatizziamo l'intera suite di test in un unico comando, ridurremo a `< 2 minuti` il tempo di verifica pre-rilascio eliminando il 100% dei file temporanei dal tracking entro lo sprint corrente.
+- **Scope Tecnico:** DevOps / QA Automation (Full-Stack) | **Feature Flag:** `N/A (Repo & CI Baseline)`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Repository Git inizializzato su branch `main` con commit baseline e tag annotato `v0.1.0-mvp`
+  - [x] `.gitignore` aggiornato e verificato: nessun file log spurio (`*.log`, `*.err.log`, es. `anvil.log`, `qvac-server.log`, `trust-node*.log`, `worker-*.log`), binari `.tools/`, `target/`, `out/`, `cache/`, `broadcast/` o `node_modules/` risulta tracciato in `git status`
+  - [x] Script one-command QA regression (es. `scripts/qa-regression.ps1`) esegue in sequenza e con exit-code rigoroso: `cargo test` (`19` test Rust), `forge test` (`6` test Solidity) e check sintattico Node (`node --check qvac-runtime/magma-console-server.mjs` e `magma-qvac-server.mjs`)
+  - [x] Test di regressione superato al 100% (`19 Rust + 6 Forge + Node syntax`) e certificato su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.1.1` — `19/19 Rust`, `6/6 Foundry`, `3/3 Node`, `0 hardcoded secrets`, `114/114 i18n`).
+
+- **ID:** KZ-003
+- **Collegato a Roadmap:** RM-02
+- **Titolo:** Caricamento dinamico dei Feature Flag da `CLIENT_CONFIG_MATRIX.yaml` in `magma-console-server.mjs`
+- **Ipotesi PDCA (Plan):** Se carichiamo i feature flag a runtime dal profilo selezionato (`MAGMA_CLIENT_PROFILE`, default `internal-staging`) in `workspace/CLIENT_CONFIG_MATRIX.yaml`, potremo abilitare o isolare funzionalità per singolo ambiente/cliente con `0` modifiche al codice sorgente entro il rilascio `v0.1.1`.
+- **Scope Tecnico:** Backend (`qvac-runtime/magma-console-server.mjs`) | **Feature Flag:** `ff_dynamic_client_config`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Il server Console legge `workspace/CLIENT_CONFIG_MATRIX.yaml` all'avvio in base a `MAGMA_CLIENT_PROFILE` (fallback sicuro su `internal-staging`) senza dipendenze non dichiarate (riuso pacchetto `yaml` già presente in `qvac-runtime`)
+  - [x] Helper `isFeatureEnabled(flagName)` gestisce correttamente `all_experimental_features` e singoli flag puntuali per cliente
+  - [x] Endpoint `/health` espone `client_profile`, `deployed_version` e lista `active_feature_flags` (senza esporre segreti)
+  - [x] Test manuale/automatico verifica il cambio di comportamento su almeno 1 flag disabilitato in un profilo di test + test di regressione superato su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.1.1` — `19/19 Rust`, `6/6 Foundry`, `3/3 Node`, `0 hardcoded secrets`, `114/114 i18n`).
+
+- **ID:** KZ-004
+- **Collegato a Roadmap:** RM-02
+- **Titolo:** Esternalizzazione chiavi/profili RPC via `.env` sicuro e rimozione private key hardcoded dalla Console
+- **Ipotesi PDCA (Plan):** Se rimuoviamo l'oggetto `DEV` con le 5 private key hardcoded da `qvac-runtime/magma-console-server.mjs` spostando RPC, indirizzi contratti e chiavi in variabili d'ambiente/`.env` non tracciato, porteremo a `0` i segreti esposti nel codice sorgente e abiliteremo lo switch sicuro Anvil/Testnet entro il rilascio `v0.1.1`.
+- **Scope Tecnico:** Backend / Security (`qvac-runtime/magma-console-server.mjs`, `.env.example`, `scripts/start-magma.ps1`) | **Feature Flag:** `ff_externalized_env_secrets`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Nessuna private key hardcoded (`0xac09...`, `0x59c6...`, `0x5de4...`, `0x7c85...`, `0x47e1...`) presente in `qvac-runtime/magma-console-server.mjs` (verificato con grep/secret scan = `0` match)
+  - [x] Creato `.env.example` documentato con tutte le variabili richieste (`MAGMA_RPC_URL`, `MAGMA_USDT_ADDR`, `MAGMA_ESCROW_ADDR`, indirizzi/chiavi di ruolo per ambiente dev) e aggiunto `.env` a `.gitignore`
+  - [x] Metering CU autoritativo lato server in `magma-console-server.mjs` (non più fidandosi di `consumed_cu` inviato dal browser in `POST /session/close`) + pin esatto di `@qvac/sdk` (`0.24.0`) e `@qvac/cli` (`0.19.0`) in `qvac-runtime/package.json`
+  - [x] Validazione fail-fast all'avvio del server: se mancano variabili critiche (`MAGMA_RPC_URL`, `MAGMA_ESCROW_ADDR`, `MAGMA_USDT_ADDR` o signer richiesto), il processo termina con errore esplicito senza stampare segreti nei log
+  - [x] Compatibilità retroattiva mantenuta con lo script locale di avvio (`scripts/start-magma.ps1`) e test di regressione superato su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.1.1` — `19/19 Rust`, `6/6 Foundry`, `3/3 Node`, `0 hardcoded secrets`, `114/114 i18n`).

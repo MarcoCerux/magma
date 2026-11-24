@@ -58,6 +58,7 @@ try {
         exit 1
     }
     $NodeScripts = @(
+        "qvac-runtime\config-loader.mjs",
         "qvac-runtime\magma-console-server.mjs",
         "qvac-runtime\magma-qvac-server.mjs"
     )

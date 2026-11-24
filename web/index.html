@@ -829,7 +829,8 @@
             task_id: activeTaskId,
             system: t('llm_system_prompt'),
             prompt,
-            thinking: thinkingEnabled
+            thinking: thinkingEnabled,
+            workload: mode
           })
         });
 
@@ -864,10 +865,16 @@
                 thinkDetails.querySelector('summary').textContent = t('think_done');
               }
               const tok = Number(ev.total_tokens || 1);
-              const cuCost = tok * weight * activeModelMultiplier;
+              const cuCost = (typeof ev.cu_cost === 'number' && Number.isFinite(ev.cu_cost))
+                ? ev.cu_cost
+                : (tok * weight * activeModelMultiplier);
               totalTokens += tok;
-              consumedCu += cuCost;
-              remainingCu = Math.max(0, remainingCu - cuCost);
+              consumedCu = (typeof ev.session_consumed_cu === 'number' && Number.isFinite(ev.session_consumed_cu))
+                ? ev.session_consumed_cu
+                : (consumedCu + cuCost);
+              remainingCu = (typeof ev.session_remaining_cu === 'number' && Number.isFinite(ev.session_remaining_cu))
+                ? ev.session_remaining_cu
+                : Math.max(0, remainingCu - cuCost);
               updateCuUi();
               const speedStr = ev.tok_per_sec ? ` • ${ev.tok_per_sec} tok/s` : '';
               metaDiv.textContent = `${ev.model} • ${ev.elapsed_ms} ms${speedStr} • GPU ${ev.gpu_temp_c}°C • ${tok} tok × ${weight}x × ${activeModelMultiplier}x = -${cuCost} CU`;

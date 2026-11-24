@@ -1,0 +1,215 @@
+/**
+ * Magma Console Configuration, Feature Flag & Secret Loader
+ * Pure, GPU-independent ESM module for fail-fast runtime config validation
+ * and authoritative server-side Compute Unit (CU) metering.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import yaml from 'js-yaml';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_MATRIX_PATH = path.resolve(__dirname, '..', 'workspace', 'CLIENT_CONFIG_MATRIX.yaml');
+
+export const REQUIRED_RUNTIME_ACCOUNT_VARS = Object.freeze([
+  'MAGMA_RPC_URL',
+  'MAGMA_USDT_ADDR',
+  'MAGMA_ESCROW_ADDR',
+  'MAGMA_GOV_ADDR',
+  'MAGMA_GOV_PK',
+  'MAGMA_OPERATOR_ADDR',
+  'MAGMA_OPERATOR_PK',
+  'MAGMA_STAKER_ADDR',
+  'MAGMA_STAKER_PK',
+  'MAGMA_WORKER_ADDR',
+  'MAGMA_WORKER_PK',
+  'MAGMA_CLIENT_ADDR',
+  'MAGMA_CLIENT_PK',
+]);
+
+/**
+ * Parse a single .env value (supports double quotes, single quotes, and unquoted inline `#` comments).
+ */
+function parseEnvValue(rawValue) {
+  const trimmed = rawValue.trim();
+  if (!trimmed) return '';
+
+  const quote = trimmed[0];
+  if (quote === '"' || quote === "'") {
+    let result = '';
+    let closed = false;
+    for (let i = 1; i < trimmed.length; i += 1) {
+      const ch = trimmed[i];
+      if (quote === '"' && ch === '\\' && i + 1 < trimmed.length) {
+        const next = trimmed[i + 1];
+        if (next === 'n') result += '\n';
+        else if (next === 'r') result += '\r';
+        else if (next === 't') result += '\t';
+        else result += next;
+        i += 1;
+        continue;
+      }
+      if (ch === quote) {
+        closed = true;
+        break;
+      }
+      result += ch;
+    }
+    return closed ? result : trimmed.slice(1);
+  }
+
+  // Unquoted value: strip inline comment preceded by whitespace
+  const commentIdx = trimmed.search(/\s+#/);
+  return (commentIdx >= 0 ? trimmed.slice(0, commentIdx) : trimmed).trim();
+}
+
+/**
+ * Zero-dependency `.env` loader.
+ * Does NOT overwrite variables already present in `targetEnv` (defaults to `process.env`).
+ * Never returns or logs secret values.
+ */
+export function loadDotEnv(envPath, targetEnv = process.env) {
+  if (!envPath || !fs.existsSync(envPath)) {
+    return { loaded: false, loadedKeys: [] };
+  }
+
+  const content = fs.readFileSync(envPath, 'utf8');
+  const lines = content.split(/\r?\n/);
+  const loadedKeys = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+
+    const normalized = line.startsWith('export ') ? line.slice(7).trim() : line;
+    const eqIdx = normalized.indexOf('=');
+    if (eqIdx <= 0) continue;
+
+    const key = normalized.slice(0, eqIdx).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+
+    if (Object.prototype.hasOwnProperty.call(targetEnv, key) && targetEnv[key] !== undefined) {
+      continue;
+    }
+
+    const value = parseEnvValue(normalized.slice(eqIdx + 1));
+    targetEnv[key] = value;
+    loadedKeys.push(key);
+  }
+
+  return { loaded: true, loadedKeys };
+}
+
+/**
+ * Loads client profile and feature flags from `workspace/CLIENT_CONFIG_MATRIX.yaml`.
+ * Fails fast if the requested profile does not exist in `clients`.
+ */
+export function loadClientConfig({ matrixPath = DEFAULT_MATRIX_PATH, profileName } = {}) {
+  const selectedProfile = (profileName || process.env.MAGMA_CLIENT_PROFILE || 'internal-staging').trim();
+
+  if (!fs.existsSync(matrixPath)) {
+    throw new Error(`Client configuration matrix not found at: ${matrixPath}`);
+  }
+
+  const rawYaml = fs.readFileSync(matrixPath, 'utf8');
+  const parsed = yaml.load(rawYaml);
+
+  if (!parsed || typeof parsed !== 'object' || !parsed.clients || typeof parsed.clients !== 'object') {
+    throw new Error(`Invalid CLIENT_CONFIG_MATRIX.yaml: missing 'clients' section.`);
+  }
+
+  if (!Object.prototype.hasOwnProperty.call(parsed.clients, selectedProfile) || !parsed.clients[selectedProfile]) {
+    const available = Object.keys(parsed.clients).join(', ') || '(none)';
+    throw new Error(
+      `Unknown MAGMA_CLIENT_PROFILE '${selectedProfile}' in CLIENT_CONFIG_MATRIX.yaml. Available profiles: ${available}`
+    );
+  }
+
+  const profile = parsed.clients[selectedProfile];
+  const registry =
+    parsed.feature_flag_registry && typeof parsed.feature_flag_registry === 'object'
+      ? parsed.feature_flag_registry
+      : {};
+
+  const deployedVersion = String(profile.deployed_version || 'unknown');
+  const activeFlags = Array.isArray(profile.active_feature_flags)
+    ? profile.active_feature_flags.map(String)
+    : [];
+  const disabledFlags = Array.isArray(profile.disabled_feature_flags)
+    ? profile.disabled_feature_flags.map(String)
+    : [];
+  const customOverrides =
+    profile.custom_overrides && typeof profile.custom_overrides === 'object'
+      ? { ...profile.custom_overrides }
+      : {};
+
+  const activeSet = new Set(activeFlags);
+  const disabledSet = new Set(disabledFlags);
+
+  function isFeatureEnabled(flagName) {
+    if (!flagName || typeof flagName !== 'string') return false;
+    if (disabledSet.has(flagName)) return false;
+    if (activeSet.has('all_experimental_features') || activeSet.has(flagName)) return true;
+    return Boolean(registry[flagName]?.default_enabled ?? false);
+  }
+
+  return {
+    profileName: selectedProfile,
+    deployedVersion,
+    activeFlags: [...activeFlags],
+    disabledFlags: [...disabledFlags],
+    customOverrides,
+    isFeatureEnabled,
+  };
+}
+
+/**
+ * Validates and loads all required EVM RPC, contract address, and role account variables fail-fast.
+ * Error messages ONLY list missing variable names — NEVER values or private keys.
+ */
+export function loadRuntimeAccounts(env = process.env) {
+  const missing = [];
+  for (const key of REQUIRED_RUNTIME_ACCOUNT_VARS) {
+    const val = env ? env[key] : undefined;
+    if (typeof val !== 'string' || val.trim() === '') {
+      missing.push(key);
+    }
+  }
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required Magma runtime environment variable(s): ${missing.join(', ')}. ` +
+        `Configure them in .env (see .env.example) or via scripts/start-magma.ps1.`
+    );
+  }
+
+  return {
+    RPC_URL: env.MAGMA_RPC_URL.trim(),
+    USDT_ADDR: env.MAGMA_USDT_ADDR.trim(),
+    ESCROW_ADDR: env.MAGMA_ESCROW_ADDR.trim(),
+    GOV_ADDR: env.MAGMA_GOV_ADDR.trim(),
+    GOV_PK: env.MAGMA_GOV_PK.trim(),
+    OPERATOR_ADDR: env.MAGMA_OPERATOR_ADDR.trim(),
+    OPERATOR_PK: env.MAGMA_OPERATOR_PK.trim(),
+    STAKER_ADDR: env.MAGMA_STAKER_ADDR.trim(),
+    STAKER_PK: env.MAGMA_STAKER_PK.trim(),
+    WORKER_ADDR: env.MAGMA_WORKER_ADDR.trim(),
+    WORKER_PK: env.MAGMA_WORKER_PK.trim(),
+    CLIENT_ADDR: env.MAGMA_CLIENT_ADDR.trim(),
+    CLIENT_PK: env.MAGMA_CLIENT_PK.trim(),
+  };
+}
+
+/**
+ * Deterministic server-side Compute Unit (CU) metering.
+ * weight = (workload === 'code' ? 5 : 1)
+ * cuCost = Math.max(1, Number(totalTokens || 1)) * weight * Math.max(1, Number(modelMult || 1))
+ */
+export function computeAuthoritativeCu({ totalTokens, workload = 'chat', modelMult = 1 } = {}) {
+  const weight = workload === 'code' ? 5 : 1;
+  const parsedTokens = Number(totalTokens || 1);
+  const parsedMult = Number(modelMult || 1);
+  const safeTokens = Number.isFinite(parsedTokens) ? Math.max(1, parsedTokens) : 1;
+  const safeMult = Number.isFinite(parsedMult) ? Math.max(1, parsedMult) : 1;
+  return safeTokens * weight * safeMult;
+}

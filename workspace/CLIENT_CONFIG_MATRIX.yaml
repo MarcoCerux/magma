@@ -10,11 +10,16 @@ metadata:
   project: "Magma (magma.crypto)"
   last_updated: "2026-11-24"
   owner: "Configuration Management Agent"
-  git_initialized: false
+  git_initialized: true
+  git_branch: "main"
+  git_baseline_tag: "v0.1.0-mvp"
+  git_baseline_commit: "e01c503"
+  git_local_author: "Cerux <Marco.Cerux@gmail.com>"
   baseline_audit_status: "verified"
   governance_notes:
-    - "Repository is not yet initialized with Git (Test-Path .git == false); branch references represent logical release tracks pending git init."
-    - "qvac-runtime/package.json declares '@qvac/sdk' and '@qvac/cli' as 'latest' (floating); resolved lock/node_modules versions are recorded below and recommended for exact pinning before external rollout."
+    - "Git repository initialized on branch 'main' with annotated/tagged baseline 'v0.1.0-mvp' at commit e01c503 (local author: Cerux <Marco.Cerux@gmail.com>)."
+    - "All toolchain dependencies are pinned, including exact '@qvac/sdk' (0.24.0) and '@qvac/cli' (0.19.0) versions in qvac-runtime/package.json."
+    - "QA, Security & Regression Gate certified PASS for KZ-002, KZ-003, and KZ-004 (RM-01 + RM-02, release v0.1.1)."
 
 toolchain_pins:
   rust:
@@ -56,17 +61,19 @@ toolchain_pins:
 
   qvac_sdk:
     sdk_package: "@qvac/sdk"
-    sdk_declared_spec: "latest"
+    sdk_declared_spec: "0.24.0"
     sdk_resolved_version: "0.24.0"
     cli_package: "@qvac/cli"
-    cli_declared_spec: "latest"
+    cli_declared_spec: "0.19.0"
     cli_resolved_version: "0.19.0"
-    pin_compliance: "warn-floating-latest"
+    pin_compliance: "pinned"
 
 product_versions:
   v0.1.0-mvp:
     branch: "main"
-    status: "active-baseline"
+    status: "tagged-baseline"
+    git_tag: "v0.1.0-mvp"
+    git_commit: "e01c503"
     release_date: "2026-11-24"
     notes: "Baseline auditata dell'MVP full-stack Magma (Rust Workspace + Solidity Escrow + QVAC Local Console + Web i18n)."
     test_baseline:
@@ -141,6 +148,13 @@ product_versions:
         runtime_preset_loadable: false
         default_console_model: false
         notes: "Catalog reference model (RTX 4090/5090 class); used on 8 GB GPUs to verify live Anti-Model-Downgrade rejection."
+
+  v0.1.1:
+    branch: "main"
+    status: "active-staging"
+    release_date: "2026-11-24"
+    notes: "RM-01 + RM-02 complete: Git baseline, QA one-command regression, dynamic feature flags from CMDB, externalized .env secrets (0 hardcoded PK), server-side authoritative CU metering, exact QVAC SDK 0.24.0 pin."
+    qa_gate: "PASS (19/19 Rust, 6/6 Foundry, 3/3 Node, 0 secrets, 114/114 i18n keys)"
 
 feature_flag_registry:
   ff_pro_rata_cu_settlement:
@@ -232,6 +246,27 @@ feature_flag_registry:
       - "contracts/MagmaComputeEscrow.sol#configureBountyPolicy"
       - "contracts/MagmaComputeEscrow.sol#dispatchBountyTask"
 
+  ff_dynamic_client_config:
+    status: "active"
+    default_enabled: true
+    introduced_in: "v0.1.1"
+    layer: "console + config"
+    description: "Dynamic runtime loading of client profile, custom overrides, and active feature flags from workspace/CLIENT_CONFIG_MATRIX.yaml."
+    code_refs:
+      - "qvac-runtime/config-loader.mjs"
+      - "qvac-runtime/magma-console-server.mjs"
+
+  ff_externalized_env_secrets:
+    status: "active"
+    default_enabled: true
+    introduced_in: "v0.1.1"
+    layer: "console + security + runtime"
+    description: "Fail-fast externalized .env secret and account loading with zero hardcoded private keys in source code."
+    code_refs:
+      - "qvac-runtime/config-loader.mjs"
+      - ".env.example"
+      - "scripts/start-magma.ps1"
+
   ff_real_wdk_wallet:
     status: "planned"
     default_enabled: false
@@ -257,7 +292,7 @@ clients:
   internal-staging:
     client_name: "Magma Internal Staging (Local Workstation)"
     environment: "local-dev-staging"
-    deployed_version: "v0.1.0-mvp"
+    deployed_version: "v0.1.1"
     branch: "main"
     sla_tier: "internal"
     trust_network:
@@ -286,6 +321,8 @@ clients:
       - "ff_anti_model_downgrade"
       - "ff_hitl_thermal_guard"
       - "ff_bounty_auto_tapering"
+      - "ff_dynamic_client_config"
+      - "ff_externalized_env_secrets"
     disabled_feature_flags:
       - "ff_real_wdk_wallet"
       - "ff_multi_worker_p2p"

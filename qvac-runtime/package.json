@@ -9,7 +9,7 @@
     "doctor": "qvac doctor --deep"
   },
   "dependencies": {
-    "@qvac/cli": "latest",
-    "@qvac/sdk": "latest"
+    "@qvac/cli": "0.19.0",
+    "@qvac/sdk": "0.24.0"
   }
 }
