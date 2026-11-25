@@ -16,12 +16,28 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — pronto per RM-04)*
+*(Nessun task in corso — pronto per `RM-03.5` / `KZ-007`)*
 
 ---
 
 ## READY FOR DEV
-*(Nessun task in coda — prossimo candidato: `KZ-007` su `RM-04`)*
+
+- **ID:** KZ-007
+- **Collegato a Roadmap:** RM-03.5
+- **Titolo:** Zero-ETH Onboarding: separazione UI "Compra Pass Mensile" vs "Apri Cottimo", profilo L2 EVM & Tether WDK Gasless (`ERC-4337 / EIP-7702`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.0-beta` → target `v0.2.1-gasless`
+- **Tracciamento Temporale:** In attesa di avvio | Durata: —
+- **Ipotesi PDCA (Plan):** Se separiamo in Console l'acquisto del Pass Mensile dall'apertura del Cottimo, aggiungiamo un profilo CMDB su L2 EVM testnet (es. Arbitrum Sepolia) e integriamo `@tetherto/wdk-wallet-evm-erc4337` (o `7702-gasless`) con Paymaster USDt, azzereremo il requisito di ETH nativo (`0 ETH` richiesti a Client e Worker) abbattendo il *Crypto UX Cliff* e i costi gas per sessione entro il rilascio `v0.2.1-gasless`.
+- **Scope Tecnico:** Full-Stack (`web/index.html`, `web/locales/{it,en}.json`, `qvac-runtime/`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_wdk_gasless_usdt`
+- **Criteri di Accettazione (Do & Check):**
+  - [ ] Separazione esplicita nella Web Console UI (con piena parità i18n `IT`/`EN`) dei due flussi **"Compra Pass Mensile"** (`subscribe` una tantum ogni 30gg) vs **"Apri Cottimo"** (`dispatchSubscriptionTask` / `claimTask` su Pass già attivo) per eliminare transazioni ridondanti e risparmiare gas
+  - [ ] Profilo CMDB L2 EVM Testnet (es. `arbitrum-sepolia-gasless`) aggiunto in `workspace/CLIENT_CONFIG_MATRIX.yaml` con RPC L2, indirizzi `USDT0`/`MockUSDT`, `MagmaComputeEscrow` e Bundler/Paymaster configurati via `.env` (zero segreti nel codice)
+  - [ ] Integrazione `@tetherto/wdk-wallet-evm-erc4337` (o `7702-gasless`) con Paymaster USDt protetta da feature flag `ff_wdk_gasless_usdt`: esecuzione verificata di `subscribe` (Client) e `claimTask`/`redeemWorkerEarnings` (Worker) da wallet con saldo **`0 ETH`**
+  - [ ] Compatibilità retroattiva preservata con `ff_wdk_gasless_usdt` disabilitato sui profili esistenti (`internal-staging` Anvil e `sepolia-alpha` EOA)
+  - [ ] Test di regressione completo (`20/20 Rust`, `8/8 Foundry`, check sintassi Node, `0 hardcoded secrets`, parità i18n `IT`/`EN`) superato con **QA Gate: PASS** su `QA Agent`
+- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
+
+*(Prossimo candidato in backlog discovery: `KZ-008` su `RM-04` — Multi-Worker P2P Holepunch / Blind Relay, Heartbeat firmati & Anti-Sybil)*
 
 ---
 

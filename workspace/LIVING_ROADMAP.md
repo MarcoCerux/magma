@@ -1,5 +1,5 @@
 # LIVING ROADMAP — Magma (`magma.crypto`)
-*Ultimo aggiornamento: 2026-11-24 | Versione Core: `v0.2.0-beta` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
+*Ultimo aggiornamento: 2026-11-25 | Versione Core: `v0.2.0-beta` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
 
 ---
 
@@ -8,10 +8,10 @@
 - **Metriche di Guardrail (Qualità & Economia):**
   - *Task Completion & Verification Rate:* $\ge 98\%$ dei cottimi presi in carico (*claimed*) chiusi entro la deadline senza slashing.
   - *Thermal & Hardware Safety Compliance:* $100\%$ di rispetto soglie pre-flight (`VRAM libera >= 1.15x`, `T_GPU <= 78°C`, blocco Anti-Model-Downgrade attivo).
-  - *Zero Hardcoded Secrets & Regression Pass Rate:* $100\%$ suite QA (`20 Rust + 8 Foundry + Node syntax + 114 i18n`) verde prima di ogni rilascio.
+  - *Zero-ETH Onboarding & Regression Pass Rate:* `0 ETH` richiesti agli utenti finali (Paymaster USDt su L2 EVM) e $100\%$ suite QA (`20 Rust + 8 Foundry + Node syntax + i18n`) verde prima di ogni rilascio.
 - **Target Progressivi:**
   - **Baseline MVP (`v0.1.1` — Locale Anvil, Stabilizzata ✅):** `10.000 CU/settimana` su singolo nodo RTX 3070 (`internal-staging`), 100% flusso E2E QVAC + Escrow verificato, 0 segreti hardcoded.
-  - **Target Beta Testnet (`v0.2.0-beta` — Sepolia Live ✅, Scale-Out in Corso):** `>= 250.000 CU/settimana` su Testnet EVM pubblica (Sepolia / Plasma / Arbitrum Sepolia) con `>= 5 Worker indipendenti` non-custodial WDK e `>= 2 Trust Network` attivi.
+  - **Target Beta Testnet (`v0.2.0-beta` → `v0.2.1-gasless` — Sepolia Live ✅, L2 Gasless in Corso):** `>= 250.000 CU/settimana` su Testnet EVM pubblica (L2 Arbitrum Sepolia / Base / USDT0) con onboarding `0 ETH`, `>= 5 Worker indipendenti` non-custodial WDK e `>= 2 Trust Network` attivi.
   - **Target Pilot Produzione (`v0.3.0-pilot` — Q2):** `>= 1.000.000 CU/settimana` liquidate in USDt reali con retention settimanale Worker $\ge 70\%$ e $0$ incidenti di sicurezza/downgrade.
 
 ---
@@ -20,11 +20,11 @@
 
 | ID | Obiettivo / Outcome | Origine (Discovery / VoC / Strategy) | Kaizen Collegati | Stato |
 |---|---|---|---|---|
-| **RM-04** | **Multi-Worker P2P Discovery, Distributed Trust Node & Anti-Sybil Telemetry:** passare dal singolo worker locale a una rete multi-worker gestita da `magma-trust-node` con discovery P2P/heartbeat firmati, verifica deterministica anti-downgrade (spot-check su seed/logprobs) e protezione Anti-Sybil sulla telemetria hardware. | Roadmap Strategica & Scale-Out Architetturale | `KZ-007` *(in definizione)* | **Pronto — In attesa via libera Founder** |
+| **RM-03.5** | **Zero-ETH Onboarding: L2 EVM (Arbitrum/Base/USDT0) + Tether WDK Gasless (`@tetherto/wdk-wallet-evm-erc4337` / `7702-gasless`) + Separazione UI "Compra Pass Mensile" vs "Apri Cottimo"** | Customer Discovery (`workspace/USER_JOURNEYS.md` — Attrito Critico #1: Crypto UX Cliff) | `KZ-007` | **Pronto — Discovery Completata (`USER_JOURNEYS.md`)** |
 
 ### Ipotesi di Valore (NOW)
-- **RM-04 (JTBD Orchestrazione & Integrità Rete):** *Come Trusted Advisor (Operatore H24), voglio orchestrare più GPU eterogenee (`Class S/M/L`) con verifica crittografica dell'hardware e dei risultati per proteggere il mio Self-Bond first-loss e garantire SLA reali.*
-- **Rischi & Dipendenze:** **Alto** — Prerequisiti `RM-03` (WDK non-custodial BIP-39 & Settlement Sepolia live) **completati in `v0.2.0-beta`**; rischi principali: complessità NAT traversal / P2P, latenza spot-check e attacchi Sybil/spoofing `nvidia-smi`.
+- **RM-03.5 (JTBD Zero-ETH & Gas Efficiency):** *Come Cliente AI o Compute Worker, voglio acquistare un Pass Mensile in USDt o accettare/riscattare cottimi senza dover mai comprare o gestire ETH per il gas (Crypto UX Cliff = 0) e senza pagare transazioni superflue ad ogni sessione di chat.*
+- **Rischi & Dipendenze:** **Medio** — Prerequisiti `RM-03` (WDK BIP-39 & Escrow verificato) **completati in `v0.2.0-beta`**; dipendenze principali: stabilità SDK `@tetherto/wdk-wallet-evm-erc4337` / `7702-gasless`, disponibilità Paymaster USDt su L2 EVM testnet (Arbitrum Sepolia / Base Sepolia) e gestione bundler `UserOperation`.
 
 ---
 
@@ -32,6 +32,7 @@
 
 | ID | Obiettivo / Outcome | Ipotesi di Valore (JTBD) | Kaizen Collegati | Rischio / Dipendenze |
 |---|---|---|---|---|
+| **RM-04** | **Multi-Worker P2P Holepunch / Blind Relay, Heartbeat firmati & Anti-Sybil:** passare dal singolo worker locale a una rete multi-worker gestita da `magma-trust-node` con discovery P2P Holepunch / Blind Relay, heartbeat firmati, verifica deterministica anti-downgrade (spot-check su seed/logprobs) e protezione Anti-Sybil sulla telemetria hardware. | *Come Trusted Advisor (Operatore H24), voglio orchestrare più GPU eterogenee (`Class S/M/L`) dietro NAT domestici con verifica crittografica dell'hardware e dei risultati per proteggere il mio Self-Bond first-loss e garantire SLA reali.* | `KZ-008` *(in definizione)* | **Alto** — Complessità NAT traversal / Holepunch Blind Relay, latenza spot-check e attacchi Sybil/spoofing `nvidia-smi`. |
 | **RM-05** | **Packaging Produzione Windows/Linux & Pilot Onboarding:** rilasciare binari nativi firmati (`Code Signing` per `magma-worker` e `magma-trust-node` con zero falsi positivi AV/Norton su Windows), meccanismo di Auto-Updater sicuro e onboarding guidato per i primi 5–10 Worker pilota. | *Come possessore di GPU consumer/workstation, voglio installare e avviare il nodo Magma in < 3 minuti senza blocchi antivirus né setup manuale CLI, impostando la mia policy HITL in totale sicurezza termica.* | *(Da pianificare post RM-04)* | **Medio** — Certificato EV/OV Code Signing Windows, pipeline CI/CD cross-platform e firma checksum rilasci. |
 
 ---
