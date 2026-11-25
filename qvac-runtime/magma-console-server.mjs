@@ -24,6 +24,7 @@ import {
 } from '@qvac/sdk';
 
 import {
+  checkSurfaceAccess,
   computeAuthoritativeCu,
   loadClientConfig,
   loadDotEnv,
@@ -40,6 +41,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const HTML_PATH = path.join(ROOT, 'web', 'index.html');
+const LAUNCHER_PATH = path.join(ROOT, 'web', 'launcher.html');
 
 // Load .env (or MAGMA_ENV_FILE, e.g. .env.sepolia), CMDB feature flags, and runtime accounts fail-fast
 loadDotEnv(resolveEnvFilePath(ROOT, process.env));
@@ -302,22 +304,94 @@ async function chainCallBool(target, abiSignature, args = []) {
   return raw === 'true';
 }
 
-async function chainCallWorkerStaked() {
+async function chainCallStakerPosition(addr) {
   if (wdkEnabled) {
     const res = await wdkCallContract({
       rpcUrl: RPC_URL,
       to: ESCROW_ADDR,
       abiSignature: 'stakers(uint256,address)(uint256,uint256,uint256)',
-      args: ['1', ROLE_ADDRESSES.worker],
+      args: ['1', addr],
     });
-    return Number((Array.isArray(res) ? res[0] : res) || 0n);
+    const arr = Array.isArray(res) ? res : [res, 0n, 0n];
+    return {
+      shares: Number(arr[0] || 0n),
+      rewardDebt: Number(arr[1] || 0n),
+      pendingRewards: Number(arr[2] || 0n),
+    };
   }
-  const workerStakeRaw = execFileSync(
+  const raw = execFileSync(
     CAST_BIN,
-    ['call', '--rpc-url', RPC_URL, ESCROW_ADDR, 'stakers(uint256,address)(uint256,uint256,uint256)', '1', ROLE_ADDRESSES.worker],
+    ['call', '--rpc-url', RPC_URL, ESCROW_ADDR, 'stakers(uint256,address)(uint256,uint256,uint256)', '1', addr],
     { encoding: 'utf8', timeout: 8000 }
   ).trim();
-  return Number((workerStakeRaw.split(/\r?\n/)[0] || '0').split(/\s+/)[0] || 0);
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  return {
+    shares: Number((lines[0] || '0').split(/\s+/)[0] || 0),
+    rewardDebt: Number((lines[1] || '0').split(/\s+/)[0] || 0),
+    pendingRewards: Number((lines[2] || '0').split(/\s+/)[0] || 0),
+  };
+}
+
+async function chainCallUnbondingSummary(addr) {
+  const requests = [];
+  let unbondingAmount = 0;
+  let unbondingUnlockAt = 0;
+
+  for (let i = 0; i < 20; i += 1) {
+    try {
+      let shares = 0;
+      let unlockTime = 0;
+      let claimed = false;
+      if (wdkEnabled) {
+        const res = await wdkCallContract({
+          rpcUrl: RPC_URL,
+          to: ESCROW_ADDR,
+          abiSignature: 'unbondingRequests(uint256,address,uint256)(uint256,uint256,bool)',
+          args: ['1', addr, String(i)],
+        });
+        const arr = Array.isArray(res) ? res : [res, 0n, false];
+        shares = Number(arr[0] || 0n);
+        unlockTime = Number(arr[1] || 0n);
+        claimed = Boolean(arr[2]);
+      } else {
+        const raw = execFileSync(
+          CAST_BIN,
+          [
+            'call',
+            '--rpc-url',
+            RPC_URL,
+            ESCROW_ADDR,
+            'unbondingRequests(uint256,address,uint256)(uint256,uint256,bool)',
+            '1',
+            addr,
+            String(i),
+          ],
+          { encoding: 'utf8', timeout: 8000 }
+        ).trim();
+        const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        shares = Number((lines[0] || '0').split(/\s+/)[0] || 0);
+        unlockTime = Number((lines[1] || '0').split(/\s+/)[0] || 0);
+        claimed = (lines[2] || '').toLowerCase() === 'true';
+      }
+
+      requests.push({ index: i, shares, unlock_time: unlockTime, claimed });
+      if (!claimed && shares > 0) {
+        unbondingAmount += shares;
+        if (unlockTime > 0 && (unbondingUnlockAt === 0 || unlockTime < unbondingUnlockAt)) {
+          unbondingUnlockAt = unlockTime;
+        }
+      }
+    } catch {
+      break;
+    }
+  }
+
+  return { unbondingAmount, unbondingUnlockAt, requests };
+}
+
+async function chainCallWorkerStaked() {
+  const pos = await chainCallStakerPosition(ROLE_ADDRESSES.worker);
+  return pos.shares;
 }
 
 function chainKeccak(text) {
@@ -425,18 +499,49 @@ async function readSubscriptionPool() {
   return Number((netLines[15] || '0').split(/\s+/)[0] || 0);
 }
 
+function serveHtml(res, html) {
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': Buffer.byteLength(html, 'utf8'),
+  });
+  res.end(html);
+}
+
+function serveSurfaceHtml(res, surfaceName) {
+  let html = fs.readFileSync(HTML_PATH, 'utf8');
+  if (surfaceName && surfaceName !== 'all') {
+    const inject = `<script>window.__MAGMA_SURFACE__ = '${surfaceName}';</script>\n</head>`;
+    html = html.includes('</head>') ? html.replace('</head>', inject) : inject + html;
+  }
+  serveHtml(res, html);
+}
+
+const SURFACE_ROUTES = new Set(['/app', '/stake', '/worker', '/operator']);
+
 const server = http.createServer(async (req, res) => {
   try {
-    const pathname = new URL(req.url, `http://127.0.0.1:${PORT}`).pathname;
+    const reqUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
+    const pathname = reqUrl.pathname;
 
     if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-      const html = fs.readFileSync(HTML_PATH, 'utf8');
-      res.writeHead(200, {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Content-Length': Buffer.byteLength(html, 'utf8'),
-      });
-      res.end(html);
-      return;
+      const surfacesEnabled = clientConfig.isFeatureEnabled('ff_role_separated_surfaces');
+      const legacyMode = reqUrl.searchParams.get('legacy') === '1';
+      if (surfacesEnabled && !legacyMode && fs.existsSync(LAUNCHER_PATH)) {
+        return serveHtml(res, fs.readFileSync(LAUNCHER_PATH, 'utf8'));
+      }
+      return serveSurfaceHtml(res, 'all');
+    }
+
+    if (req.method === 'GET' && SURFACE_ROUTES.has(pathname)) {
+      return serveSurfaceHtml(res, pathname.slice(1));
+    }
+
+    // Server-side Role Surface Isolation guard on all mutating POST endpoints
+    if (req.method === 'POST' && clientConfig.isFeatureEnabled('ff_role_separated_surfaces')) {
+      const guard = checkSurfaceAccess(req.headers['x-magma-surface'], pathname);
+      if (!guard.allowed) {
+        return sendJson(res, 403, { ok: false, error: guard.reason });
+      }
     }
 
     if (req.method === 'GET' && pathname.startsWith('/locales/')) {
@@ -474,6 +579,7 @@ const server = http.createServer(async (req, res) => {
         active_feature_flags: clientConfig.activeFlags,
         wdk_enabled: wdkEnabled,
         explorer_url: EXPLORER_URL,
+        role_separated_surfaces: clientConfig.isFeatureEnabled('ff_role_separated_surfaces'),
       });
     }
 
@@ -748,6 +854,95 @@ const server = http.createServer(async (req, res) => {
         tx_submit,
         tx_settle,
       });
+    }
+
+    if (req.method === 'GET' && pathname === '/stake/info') {
+      const [
+        stakerUsdtBalance,
+        stakerPos,
+        unbonding,
+        pendingRewards,
+        totalNetworkStake,
+        subscriptionPool,
+      ] = await Promise.all([
+        chainCallUint(USDT_ADDR, 'balanceOf(address)(uint256)', [ROLE_ADDRESSES.staker]),
+        chainCallStakerPosition(ROLE_ADDRESSES.staker),
+        chainCallUnbondingSummary(ROLE_ADDRESSES.staker),
+        chainCallUint(ESCROW_ADDR, 'pendingStakerRewards(uint256,address)(uint256)', ['1', ROLE_ADDRESSES.staker]),
+        chainCallUint(ESCROW_ADDR, 'totalNetworkStake(uint256)(uint256)', ['1']),
+        readSubscriptionPool(),
+      ]);
+
+      return sendJson(res, 200, {
+        ok: true,
+        staker_addr: ROLE_ADDRESSES.staker,
+        staker_usdt_balance: stakerUsdtBalance,
+        delegated_stake: stakerPos.shares,
+        unbonding_amount: unbonding.unbondingAmount,
+        unbonding_unlock_at: unbonding.unbondingUnlockAt,
+        unbonding_requests: unbonding.requests,
+        pending_rewards: pendingRewards,
+        total_network_stake: totalNetworkStake,
+        subscription_pool: subscriptionPool,
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/stake/delegate') {
+      const { amount_usdt = 100 } = JSON.parse((await readBody(req)) || '{}');
+      const parsed = Number(amount_usdt);
+      const clampedUsdt = Number.isFinite(parsed) ? Math.max(1, Math.min(100000, parsed)) : 100;
+      const amountMicro = Math.round(clampedUsdt * 1_000_000);
+      const tx_approve = await chainSend('staker', USDT_ADDR, 'approve(address,uint256)', [
+        ESCROW_ADDR,
+        String(amountMicro),
+      ]);
+      const tx_delegate = await chainSend('staker', ESCROW_ADDR, 'delegateStake(uint256,uint256)', [
+        '1',
+        String(amountMicro),
+      ]);
+      return sendJson(res, 200, {
+        ok: true,
+        amount_micro: amountMicro,
+        tx_approve,
+        tx_delegate,
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/stake/claim') {
+      const tx = await chainSend('staker', ESCROW_ADDR, 'claimStakerRewards(uint256)', ['1']);
+      return sendJson(res, 200, { ok: true, tx });
+    }
+
+    if (req.method === 'POST' && pathname === '/stake/unbond') {
+      const { amount_usdt = 50 } = JSON.parse((await readBody(req)) || '{}');
+      const parsed = Number(amount_usdt);
+      const clampedUsdt = Number.isFinite(parsed) ? Math.max(1, Math.min(100000, parsed)) : 50;
+      const amountMicro = Math.round(clampedUsdt * 1_000_000);
+      const tx = await chainSend('staker', ESCROW_ADDR, 'requestUnbonding(uint256,uint256)', [
+        '1',
+        String(amountMicro),
+      ]);
+      return sendJson(res, 200, { ok: true, amount_micro: amountMicro, tx });
+    }
+
+    if (req.method === 'POST' && pathname === '/stake/withdraw') {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      let requestIndex = body.request_index;
+      if (requestIndex === undefined || requestIndex === null) {
+        const unbonding = await chainCallUnbondingSummary(ROLE_ADDRESSES.staker);
+        const nowSec = Math.floor(Date.now() / 1000);
+        const unclaimed = unbonding.requests.filter((r) => !r.claimed && r.shares > 0);
+        if (unclaimed.length === 0) {
+          return sendJson(res, 400, { ok: false, error: 'Nessuna richiesta di unbonding disponibile per il prelievo.' });
+        }
+        const unlocked = unclaimed.find((r) => r.unlock_time <= nowSec);
+        requestIndex = (unlocked || unclaimed[0]).index;
+      }
+      const tx = await chainSend('staker', ESCROW_ADDR, 'withdrawUnbonded(uint256,uint256)', [
+        '1',
+        String(requestIndex),
+      ]);
+      return sendJson(res, 200, { ok: true, request_index: Number(requestIndex), tx });
     }
 
     if (req.method === 'POST' && pathname === '/worker/redeem') {

@@ -279,3 +279,53 @@ export function computeAuthoritativeCu({ totalTokens, workload = 'chat', modelMu
   const safeMult = Number.isFinite(parsedMult) ? Math.max(1, parsedMult) : 1;
   return safeTokens * weight * safeMult;
 }
+
+/**
+ * Pure role-surface access guard for Role-Separated Web Surfaces (`ff_role_separated_surfaces`).
+ * - Empty header or `'all'` is allowed for backwards-compatible CLI/direct tests.
+ * - Read-only shared routes (`/health`, `/models`, `/workers`, `/balances`, `/wallet/wdk`, `/locales/`, `/`)
+ *   are always allowed.
+ * - Role-mutating/role-scoped routes enforce strict surface isolation.
+ */
+export function checkSurfaceAccess(surfaceHeader, pathname) {
+  const surface = String(surfaceHeader || '').trim().toLowerCase();
+  if (!surface || surface === 'all') {
+    return { allowed: true };
+  }
+
+  const p = String(pathname || '/');
+
+  if (
+    p === '/' ||
+    p === '/index.html' ||
+    p === '/health' ||
+    p === '/models' ||
+    p === '/workers' ||
+    p === '/balances' ||
+    p === '/wallet/wdk' ||
+    p.startsWith('/locales/')
+  ) {
+    return { allowed: true };
+  }
+
+  let expectedSurface = null;
+  if (p === '/subscribe' || p === '/route' || p.startsWith('/session/')) {
+    expectedSurface = 'app';
+  } else if (p.startsWith('/stake/')) {
+    expectedSurface = 'stake';
+  } else if (p.startsWith('/worker/')) {
+    expectedSurface = 'worker';
+  } else if (p === '/epoch/breakage') {
+    expectedSurface = 'operator';
+  }
+
+  if (expectedSurface && surface !== expectedSurface) {
+    return {
+      allowed: false,
+      expectedSurface,
+      reason: `Role isolation: endpoint restricted to surface [${expectedSurface}]`,
+    };
+  }
+
+  return { allowed: true };
+}

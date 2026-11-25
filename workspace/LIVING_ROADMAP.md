@@ -1,5 +1,5 @@
 # LIVING ROADMAP — Magma (`magma.crypto`)
-*Ultimo aggiornamento: 2026-11-25 | Versione Core: `v0.2.0-beta` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
+*Ultimo aggiornamento: 2026-11-25 | Versione Core: `v0.2.2-surfaces` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
 
 ---
 
@@ -8,10 +8,10 @@
 - **Metriche di Guardrail (Qualità & Economia):**
   - *Task Completion & Verification Rate:* $\ge 98\%$ dei cottimi presi in carico (*claimed*) chiusi entro la deadline senza slashing.
   - *Thermal & Hardware Safety Compliance:* $100\%$ di rispetto soglie pre-flight (`VRAM libera >= 1.15x`, `T_GPU <= 78°C`, blocco Anti-Model-Downgrade attivo).
-  - *Zero-ETH Onboarding & Regression Pass Rate:* `0 ETH` richiesti agli utenti finali (Paymaster USDt su L2 EVM) e $100\%$ suite QA (`20 Rust + 8 Foundry + Node syntax + i18n`) verde prima di ogni rilascio.
+  - *Zero-ETH Onboarding & Regression Pass Rate:* `0 ETH` richiesti agli utenti finali (Paymaster USDt su L2 EVM) e $100\%$ suite QA (`20 Rust + 8 Foundry + Node syntax + 166/166 i18n`) verde prima di ogni rilascio.
 - **Target Progressivi:**
   - **Baseline MVP (`v0.1.1` — Locale Anvil, Stabilizzata ✅):** `10.000 CU/settimana` su singolo nodo RTX 3070 (`internal-staging`), 100% flusso E2E QVAC + Escrow verificato, 0 segreti hardcoded.
-  - **Target Beta Testnet (`v0.2.0-beta` → `v0.2.1-gasless` — Sepolia Live ✅, L2 Gasless in Corso):** `>= 250.000 CU/settimana` su Testnet EVM pubblica (L2 Arbitrum Sepolia / Base / USDT0) con onboarding `0 ETH`, `>= 5 Worker indipendenti` non-custodial WDK e `>= 2 Trust Network` attivi.
+  - **Target Beta Testnet (`v0.2.2-surfaces` — Sepolia & 4 Superfici Live ✅, L2 Gasless in Corso):** `>= 250.000 CU/settimana` su Testnet EVM pubblica (L2 Arbitrum Sepolia / Base / USDT0) con onboarding `0 ETH`, `>= 5 Worker indipendenti` non-custodial WDK e `>= 2 Trust Network` attivi.
   - **Target Pilot Produzione (`v0.3.0-pilot` — Q2):** `>= 1.000.000 CU/settimana` liquidate in USDt reali con retention settimanale Worker $\ge 70\%$ e $0$ incidenti di sicurezza/downgrade.
 
 ---
@@ -20,14 +20,11 @@
 
 | ID | Obiettivo / Outcome | Origine (Discovery / VoC / Strategy) | Kaizen Collegati | Stato |
 |---|---|---|---|---|
-| **RM-03.5** | **Zero-ETH Onboarding: L2 EVM (Arbitrum/Base/USDT0) + Tether WDK Gasless (`@tetherto/wdk-wallet-evm-erc4337` / `7702-gasless`) + Separazione UI "Compra Pass Mensile" vs "Apri Cottimo"** | Customer Discovery (`workspace/USER_JOURNEYS.md` — Attrito Critico #1: Crypto UX Cliff) | `KZ-007` | **Pronto — Discovery Completata (`USER_JOURNEYS.md`)** |
-| **RM-03.6** | **Multi-Surface Separation & Operator Packaging:** separazione della UI in 4 superfici isolate per ruolo (`/app` Client AI, `/stake` Staking Portal con `delegateStake`/`claim`/`unbonding`, `/worker` Worker Desktop UI, `/operator` Host Admin) + Container Docker H24 per `magma-trust-node` (`Dockerfile` + `docker-compose.operator.yml`). | Founder Architecture Review & Product Packaging (`workspace/ARCHITECTURE.md` Sez. 7 + `workspace/USER_JOURNEYS.md`) | `KZ-008`, `KZ-009` | **Pronto — In attesa via libera sviluppo** |
+| **RM-03.5** | **Zero-ETH Onboarding: L2 EVM (Arbitrum/Base/USDT0) + Tether WDK Gasless (`@tetherto/wdk-wallet-evm-erc4337` / `7702-gasless`) + Separazione UI "Compra Pass Mensile" vs "Apri Cottimo"** | Customer Discovery (`workspace/USER_JOURNEYS.md` — Attrito Critico #1: Crypto UX Cliff) | `KZ-007` | **Pronto — In attesa via libera Founder** |
 
 ### Ipotesi di Valore (NOW)
 - **RM-03.5 (JTBD Zero-ETH & Gas Efficiency):** *Come Cliente AI o Compute Worker, voglio acquistare un Pass Mensile in USDt o accettare/riscattare cottimi senza dover mai comprare o gestire ETH per il gas (Crypto UX Cliff = 0) e senza pagare transazioni superflue ad ogni sessione di chat.*
-  - *Rischi & Dipendenze:* **Medio** — Prerequisiti `RM-03` **completati in `v0.2.0-beta`**; dipendenze principali: stabilità SDK `@tetherto/wdk-wallet-evm-erc4337` / `7702-gasless`, disponibilità Paymaster USDt su L2 EVM testnet (Arbitrum Sepolia / Base Sepolia) e gestione bundler `UserOperation`.
-- **RM-03.6 (JTBD Multi-Surface Clarity & Operator H24):** *Come Cliente AI, Staker USDt, Worker GPU o Host Operatore, voglio un'interfaccia dedicata esclusivamente al mio ruolo (zero controlli esposti di altri attori) e — come Operatore — voglio avviare un `magma-trust-node` H24 su qualsiasi VPS economico senza GPU via Docker Compose in < 5 minuti.*
-  - *Rischi & Dipendenze:* **Basso/Medio** — Isolamento guardie API per ruolo, parità i18n `IT`/`EN` su tutte le 4 superfici e ottimizzazione build multi-stage Rust Docker.
+  - *Rischi & Dipendenze:* **Medio** — Prerequisiti `RM-03` e `RM-03.6` **completati in `v0.2.2-surfaces`**; dipendenze principali: stabilità SDK `@tetherto/wdk-wallet-evm-erc4337` / `7702-gasless`, disponibilità Paymaster USDt su L2 EVM testnet (Arbitrum Sepolia / Base Sepolia) e gestione bundler `UserOperation`.
 
 ---
 
@@ -57,3 +54,4 @@
 | **RM-01** | **Baseline Audit, Governance Multi-Agent & Git Versioning dell'MVP:** mappatura completa architettura/CMDB/roadmap, repository Git pulito con tag baseline e script QA regression one-command. | `KZ-001`, `KZ-002` | **Completato ✅ (`v0.1.1`)** — QA Gate PASS (`19/19 Rust`, `6/6 Foundry`, `3/3 Node`, `114/114 i18n`). |
 | **RM-02** | **Stabilizzazione & Feature Flag Enforcement per Multi-Client Readiness:** caricamento dinamico Feature Flag da `CLIENT_CONFIG_MATRIX.yaml`, esternalizzazione segreti/RPC via `.env`, metering CU server-side e pin versioni `@qvac/sdk`. | `KZ-003`, `KZ-004` | **Completato ✅ (`v0.1.1`)** — QA Gate PASS (`0 hardcoded secrets`, multi-profile verified). |
 | **RM-03** | **Real Tether WDK Non-Custodial Wallet & Testnet EVM Settlement:** integrazione `@tetherto/wdk-wallet-evm` BIP-39 allineata a `magma-ledger` Rust, hardening `SafeERC20` e deploy live verificato su Ethereum Sepolia. | `KZ-005`, `KZ-006` | **Completato ✅ (`v0.2.0-beta`)** — Sepolia live (`MockUSDT 0x73d0b9...`, `MagmaComputeEscrow 0x94ee3f...`, E2E WDK Settle TX `0x092632...`, `20/20 Rust`, `8/8 Foundry`). |
+| **RM-03.6** | **Multi-Surface Separation & Operator Packaging:** separazione UI in 4 superfici isolate per ruolo + Role Launcher `/` e packaging Docker H24 per `magma-trust-node`. | `KZ-008`, `KZ-009` | **Completato ✅ (`v0.2.2-surfaces`)** — Role Launcher `/`, 4 superfici `/app`, `/stake`, `/worker`, `/operator`, Role API Guard `403`, Docker H24 `magma-trust-node`, `166/166` i18n, QA Gate PASS (`9/9`). |

@@ -25,44 +25,16 @@
 - **ID:** KZ-007
 - **Collegato a Roadmap:** RM-03.5
 - **Titolo:** Zero-ETH Onboarding: separazione UI "Compra Pass Mensile" vs "Apri Cottimo", profilo L2 EVM & Tether WDK Gasless (`ERC-4337 / EIP-7702`)
-- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.0-beta` → target `v0.2.1-gasless`
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.2-surfaces` → target `v0.2.3-gasless` *(originariamente pianificato su `v0.2.0-beta`)*
 - **Tracciamento Temporale:** In attesa di avvio | Durata: —
-- **Ipotesi PDCA (Plan):** Se separiamo in Console l'acquisto del Pass Mensile dall'apertura del Cottimo, aggiungiamo un profilo CMDB su L2 EVM testnet (es. Arbitrum Sepolia) e integriamo `@tetherto/wdk-wallet-evm-erc4337` (o `7702-gasless`) con Paymaster USDt, azzereremo il requisito di ETH nativo (`0 ETH` richiesti a Client e Worker) abbattendo il *Crypto UX Cliff* e i costi gas per sessione entro il rilascio `v0.2.1-gasless`.
-- **Scope Tecnico:** Full-Stack (`web/index.html`, `web/locales/{it,en}.json`, `qvac-runtime/`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_wdk_gasless_usdt`
+- **Ipotesi PDCA (Plan):** Se separiamo in Console l'acquisto del Pass Mensile dall'apertura del Cottimo, aggiungiamo un profilo CMDB su L2 EVM testnet (es. Arbitrum Sepolia) e integriamo `@tetherto/wdk-wallet-evm-erc4337` (o `7702-gasless`) con Paymaster USDt, azzereremo il requisito di ETH nativo (`0 ETH` richiesti a Client e Worker) abbattendo il *Crypto UX Cliff* e i costi gas per sessione entro il rilascio gasless.
+- **Scope Tecnico:** Full-Stack (`web/`, `web/locales/{it,en}.json`, `qvac-runtime/`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_wdk_gasless_usdt`
 - **Criteri di Accettazione (Do & Check):**
   - [ ] Separazione esplicita nella Web Console UI (con piena parità i18n `IT`/`EN`) dei due flussi **"Compra Pass Mensile"** (`subscribe` una tantum ogni 30gg) vs **"Apri Cottimo"** (`dispatchSubscriptionTask` / `claimTask` su Pass già attivo) per eliminare transazioni ridondanti e risparmiare gas
   - [ ] Profilo CMDB L2 EVM Testnet (es. `arbitrum-sepolia-gasless`) aggiunto in `workspace/CLIENT_CONFIG_MATRIX.yaml` con RPC L2, indirizzi `USDT0`/`MockUSDT`, `MagmaComputeEscrow` e Bundler/Paymaster configurati via `.env` (zero segreti nel codice)
   - [ ] Integrazione `@tetherto/wdk-wallet-evm-erc4337` (o `7702-gasless`) con Paymaster USDt protetta da feature flag `ff_wdk_gasless_usdt`: esecuzione verificata di `subscribe` (Client) e `claimTask`/`redeemWorkerEarnings` (Worker) da wallet con saldo **`0 ETH`**
   - [ ] Compatibilità retroattiva preservata con `ff_wdk_gasless_usdt` disabilitato sui profili esistenti (`internal-staging` Anvil e `sepolia-alpha` EOA)
   - [ ] Test di regressione completo (`20/20 Rust`, `8/8 Foundry`, check sintassi Node, `0 hardcoded secrets`, parità i18n `IT`/`EN`) superato con **QA Gate: PASS** su `QA Agent`
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
-
-- **ID:** KZ-008
-- **Collegato a Roadmap:** RM-03.6
-- **Titolo:** Separazione UI in 4 superfici isolate per ruolo (`/app`, `/stake`, `/worker`, `/operator`, `/` Launcher) con guardie API per ruolo
-- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.0-beta` → target `v0.2.2-surfaces`
-- **Tracciamento Temporale:** In attesa di avvio | Durata: —
-- **Ipotesi PDCA (Plan):** Se separiamo la Console monolitica in 4 entry-point dedicati per ruolo (`/app` Client AI, `/stake` Staking Portal interattivo, `/worker` Worker Desktop UI, `/operator` Host Admin + `/` Role Launcher) protetti da guardie API per ruolo, azzereremo l'esposizione di controlli impropri tra attori e renderemo eseguibili end-to-end su Sepolia le azioni reali di Delegated Staking (`delegateStake` / `claimStakerRewards` / `requestUnbonding`) entro `v0.2.2-surfaces`.
-- **Scope Tecnico:** Full-Stack (`web/`, `web/locales/{it,en}.json`, `qvac-runtime/magma-console-server.mjs`) | **Feature Flag:** `ff_role_separated_surfaces`
-- **Criteri di Accettazione (Do & Check):**
-  - [ ] 5 route dedicate attive e isolate dietro feature flag `ff_role_separated_surfaces`: `/` (Role Launcher), `/app` (Client AI con flusso "Compra Pass Mensile" separato da chat/cottimo), `/stake` (Staking Portal interattivo con azioni reali `delegateStake`, `claimStakerRewards`, `requestUnbonding` su Sepolia), `/worker` (Worker Desktop UI con telemetria GPU, HITL, Vault redeem/restake/auto-stake) e `/operator` (Host Admin Dashboard per gestione Trust Network, Breakage e fee)
-  - [ ] Guardie API per ruolo (enforcement server-side su `magma-console-server.mjs`): nessuna superficie può invocare endpoint amministrativi o di altri ruoli non autorizzati (`403 Forbidden` esplicito)
-  - [ ] Parità completa i18n `IT`/`EN` su tutte le nuove viste e retrocompatibilità preservata con flag off
-  - [ ] Test di regressione completo (`20/20 Rust`, `8/8 Foundry`, check sintassi Node, `0 hardcoded secrets`, parità i18n `IT`/`EN`) superato con **QA Gate: PASS** su `QA Agent`
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
-
-- **ID:** KZ-009
-- **Collegato a Roadmap:** RM-03.6
-- **Titolo:** Packaging Docker H24 per `magma-trust-node` (`Dockerfile` multi-stage Rust, `docker-compose.operator.yml` e guida VPS)
-- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.0-beta` → target `v0.2.2-surfaces`
-- **Tracciamento Temporale:** In attesa di avvio | Durata: —
-- **Ipotesi PDCA (Plan):** Se confezioniamo `magma-trust-node` in un'immagine Docker multi-stage Rust leggera (zero dipendenze GPU) con `docker-compose.operator.yml` e guida di deploy VPS H24, ridurremo a `< 5 minuti` il tempo di attivazione di un nuovo Trusted Advisor su qualsiasi VPS standard Linux entro `v0.2.2-surfaces`.
-- **Scope Tecnico:** DevOps / Backend Rust (`Dockerfile`, `docker-compose.operator.yml`, `.dockerignore`, `docs/`) | **Feature Flag:** `N/A (Operator Packaging)`
-- **Criteri di Accettazione (Do & Check):**
-  - [ ] `Dockerfile` multi-stage Rust per `magma-trust-node` produce un'immagine runtime minimale (non-root, senza toolchain né dipendenze GPU/CUDA) con healthcheck HTTP nativo (`/health`)
-  - [ ] `docker-compose.operator.yml` parametrizzato esclusivamente via `.env` (RPC, indirizzi contratti, profili CMDB, porte, restart policy `unless-stopped`) con `0` segreti o chiavi private hardcoded nell'immagine o nel compose
-  - [ ] Guida operativa sintetica per avvio VPS H24 (requisiti hardware CPU-only, setup `.env`, `docker compose up -d`, verifica healthcheck & log)
-  - [ ] Validazione build/sintassi configurazioni Docker + suite completa di regressione (`20/20 Rust`, `8/8 Foundry`, Node syntax, secret scan = `0`) superata con **QA Gate: PASS** su `QA Agent`
 - **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
 
 *(Prossimi candidati in backlog discovery: `KZ-010` su `RM-04` — Multi-Worker P2P Holepunch / Blind Relay, Heartbeat firmati & Anti-Sybil; `KZ-011` su `RM-05` — Packaging Produzione & Code Signing Windows/Linux)*
@@ -80,8 +52,10 @@
 | **KZ-004** | RM-02 | `v0.1.0-mvp` → **`v0.1.1`** (`main`) | `v0.1.1` / `f085ccc` | `2026-11-24 13:42` | `2026-11-24 13:55` | `~7 min` *(batch 13 min)* | ✅ PASS |
 | **KZ-005** | RM-03 | `v0.1.1` → **`v0.2.0-beta`** (`main`) | `v0.2.0-beta` | `2026-11-24 16:30` | `2026-11-24 16:59` | `~14 min` *(parallelo 29 min)* | ✅ PASS |
 | **KZ-006** | RM-03 | `v0.1.1` → **`v0.2.0-beta`** (`main`) | `v0.2.0-beta` | `2026-11-24 16:30` | `2026-11-24 16:59` | `~15 min` *(parallelo 29 min)* | ✅ PASS |
+| **KZ-008** | RM-03.6 | `v0.2.0-beta` → **`v0.2.2-surfaces`** (`main`) | `v0.2.2-surfaces` | `2026-11-25 09:44` | `2026-11-25 09:56` | `~8 min` *(parallelo 12 min)* | ✅ PASS (`9/9`) |
+| **KZ-009** | RM-03.6 | `v0.2.0-beta` → **`v0.2.2-surfaces`** (`main`) | `v0.2.2-surfaces` | `2026-11-25 09:44` | `2026-11-25 09:56` | `~4 min` *(parallelo 12 min)* | ✅ PASS (`9/9`) |
 
-*Totale Cicli `RM-01` + `RM-02` + `RM-03` (**6 Kaizen Card**): **~53 min** di esecuzione attiva complessiva su 3 rilasci certificati (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta`).*
+*Totale Cicli `RM-01` + `RM-02` + `RM-03` + `RM-03.6` (**8 Kaizen Card**): **~65 min** di esecuzione attiva complessiva su 4 rilasci certificati (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces`).*
 
 ---
 
@@ -171,3 +145,31 @@
   - [x] Indirizzi contratti e profilo `sepolia-alpha` registrati con `ff_sepolia_testnet_settlement` (coordinato con `Configuration Management Agent`)
   - [x] Eseguita e tracciata almeno 1 transazione end-to-end verificata su Sepolia (`subscribe` -> `dispatchSubscriptionTask` -> `claimTask` -> `submitResult` -> `verifyAndSettleProRata`) + test di regressione Forge (`8/8`) e Rust (`20/20`) superati su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.2.0-beta` — Deploy Sepolia 14/14 TX + E2E 6/6 TX: `MockUSDT 0x73d0b9...`, `MagmaComputeEscrow 0x94ee3f...`, Settle TX `0x092632...`, `20/20 Rust`, `8/8 Foundry`).
+
+- **ID:** KZ-008
+- **Collegato a Roadmap:** RM-03.6
+- **Titolo:** Separazione UI in 4 superfici isolate per ruolo (`/app`, `/stake`, `/worker`, `/operator`, `/` Launcher) con guardie API per ruolo
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.0-beta` → **`v0.2.2-surfaces`** (`main`, tag `v0.2.2-surfaces`)
+- **Tracciamento Temporale:** Avvio: `2026-11-25 09:44` | Fine: `2026-11-25 09:56` | Durata Attiva: `~8 min` *(in parallelo con KZ-009 + QA Gate: 12 min wall-clock totali)*
+- **Ipotesi PDCA (Plan):** Se separiamo la Console monolitica in 4 entry-point dedicati per ruolo (`/app` Client AI, `/stake` Staking Portal interattivo, `/worker` Worker Desktop UI, `/operator` Host Admin + `/` Role Launcher) protetti da guardie API per ruolo, azzereremo l'esposizione di controlli impropri tra attori e renderemo eseguibili end-to-end su Sepolia le azioni reali di Delegated Staking (`delegateStake` / `claimStakerRewards` / `requestUnbonding`) entro `v0.2.2-surfaces`.
+- **Scope Tecnico:** Full-Stack (`web/`, `web/locales/{it,en}.json`, `qvac-runtime/magma-console-server.mjs`) | **Feature Flag:** `ff_role_separated_surfaces`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] 5 route dedicate attive e isolate dietro feature flag `ff_role_separated_surfaces`: `/` (Role Launcher), `/app` (Client AI con flusso "Compra Pass Mensile" separato da chat/cottimo), `/stake` (Staking Portal interattivo con azioni reali `delegateStake`, `claimStakerRewards`, `requestUnbonding` su Sepolia), `/worker` (Worker Desktop UI con telemetria GPU, HITL, Vault redeem/restake/auto-stake) e `/operator` (Host Admin Dashboard per gestione Trust Network, Breakage e fee)
+  - [x] Guardie API per ruolo (enforcement server-side su `magma-console-server.mjs`): nessuna superficie può invocare endpoint amministrativi o di altri ruoli non autorizzati (`403 Forbidden` esplicito)
+  - [x] Parità completa i18n `IT`/`EN` su tutte le nuove viste (`166/166` chiavi) e retrocompatibilità preservata con flag off
+  - [x] Test di regressione completo (`20/20 Rust`, `8/8 Foundry`, check sintassi Node, `0 hardcoded secrets`, parità i18n `IT`/`EN`) superato con **QA Gate: PASS** su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS (`9/9`)** (`v0.2.2-surfaces` — Role Launcher `/`, 4 superfici `/app`, `/stake`, `/worker`, `/operator`, Role API Guard `403`, `166/166` i18n).
+
+- **ID:** KZ-009
+- **Collegato a Roadmap:** RM-03.6
+- **Titolo:** Packaging Docker H24 per `magma-trust-node` (`Dockerfile` multi-stage Rust, `docker-compose.operator.yml` e guida VPS)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.0-beta` → **`v0.2.2-surfaces`** (`main`, tag `v0.2.2-surfaces`)
+- **Tracciamento Temporale:** Avvio: `2026-11-25 09:44` | Fine: `2026-11-25 09:56` | Durata Attiva: `~4 min` *(in parallelo con KZ-008 + QA Gate: 12 min wall-clock totali)*
+- **Ipotesi PDCA (Plan):** Se confezioniamo `magma-trust-node` in un'immagine Docker multi-stage Rust leggera (zero dipendenze GPU) con `docker-compose.operator.yml` e guida di deploy VPS H24, ridurremo a `< 5 minuti` il tempo di attivazione di un nuovo Trusted Advisor su qualsiasi VPS standard Linux entro `v0.2.2-surfaces`.
+- **Scope Tecnico:** DevOps / Backend Rust (`Dockerfile`, `docker-compose.operator.yml`, `.dockerignore`, `docs/`) | **Feature Flag:** `N/A (Operator Packaging)`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] `Dockerfile` multi-stage Rust per `magma-trust-node` produce un'immagine runtime minimale (non-root, senza toolchain né dipendenze GPU/CUDA) con healthcheck HTTP nativo (`/health`)
+  - [x] `docker-compose.operator.yml` parametrizzato esclusivamente via `.env` (RPC, indirizzi contratti, profili CMDB, porte, restart policy `unless-stopped`) con `0` segreti o chiavi private hardcoded nell'immagine o nel compose
+  - [x] Guida operativa sintetica per avvio VPS H24 (requisiti hardware CPU-only, setup `.env`, `docker compose up -d`, verifica healthcheck & log)
+  - [x] Validazione build/sintassi configurazioni Docker + suite completa di regressione (`20/20 Rust`, `8/8 Foundry`, Node syntax, secret scan = `0`) superata con **QA Gate: PASS** su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS (`9/9`)** (`v0.2.2-surfaces` — Docker H24 `magma-trust-node` certificato).

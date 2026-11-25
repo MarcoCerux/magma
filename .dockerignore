@@ -1,0 +1,35 @@
+# Version control & governance docs
+.git/
+workspace/
+docs/
+
+# Rust, Foundry & Windows build artifacts
+target/
+out/
+cache/
+broadcast/
+*.pdb
+
+# Node.js sidecars, dependencies & portable local toolchains
+node_modules/
+qvac-runtime/
+.tools/
+
+# Scripts, contracts & PowerShell launchers (not needed to build magma-trust-node)
+scripts/
+contracts/
+foundry.toml
+run-e2e-demo.ps1
+run-distributed-e2e.ps1
+README.md
+
+# Runtime logs & secrets (NEVER include in Docker build context)
+*.log
+*.err.log
+.env
+.env.*
+
+# Exclude non-embedded web assets while keeping web/index.html required by
+# `include_str!("../../../web/index.html")` in crates/magma-trust-node/src/main.rs
+web/*
+!web/index.html

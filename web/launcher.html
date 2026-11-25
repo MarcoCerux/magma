@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magma (magma.crypto) — Role Launcher Hub</title>
+  <style>
+    :root {
+      --bg: #0c0d11;
+      --surface: #14161e;
+      --surface-2: #1c1f2b;
+      --border: #262a3a;
+      --text: #eef1f7;
+      --text-muted: #939bb2;
+      --magma: #ff5722;
+      --magma-glow: rgba(255, 87, 34, 0.25);
+      --teal: #00c4a7;
+      --teal-glow: rgba(0, 196, 167, 0.2);
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background:
+        radial-gradient(circle at 15% 10%, rgba(255, 87, 34, 0.12), transparent 36%),
+        radial-gradient(circle at 85% 90%, rgba(0, 196, 167, 0.1), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(20, 22, 30, 0.85);
+      backdrop-filter: blur(8px);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--magma), #ff9100);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 19px;
+      color: #fff;
+      box-shadow: 0 0 22px var(--magma-glow);
+    }
+    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: 0.4px; }
+    .brand-sub { font-size: 11.5px; color: var(--teal); font-family: var(--mono); }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-family: var(--mono);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .pill.teal { border-color: rgba(0, 196, 167, 0.45); color: var(--teal); }
+    .pill.magma { border-color: rgba(255, 87, 34, 0.45); color: #ff8a65; }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 8px var(--teal);
+    }
+    .dot.offline { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+    .lang-switch {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .lang-btn.active {
+      background: rgba(0, 196, 167, 0.18);
+      color: var(--teal);
+    }
+
+    main {
+      flex: 1;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 44px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 28px;
+    }
+
+    .hero {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hero h1 {
+      font-size: clamp(26px, 3.6vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.4px;
+    }
+    .hero h1 span {
+      background: linear-gradient(135deg, var(--magma), #ff9100);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      color: var(--text-muted);
+      font-size: 15px;
+      max-width: 680px;
+      margin: 0 auto;
+      line-height: 1.5;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 780px) {
+      .cards { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      position: relative;
+      text-decoration: none;
+      color: inherit;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: var(--magma);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 0 24px var(--magma-glow);
+    }
+    .card.teal-accent:hover {
+      border-color: var(--teal);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), 0 0 24px var(--teal-glow);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+    }
+    .card-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 87, 34, 0.12);
+      border: 1px solid rgba(255, 87, 34, 0.35);
+      color: #ff8a65;
+    }
+    .card.teal-accent .card-tag {
+      background: rgba(0, 196, 167, 0.12);
+      border-color: rgba(0, 196, 167, 0.35);
+      color: var(--teal);
+    }
+
+    .card h2 {
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .card p {
+      color: var(--text-muted);
+      font-size: 13.5px;
+      line-height: 1.55;
+      flex: 1;
+    }
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      color: #ff8a65;
+    }
+    .card.teal-accent .card-footer { color: var(--teal); }
+    .card-route {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .footer-bar {
+      text-align: center;
+      padding: 18px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-muted);
+      font-size: 12.5px;
+    }
+    .legacy-link {
+      color: var(--text-muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font-family: var(--mono);
+      font-size: 12px;
+      transition: color 0.15s;
+    }
+    .legacy-link:hover { color: var(--teal); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">M</div>
+      <div>
+        <div class="brand-title">MAGMA</div>
+        <div class="brand-sub">magma.crypto • Tether QVAC + WDK</div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <span class="pill" id="pillStatus"><span id="statusDot" class="dot"></span><span id="statusText">...</span></span>
+      <span class="pill teal" id="pillProfile">...</span>
+      <span class="pill magma" id="pillNetwork">...</span>
+      <div class="lang-switch">
+        <button id="langIt" class="lang-btn" onclick="setLanguage('it')">🇮🇹 IT</button>
+        <button id="langEn" class="lang-btn" onclick="setLanguage('en')">🇬🇧 EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1><span>Magma</span> <span id="heroTitle">Role Launcher</span></h1>
+      <p id="heroSubtitle">Select the isolated surface for your role in the Magma network (magma.crypto)</p>
+    </section>
+
+    <section class="cards">
+      <a class="card" id="cardApp" href="/app">
+        <div class="card-top">
+          <div class="card-icon">⚡</div>
+          <span class="card-tag" id="tagApp">AI CLIENT • 0 GPU</span>
+        </div>
+        <h2 id="titleApp">Magma App</h2>
+        <p id="descApp">10 USDt monthly Pass, live Chat &amp; Coding on open-weight models with zero local GPU.</p>
+        <div class="card-footer">
+          <span id="ctaApp">Open Magma App →</span>
+          <span class="card-route">/app</span>
+        </div>
+      </a>
+
+      <a class="card teal-accent" id="cardStake" href="/stake">
+        <div class="card-top">
+          <div class="card-icon">💎</div>
+          <span class="card-tag" id="tagStake">DELEGATED STAKER</span>
+        </div>
+        <h2 id="titleStake">Magma Staking Portal</h2>
+        <p id="descStake">Delegate USDt to the Trust Network and earn Real Yield (8% on CU + 30% month-end Breakage).</p>
+        <div class="card-footer">
+          <span id="ctaStake">Open Staking Portal →</span>
+          <span class="card-route">/stake</span>
+        </div>
+      </a>
+
+      <a class="card" id="cardWorker" href="/worker">
+        <div class="card-top">
+          <div class="card-icon">🖥️</div>
+          <span class="card-tag" id="tagWorker">GPU COMPUTE WORKER</span>
+        </div>
+        <h2 id="titleWorker">Magma Worker Desktop</h2>
+        <p id="descWorker">Live GPU telemetry, Hardware Passport, HITL policy, Worker Vault Redeem &amp; Auto-Stake.</p>
+        <div class="card-footer">
+          <span id="ctaWorker">Open Worker Desktop →</span>
+          <span class="card-route">/worker</span>
+        </div>
+      </a>
+
+      <a class="card teal-accent" id="cardOperator" href="/operator">
+        <div class="card-top">
+          <div class="card-icon">🏦</div>
+          <span class="card-tag" id="tagOperator">24/7 HOST / OPERATOR</span>
+        </div>
+        <h2 id="titleOperator">Magma Trust Node</h2>
+        <p id="descOperator">Trust Network governance, Self-Bond, live on-chain balances, and 40/30/27/3% Breakage settlement.</p>
+        <div class="card-footer">
+          <span id="ctaOperator">Open Trust Node →</span>
+          <span class="card-route">/operator</span>
+        </div>
+      </a>
+    </section>
+  </main>
+
+  <footer class="footer-bar">
+    <a id="legacyLink" class="legacy-link" href="/?legacy=1">Open All-in-One Demo (?legacy=1)</a>
+  </footer>
+
+  <script>
+    let currentLang = 'en';
+    let i18n = {};
+    let healthData = null;
+    let walletData = null;
+
+    function t(key) { return i18n[key] || key; }
+
+    function resolveInitialLanguage() {
+      const urlLang = new URLSearchParams(window.location.search).get('lang');
+      if (urlLang && ['it', 'en'].includes(urlLang.toLowerCase())) return urlLang.toLowerCase();
+      const saved = localStorage.getItem('magma_lang');
+      if (saved && ['it', 'en'].includes(saved)) return saved;
+      const nav = (navigator.language || 'en').toLowerCase();
+      return nav.startsWith('it') ? 'it' : 'en';
+    }
+
+    function updateLinks() {
+      document.getElementById('cardApp').href = `/app?lang=${currentLang}`;
+      document.getElementById('cardStake').href = `/stake?lang=${currentLang}`;
+      document.getElementById('cardWorker').href = `/worker?lang=${currentLang}`;
+      document.getElementById('cardOperator').href = `/operator?lang=${currentLang}`;
+      document.getElementById('legacyLink').href = `/?legacy=1&lang=${currentLang}`;
+    }
+
+    function applyTranslations() {
+      document.getElementById('heroTitle').textContent = t('launcher_title');
+      document.getElementById('heroSubtitle').textContent = t('launcher_subtitle');
+      document.getElementById('tagApp').textContent = t('launcher_card_app_tag');
+      document.getElementById('titleApp').textContent = t('launcher_card_app_title');
+      document.getElementById('descApp').textContent = t('launcher_card_app_desc');
+      document.getElementById('ctaApp').textContent = t('launcher_card_app_cta');
+
+      document.getElementById('tagStake').textContent = t('launcher_card_stake_tag');
+      document.getElementById('titleStake').textContent = t('launcher_card_stake_title');
+      document.getElementById('descStake').textContent = t('launcher_card_stake_desc');
+      document.getElementById('ctaStake').textContent = t('launcher_card_stake_cta');
+
+      document.getElementById('tagWorker').textContent = t('launcher_card_worker_tag');
+      document.getElementById('titleWorker').textContent = t('launcher_card_worker_title');
+      document.getElementById('descWorker').textContent = t('launcher_card_worker_desc');
+      document.getElementById('ctaWorker').textContent = t('launcher_card_worker_cta');
+
+      document.getElementById('tagOperator').textContent = t('launcher_card_operator_tag');
+      document.getElementById('titleOperator').textContent = t('launcher_card_operator_title');
+      document.getElementById('descOperator').textContent = t('launcher_card_operator_desc');
+      document.getElementById('ctaOperator').textContent = t('launcher_card_operator_cta');
+
+      document.getElementById('legacyLink').textContent = t('launcher_legacy_link');
+      updateLinks();
+      renderStatusPills();
+    }
+
+    function renderStatusPills() {
+      if (healthData) {
+        document.getElementById('statusDot').className = 'dot';
+        document.getElementById('statusText').textContent = `${healthData.network || 'Magma'} • ${healthData.deployed_version || 'v0.2.2'}`;
+        document.getElementById('pillProfile').textContent = `${t('launcher_badge_profile')} ${healthData.client_profile || 'internal-staging'}`;
+      }
+      if (walletData) {
+        const netLabel = walletData.wdk_enabled
+          ? (walletData.explorer_url ? 'Sepolia • WDK BIP-39' : 'EVM • WDK BIP-39')
+          : 'Anvil Local';
+        document.getElementById('pillNetwork').textContent = `${t('launcher_badge_network')} ${netLabel}`;
+      }
+    }
+
+    async function setLanguage(lang, updateUrl = true) {
+      currentLang = ['it', 'en'].includes(lang) ? lang : 'en';
+      localStorage.setItem('magma_lang', currentLang);
+      document.documentElement.lang = currentLang;
+      if (updateUrl) {
+        const u = new URL(window.location.href);
+        u.searchParams.set('lang', currentLang);
+        window.history.replaceState({}, '', u.toString());
+      }
+      document.getElementById('langIt').className = 'lang-btn' + (currentLang === 'it' ? ' active' : '');
+      document.getElementById('langEn').className = 'lang-btn' + (currentLang === 'en' ? ' active' : '');
+
+      const res = await fetch(`/locales/${currentLang}.json`);
+      i18n = await res.json();
+      applyTranslations();
+    }
+
+    async function loadLiveStatus() {
+      try {
+        const [hRes, wRes] = await Promise.all([fetch('/health'), fetch('/wallet/wdk')]);
+        if (hRes.ok) healthData = await hRes.json();
+        if (wRes.ok) walletData = await wRes.json();
+        renderStatusPills();
+      } catch {
+        document.getElementById('statusDot').className = 'dot offline';
+        document.getElementById('statusText').textContent = t('status_offline');
+      }
+    }
+
+    (async () => {
+      await setLanguage(resolveInitialLanguage(), false);
+      await loadLiveStatus();
+    })();
+  </script>
+</body>
+</html>

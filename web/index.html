@@ -244,9 +244,11 @@
         <div class="brand-sub">magma.crypto</div>
       </div>
     </div>
-    <button class="nav-btn active" onclick="switchTab('chat', this)">⚡ Chat &amp; Compute Studio</button>
-    <button class="nav-btn" onclick="switchTab('worker', this)">🖥️ Worker GPU &amp; HITL</button>
-    <button class="nav-btn" onclick="switchTab('network', this)">🏦 Trust Network &amp; Staking</button>
+    <button class="nav-btn active" data-surface="app" data-tab="chat" onclick="switchTab('chat', this)">⚡ Chat &amp; Compute Studio</button>
+    <button class="nav-btn" data-surface="stake" data-tab="stake" onclick="switchTab('stake', this)">💎 Staking Portal (USDt)</button>
+    <button class="nav-btn" data-surface="worker" data-tab="worker" onclick="switchTab('worker', this)">🖥️ Worker GPU &amp; HITL</button>
+    <button class="nav-btn" data-surface="operator" data-tab="network" onclick="switchTab('network', this)">🏦 Trust Network &amp; Staking</button>
+    <a id="btnSwitchRole" class="nav-btn" href="/" style="display:none; text-decoration:none; margin-top:8px; border:1px solid var(--border); color:var(--teal);">← Cambia Ruolo</a>
     <div class="sidebar-footer">
       <div><span id="statusDot" class="dot"></span><strong id="statusNet" data-i18n="status_connecting">Connessione...</strong></div>
       <div style="margin-top:6px;"><span data-i18n="side_model_label">Modello in VRAM:</span> <strong id="sideModel" style="color:var(--teal)">—</strong></div>
@@ -283,12 +285,15 @@
                 <option value="code">💻 Coding Agent (5x CU)</option>
               </select>
             </div>
-            <div style="display:flex; gap:8px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="btnBuyPass" class="btn btn-ghost" onclick="buyMagmaPass()">
+                1. Compra Pass 10 mUSDt (30gg)
+              </button>
               <button id="btnOpenSession" class="btn btn-magma" onclick="openMagmaSession()">
-                1. Compra Pass 10 mUSDt &amp; Apri Cottimo
+                2. Apri Cottimo &amp; Chatta
               </button>
               <button id="btnCloseSession" class="btn btn-teal" onclick="closeMagmaSession()" disabled>
-                2. Chiudi &amp; Liquida
+                3. Chiudi &amp; Liquida
               </button>
             </div>
           </div>
@@ -489,6 +494,69 @@
         </table>
       </div>
     </section>
+
+    <!-- TAB STAKE (Magma Staking Portal) -->
+    <section id="tab-stake" class="view">
+      <div class="grid-4">
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="stake_kpi_delegated">Il Tuo Stake Delegato</div>
+          <div class="stat-value teal" id="stakeDelegatedVal">0.00 mUSDt</div>
+          <div class="stat-sub"><span data-i18n="stake_kpi_delegated_sub">Wallet disponibile:</span> <strong id="stakeWalletAvail" class="mono">0.00 mUSDt</strong></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="stake_kpi_yield">Real Yield Maturato (Claimable)</div>
+          <div class="stat-value magma" id="stakePendingYieldVal">0.00 mUSDt</div>
+          <div class="stat-sub" data-i18n="stake_kpi_yield_sub">8% attivo su CU + 30% Breakage fine mese</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="stake_kpi_unbonding">In Unbonding (7 giorni)</div>
+          <div class="stat-value" id="stakeUnbondingVal">0.00 mUSDt</div>
+          <div class="stat-sub" id="stakeUnbondingSub" data-i18n="stake_kpi_unbonding_none">Nessuna richiesta in coda</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label" data-i18n="stake_kpi_total">Stake Totale Network</div>
+          <div class="stat-value teal" id="stakeTotalNetVal">0.00 mUSDt</div>
+          <div class="stat-sub" data-i18n="stake_kpi_total_sub">Self-Bond Operatore + Delegati</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title" data-i18n="stake_actions_title">Azioni Staker On-Chain (Tether WDK / EVM)</span>
+            <button class="btn btn-ghost" onclick="refreshStakeInfo()" data-i18n="btn_refresh">↻ Aggiorna Saldi</button>
+          </div>
+          <div class="side-body">
+            <div style="font-size:12.5px; color:var(--text-muted);">
+              <span data-i18n="stake_addr_label">Indirizzo Staker:</span>
+              <strong id="stakeAddrLabel" class="mono" style="color:var(--text);">—</strong>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <label for="stakeAmountInput" style="font-size:13px; color:var(--text-muted);" data-i18n="stake_amount_label">Importo (mUSDt):</label>
+              <input id="stakeAmountInput" type="number" min="1" max="100000" step="1" value="100"
+                style="width:140px; background:var(--surface-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-family:var(--mono); font-size:14px;" />
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="btnStakeDelegate" class="btn btn-teal" onclick="delegateStakeOnChain()" data-i18n="btn_stake_delegate">💎 Delega USDt (delegateStake)</button>
+              <button id="btnStakeClaim" class="btn btn-magma" onclick="claimStakerYieldOnChain()" data-i18n="btn_stake_claim">💰 Incassa Real Yield (claim)</button>
+              <button id="btnStakeUnbond" class="btn btn-ghost" onclick="requestUnbondOnChain()" data-i18n="btn_stake_unbond">⏳ Richiedi Unbonding 7gg</button>
+              <button id="btnStakeWithdraw" class="btn btn-ghost" onclick="withdrawUnbondedOnChain()" data-i18n="btn_stake_withdraw">🏦 Preleva Unbonded</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title" data-i18n="stake_tx_title">Log Transazioni Staker</span>
+          </div>
+          <div class="side-body">
+            <div class="tx-log" id="stakeTxLog" style="max-height:240px;">
+              <div style="color:var(--text-muted)" data-tx-empty="1" data-i18n="stake_tx_empty">Nessuna transazione Staker ancora inviata.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div id="hitlModal" class="modal-backdrop">
@@ -508,9 +576,12 @@
   </div>
 
   <script>
+    const SURFACE = window.__MAGMA_SURFACE__ || 'all';
+    const SURFACE_TAB_MAP = { app: 'chat', stake: 'stake', worker: 'worker', operator: 'network' };
+
     let currentLang = 'en';
     let i18n = {};
-    let currentTab = 'chat';
+    let currentTab = SURFACE_TAB_MAP[SURFACE] || 'chat';
     let modelCatalog = [];
     let activeTaskId = null;
     let activeModelMultiplier = 4;
@@ -521,6 +592,31 @@
     let initialBalances = null;
     let explorerUrl = '';
     let wdkEnabled = false;
+
+    function apiFetch(url, opts = {}) {
+      const headers = new Headers(opts.headers || {});
+      headers.set('X-Magma-Surface', SURFACE);
+      return fetch(url, { ...opts, headers });
+    }
+
+    function applySurfaceLayout() {
+      const switchBtn = document.getElementById('btnSwitchRole');
+      if (SURFACE !== 'all') {
+        document.querySelectorAll('.nav-btn[data-surface]').forEach(btn => {
+          btn.style.display = btn.getAttribute('data-surface') === SURFACE ? '' : 'none';
+        });
+        if (switchBtn) {
+          switchBtn.style.display = '';
+          switchBtn.href = `/?lang=${currentLang}`;
+          switchBtn.textContent = t('btn_switch_role');
+        }
+        const targetTab = SURFACE_TAB_MAP[SURFACE] || 'chat';
+        const activeNav = document.querySelector(`.nav-btn[data-tab="${targetTab}"]`);
+        if (activeNav) switchTab(targetTab, activeNav);
+      } else if (switchBtn) {
+        switchBtn.style.display = 'none';
+      }
+    }
 
     function t(key) { return i18n[key] || key; }
     function tf(key, vars = {}) {
@@ -559,13 +655,15 @@
       document.getElementById('langIt').className = 'sub-pill' + (currentLang === 'it' ? ' active-fast' : '');
       document.getElementById('langEn').className = 'sub-pill' + (currentLang === 'en' ? ' active-fast' : '');
 
-      const res = await fetch(`/locales/${currentLang}.json`);
+      const res = await apiFetch(`/locales/${currentLang}.json`);
       i18n = await res.json();
       applyTranslations();
+      applySurfaceLayout();
       renderModelSelect();
       updateCuUi();
       pollTelemetry();
       refreshBalances();
+      if (currentTab === 'stake') refreshStakeInfo();
     }
 
     function applyTranslations() {
@@ -580,12 +678,27 @@
         if (key && i18n[key]) el.textContent = i18n[key];
       });
 
-      const navBtns = document.querySelectorAll('.nav-btn');
-      if (navBtns[0]) navBtns[0].textContent = t('nav_chat');
-      if (navBtns[1]) navBtns[1].textContent = t('nav_worker');
-      if (navBtns[2]) navBtns[2].textContent = t('nav_network');
+      const navChat = document.querySelector('.nav-btn[data-tab="chat"]');
+      const navStake = document.querySelector('.nav-btn[data-tab="stake"]');
+      const navWorker = document.querySelector('.nav-btn[data-tab="worker"]');
+      const navNet = document.querySelector('.nav-btn[data-tab="network"]');
+      if (navChat) navChat.textContent = t('nav_chat');
+      if (navStake) navStake.textContent = t('nav_stake');
+      if (navWorker) navWorker.textContent = t('nav_worker');
+      if (navNet) navNet.textContent = t('nav_network');
 
-      const titleMap = { chat: t('title_chat'), worker: t('title_worker'), network: t('title_network') };
+      const switchBtn = document.getElementById('btnSwitchRole');
+      if (switchBtn) {
+        switchBtn.textContent = t('btn_switch_role');
+        switchBtn.href = `/?lang=${currentLang}`;
+      }
+
+      const titleMap = {
+        chat: t('title_chat'),
+        stake: t('title_stake'),
+        worker: t('title_worker'),
+        network: t('title_network'),
+      };
       document.getElementById('topbarTitle').textContent = titleMap[currentTab] || t('title_chat');
 
       const wl = document.getElementById('workloadSelect');
@@ -593,13 +706,15 @@
         wl.options[0].textContent = t('workload_chat');
         wl.options[1].textContent = t('workload_code');
       }
+      const btnBuy = document.getElementById('btnBuyPass');
+      if (btnBuy && !btnBuy.disabled) btnBuy.textContent = t('btn_buy_pass');
       document.getElementById('btnOpenSession').textContent = activeTaskId
         ? tf('btn_task_active', { id: activeTaskId })
-        : t('btn_open');
+        : t('btn_open_task');
       if (activeTaskId) {
         document.getElementById('activeTaskLabel').textContent = t('task_label_prefix') + activeTaskId;
       }
-      document.getElementById('btnCloseSession').textContent = t('btn_close');
+      document.getElementById('btnCloseSession').textContent = t('btn_close_step3');
       document.getElementById('btnSend').textContent = t('btn_send');
       document.getElementById('chatInput').placeholder = t('chat_placeholder');
       document.getElementById('btnThinkOff').textContent = t('think_fast');
@@ -617,16 +732,23 @@
     function switchTab(id, btn) {
       currentTab = id;
       document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('tab-' + id).classList.add('active');
-      btn.classList.add('active');
-      const titles = { chat: t('title_chat'), worker: t('title_worker'), network: t('title_network') };
-      document.getElementById('topbarTitle').textContent = titles[id];
+      document.querySelectorAll('.nav-btn[data-tab]').forEach(b => b.classList.remove('active'));
+      const targetView = document.getElementById('tab-' + id);
+      if (targetView) targetView.classList.add('active');
+      if (btn) btn.classList.add('active');
+      const titles = {
+        chat: t('title_chat'),
+        stake: t('title_stake'),
+        worker: t('title_worker'),
+        network: t('title_network'),
+      };
+      document.getElementById('topbarTitle').textContent = titles[id] || t('title_chat');
       if (id === 'network') refreshBalances();
+      if (id === 'stake') refreshStakeInfo();
     }
 
     async function loadCatalog() {
-      const res = await fetch('/models');
+      const res = await apiFetch('/models');
       const data = await res.json();
       modelCatalog = data.models || [];
       window.__defaultActiveModel = data.active_model;
@@ -692,22 +814,35 @@
       return el;
     }
 
+    function renderTxHtml(hash) {
+      const isTxHash = typeof hash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(hash);
+      return (explorerUrl && isTxHash)
+        ? `<a href="${explorerUrl}/tx/${hash}" target="_blank" rel="noopener noreferrer" style="color:var(--magma);text-decoration:underline;">${hash}</a>`
+        : hash;
+    }
+
     function logTx(label, hash) {
       const box = document.getElementById('txLog');
       if (box.children.length === 1 && box.children[0].getAttribute('data-tx-empty') === '1') box.innerHTML = '';
       const div = document.createElement('div');
       div.className = 'tx-item';
-      const isTxHash = typeof hash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(hash);
-      const hashHtml = (explorerUrl && isTxHash)
-        ? `<a href="${explorerUrl}/tx/${hash}" target="_blank" rel="noopener noreferrer" style="color:var(--magma);text-decoration:underline;">${hash}</a>`
-        : hash;
-      div.innerHTML = `<strong style="color:var(--teal)">${label}</strong><br/>${hashHtml}`;
+      div.innerHTML = `<strong style="color:var(--teal)">${label}</strong><br/>${renderTxHtml(hash)}`;
+      box.prepend(div);
+    }
+
+    function logStakeTx(label, hash) {
+      const box = document.getElementById('stakeTxLog');
+      if (!box) return;
+      if (box.children.length === 1 && box.children[0].getAttribute('data-tx-empty') === '1') box.innerHTML = '';
+      const div = document.createElement('div');
+      div.className = 'tx-item';
+      div.innerHTML = `<strong style="color:var(--teal)">${label}</strong><br/>${renderTxHtml(hash)}`;
       box.prepend(div);
     }
 
     async function loadWalletInfo() {
       try {
-        const res = await fetch('/wallet/wdk');
+        const res = await apiFetch('/wallet/wdk');
         if (!res.ok) return;
         const w = await res.json();
         wdkEnabled = Boolean(w.wdk_enabled);
@@ -731,6 +866,25 @@
       });
     }
 
+    async function buyMagmaPass() {
+      const btn = document.getElementById('btnBuyPass');
+      btn.disabled = true;
+      btn.textContent = t('btn_buying_pass');
+      try {
+        const subRes = await apiFetch('/subscribe', { method: 'POST' });
+        const subData = await subRes.json();
+        if (!subRes.ok || !subData.ok) throw new Error(subData.error || 'Subscribe failed');
+        logTx('subscribe(10 mUSDt)', subData.tx_subscribe);
+        appendMsg('system', t('msg_pass_bought'));
+        await refreshBalances();
+      } catch (err) {
+        appendMsg('error', `${t('err_prefix')} ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = t('btn_buy_pass');
+      }
+    }
+
     async function openMagmaSession() {
       const modelId = document.getElementById('modelSelect').value;
       const modelMeta = modelCatalog.find(x => x.id === modelId);
@@ -740,7 +894,7 @@
       btnOpen.textContent = t('btn_opening');
 
       try {
-        const routeRes = await fetch('/route', {
+        const routeRes = await apiFetch('/route', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ model: modelId })
@@ -749,17 +903,12 @@
         if (!routeRes.ok || !routeData.routed) {
           appendMsg('error', `${t('anti_downgrade_prefix')} (HTTP ${routeRes.status}): ${routeData.reason}`);
           btnOpen.disabled = false;
-          btnOpen.textContent = t('btn_open');
+          btnOpen.textContent = t('btn_open_task');
           return;
         }
 
-        const subRes = await fetch('/subscribe', { method: 'POST' });
-        const subData = await subRes.json();
-        if (!subRes.ok || !subData.ok) throw new Error(subData.error || 'Subscribe failed');
-        logTx('subscribe(10 mUSDt)', subData.tx_subscribe);
-
         appendMsg('system', tf('msg_preparing', { model: mLabel }));
-        const openRes = await fetch('/session/open', {
+        const openRes = await apiFetch('/session/open', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ model: modelId, reward_usdt: 10000000 })
@@ -793,7 +942,7 @@
         appendMsg('error', `${t('err_prefix')} ${err.message}`);
         btnOpen.disabled = false;
       } finally {
-        btnOpen.textContent = activeTaskId ? tf('btn_task_active', { id: activeTaskId }) : t('btn_open');
+        btnOpen.textContent = activeTaskId ? tf('btn_task_active', { id: activeTaskId }) : t('btn_open_task');
       }
     }
 
@@ -842,7 +991,7 @@
       box.scrollTop = box.scrollHeight;
 
       try {
-        const res = await fetch('/session/chat/stream', {
+        const res = await apiFetch('/session/chat/stream', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -919,7 +1068,7 @@
       btnClose.disabled = true;
       btnClose.textContent = t('btn_closing');
       try {
-        const closeRes = await fetch('/session/close', {
+        const closeRes = await apiFetch('/session/close', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ task_id: activeTaskId, consumed_cu: consumedCu || 100 })
@@ -929,7 +1078,7 @@
 
         logTx(`submitResult(#${activeTaskId})`, closeData.tx_submit);
         logTx(`settleProRata(${fmtUsdt(closeData.pro_rata_micro_usdt)})`, closeData.tx_settle);
-        await fetch('/claim-all', { method: 'POST' });
+        await apiFetch('/claim-all', { method: 'POST' });
 
         const workerCredit = Math.floor((closeData.pro_rata_micro_usdt * 8000) / 10000);
         const keptInPool = 10000000 - closeData.pro_rata_micro_usdt;
@@ -944,7 +1093,7 @@
         activeTaskId = null;
         document.getElementById('activeTaskLabel').textContent = t('active_task_settled');
         document.getElementById('btnOpenSession').disabled = false;
-        document.getElementById('btnOpenSession').textContent = t('btn_open');
+        document.getElementById('btnOpenSession').textContent = t('btn_open_task');
         document.getElementById('chatInput').disabled = true;
         document.getElementById('btnSend').disabled = true;
         await refreshBalances();
@@ -952,13 +1101,13 @@
         appendMsg('error', `${t('err_settlement')} ${err.message}`);
         btnClose.disabled = false;
       } finally {
-        btnClose.textContent = t('btn_close');
+        btnClose.textContent = t('btn_close_step3');
       }
     }
 
     async function pollTelemetry() {
       try {
-        const [hRes, wRes] = await Promise.all([fetch('/health'), fetch('/workers')]);
+        const [hRes, wRes] = await Promise.all([apiFetch('/health'), apiFetch('/workers')]);
         const h = await hRes.json();
         const workers = await wRes.json();
         document.getElementById('statusDot').className = 'dot';
@@ -995,7 +1144,7 @@
 
     async function refreshBalances() {
       try {
-        const res = await fetch('/balances');
+        const res = await apiFetch('/balances');
         const b = await res.json();
         if (!b.ok) return;
         if (!initialBalances) initialBalances = { ...b };
@@ -1035,8 +1184,108 @@
       } catch {}
     }
 
+    async function refreshStakeInfo() {
+      try {
+        const res = await apiFetch('/stake/info');
+        const s = await res.json();
+        if (!res.ok || !s.ok) return;
+        document.getElementById('stakeAddrLabel').textContent = s.staker_addr || '—';
+        document.getElementById('stakeDelegatedVal').textContent = fmtUsdt(s.delegated_stake || 0);
+        document.getElementById('stakeWalletAvail').textContent = fmtUsdt(s.staker_usdt_balance || 0);
+        document.getElementById('stakePendingYieldVal').textContent = fmtUsdt(s.pending_rewards || 0);
+        document.getElementById('stakeUnbondingVal').textContent = fmtUsdt(s.unbonding_amount || 0);
+        document.getElementById('stakeTotalNetVal').textContent = fmtUsdt(s.total_network_stake || 0);
+        const subEl = document.getElementById('stakeUnbondingSub');
+        if (s.unbonding_amount > 0 && s.unbonding_unlock_at > 0) {
+          const dt = new Date(s.unbonding_unlock_at * 1000).toLocaleString(currentLang === 'it' ? 'it-IT' : 'en-US');
+          subEl.textContent = `${t('stake_kpi_unbonding_unlock')} ${dt}`;
+        } else {
+          subEl.textContent = t('stake_kpi_unbonding_none');
+        }
+      } catch {}
+    }
+
+    async function delegateStakeOnChain() {
+      const amount = Number(document.getElementById('stakeAmountInput').value || 100);
+      const btn = document.getElementById('btnStakeDelegate');
+      btn.disabled = true;
+      try {
+        const res = await apiFetch('/stake/delegate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount_usdt: amount })
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) { alert(d.error || 'Delegate failed'); return; }
+        logStakeTx(`approve(${fmtUsdt(d.amount_micro)})`, d.tx_approve);
+        logStakeTx(`delegateStake(${fmtUsdt(d.amount_micro)})`, d.tx_delegate);
+        await refreshStakeInfo();
+        await refreshBalances();
+        alert(tf('alert_stake_delegate_ok', { amount: (d.amount_micro / 1_000_000).toFixed(2) }));
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function claimStakerYieldOnChain() {
+      const btn = document.getElementById('btnStakeClaim');
+      btn.disabled = true;
+      try {
+        const res = await apiFetch('/stake/claim', { method: 'POST' });
+        const d = await res.json();
+        if (!res.ok || !d.ok) { alert(d.error || 'Claim failed'); return; }
+        logStakeTx('claimStakerRewards()', d.tx);
+        await refreshStakeInfo();
+        await refreshBalances();
+        alert(t('alert_stake_claim_ok'));
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function requestUnbondOnChain() {
+      const amount = Number(document.getElementById('stakeAmountInput').value || 50);
+      const btn = document.getElementById('btnStakeUnbond');
+      btn.disabled = true;
+      try {
+        const res = await apiFetch('/stake/unbond', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount_usdt: amount })
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) { alert(d.error || 'Unbond failed'); return; }
+        logStakeTx(`requestUnbonding(${fmtUsdt(d.amount_micro)})`, d.tx);
+        await refreshStakeInfo();
+        await refreshBalances();
+        alert(tf('alert_stake_unbond_ok', { amount: (d.amount_micro / 1_000_000).toFixed(2) }));
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function withdrawUnbondedOnChain() {
+      const btn = document.getElementById('btnStakeWithdraw');
+      btn.disabled = true;
+      try {
+        const res = await apiFetch('/stake/withdraw', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) { alert(d.error || 'Withdraw failed'); return; }
+        logStakeTx(`withdrawUnbonded(#${d.request_index})`, d.tx);
+        await refreshStakeInfo();
+        await refreshBalances();
+        alert(t('alert_stake_withdraw_ok'));
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     async function redeemWorkerVault() {
-      const res = await fetch('/worker/redeem', { method: 'POST' });
+      const res = await apiFetch('/worker/redeem', { method: 'POST' });
       const d = await res.json();
       if (!res.ok || !d.ok) { alert(d.error || t('err_vault_empty')); return; }
       logTx('redeemWorkerEarnings()', d.tx);
@@ -1045,7 +1294,7 @@
     }
 
     async function restakeWorkerVault() {
-      const res = await fetch('/worker/restake', { method: 'POST' });
+      const res = await apiFetch('/worker/restake', { method: 'POST' });
       const d = await res.json();
       if (!res.ok || !d.ok) { alert(d.error || t('err_vault_empty')); return; }
       logTx(`restake(${fmtUsdt(d.amount)})`, d.tx);
@@ -1055,7 +1304,7 @@
 
     async function toggleWorkerAutoStake() {
       const next = !workerAutoStakeOn;
-      const res = await fetch('/worker/autostake', {
+      const res = await apiFetch('/worker/autostake', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: next })
@@ -1068,7 +1317,7 @@
     }
 
     async function settleMonthBreakage() {
-      const res = await fetch('/epoch/breakage', { method: 'POST' });
+      const res = await apiFetch('/epoch/breakage', { method: 'POST' });
       const d = await res.json();
       if (!res.ok || !d.ok) { alert(d.error || t('err_pool_empty')); return; }
       logTx(`epochBreakage(${fmtUsdt(d.breakage_settled)})`, d.tx);
@@ -1088,8 +1337,10 @@
       await loadWalletInfo();
       await loadCatalog();
       await setLanguage(resolveInitialLanguage(), false);
+      applySurfaceLayout();
       pollTelemetry();
       refreshBalances();
+      if (SURFACE === 'stake') refreshStakeInfo();
       setInterval(pollTelemetry, 4000);
     })();
   </script>

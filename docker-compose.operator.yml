@@ -1,0 +1,52 @@
+# ==============================================================================
+# MAGMA (magma.crypto) — Trust Node Operator H24 Stack (KZ-009)
+# ==============================================================================
+# Usage:
+#   1. cp .env.example .env  (fill Operator & RPC/Contract addresses; NEVER commit .env)
+#   2. docker compose -f docker-compose.operator.yml up -d --build
+#   3. curl -fsS http://127.0.0.1:${MAGMA_TRUST_NODE_PORT:-7700}/health
+# ==============================================================================
+
+services:
+  magma-trust-node:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      # Set INSTALL_FOUNDRY_CAST: "true" if you want `cast` baked into the image
+      # instead of mounting it read-only from the VPS host (until RM-04 native signer).
+      args:
+        INSTALL_FOUNDRY_CAST: "${MAGMA_INSTALL_FOUNDRY_CAST:-false}"
+    image: magma-trust-node:v0.2.2-surfaces
+    container_name: magma-trust-node
+    restart: unless-stopped
+    ports:
+      - "${MAGMA_TRUST_NODE_PORT:-7700}:7700"
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      MAGMA_TRUST_BIND: "0.0.0.0:7700"
+      MAGMA_RPC_URL: "${MAGMA_RPC_URL:-}"
+      MAGMA_USDT_ADDR: "${MAGMA_USDT_ADDR:-}"
+      MAGMA_ESCROW_ADDR: "${MAGMA_ESCROW_ADDR:-}"
+      MAGMA_OPERATOR_ADDR: "${MAGMA_OPERATOR_ADDR:-}"
+      MAGMA_CAST_BIN: "${MAGMA_CAST_BIN:-/usr/local/bin/cast}"
+    # Optional: bind-mount host Linux Foundry `cast` binary read-only for on-chain
+    # settlement until RM-04 native Rust EVM signer replaces the `cast` CLI bridge:
+    # volumes:
+    #   - /usr/local/bin/cast:/usr/local/bin/cast:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7700/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cpus: "1.0"
+    mem_limit: 256m
