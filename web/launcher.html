@@ -283,6 +283,7 @@
       <span class="pill" id="pillStatus"><span id="statusDot" class="dot"></span><span id="statusText">...</span></span>
       <span class="pill teal" id="pillProfile">...</span>
       <span class="pill magma" id="pillNetwork">...</span>
+      <span class="pill teal" id="pillGasless" style="display:none;">⚡ Zero-ETH Gasless (ERC-4337)</span>
       <div class="lang-switch">
         <button id="langIt" class="lang-btn" onclick="setLanguage('it')">🇮🇹 IT</button>
         <button id="langEn" class="lang-btn" onclick="setLanguage('en')">🇬🇧 EN</button>
@@ -415,10 +416,17 @@
         document.getElementById('pillProfile').textContent = `${t('launcher_badge_profile')} ${healthData.client_profile || 'internal-staging'}`;
       }
       if (walletData) {
-        const netLabel = walletData.wdk_enabled
-          ? (walletData.explorer_url ? 'Sepolia • WDK BIP-39' : 'EVM • WDK BIP-39')
-          : 'Anvil Local';
+        const netLabel = walletData.gasless_enabled
+          ? `${walletData.chain_name || 'Arbitrum Sepolia'} • ERC-4337`
+          : walletData.wdk_enabled
+            ? `${walletData.chain_name || (walletData.explorer_url ? 'Sepolia' : 'EVM')} • WDK BIP-39`
+            : 'Anvil Local';
         document.getElementById('pillNetwork').textContent = `${t('launcher_badge_network')} ${netLabel}`;
+        const gaslessPill = document.getElementById('pillGasless');
+        if (gaslessPill) {
+          gaslessPill.style.display = walletData.gasless_enabled ? 'inline-flex' : 'none';
+          gaslessPill.textContent = t('badge_gasless_erc4337');
+        }
       }
     }
 

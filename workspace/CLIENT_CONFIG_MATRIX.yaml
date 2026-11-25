@@ -74,6 +74,14 @@ toolchain_pins:
     resolved_version: "1.0.0-beta.27"
     pin_compliance: "pinned"
 
+  wdk_erc4337_sdk:
+    package: "@tetherto/wdk-wallet-evm-erc-4337"
+    declared_spec: "1.0.0-beta.26"
+    resolved_version: "1.0.0-beta.26"
+    safe_modules_version: "0.3.0"
+    entry_point_v07: "0x0000000071727De22E5E9d8BAf0edAc6f37da032"
+    pin_compliance: "pinned"
+
 product_versions:
   v0.1.0-mvp:
     branch: "main"
@@ -176,6 +184,13 @@ product_versions:
     release_date: "2026-11-25"
     notes: "RM-03.6 (KZ-008 + KZ-009): 4 role-isolated web surfaces (/app, /stake, /worker, /operator) + Role Launcher, Delegated USDt Staking Portal, and production H24 Operator Trust Node Docker container."
     qa_gate: "PASS (20/20 Rust, 8/8 Foundry, 6/6 Node, 166/166 i18n, Role-Isolation 15/15, Docker H24 verified, 0 secrets)"
+
+  v0.2.3-gasless:
+    branch: "main"
+    status: "active-l2-gasless-ready"
+    release_date: "2026-11-25"
+    notes: "RM-03.5 (KZ-007): L2 Arbitrum Sepolia profile + Tether WDK ERC-4337 Safe Smart Account Gasless (Zero-ETH Paymaster) adapter, scripts and UI badge."
+    qa_gate: "PASS (20/20 Rust, 8/8 Foundry, 7/7 Node, 167/167 i18n, 5/5 Safe ERC-4337 deterministic, 0 secrets)"
 
 distribution_artifacts:
   magma-app-web:
@@ -368,12 +383,17 @@ feature_flag_registry:
       - "crates/magma-worker/src/main.rs"
 
   ff_wdk_gasless_usdt:
-    status: "planned"
+    status: "active"
     default_enabled: false
-    introduced_in: "unreleased"
-    target_release: "v0.2.1-gasless"
+    introduced_in: "v0.2.3-gasless"
     layer: "ledger + wdk + evm-l2"
     description: "Zero-ETH onboarding via Tether WDK ERC-4337/EIP-7702 Paymaster on EVM L2"
+    code_refs:
+      - "qvac-runtime/wdk-gasless.mjs"
+      - "qvac-runtime/config-loader.mjs"
+      - "qvac-runtime/magma-console-server.mjs"
+      - "web/launcher.html"
+      - "web/index.html"
 
   ff_role_separated_surfaces:
     status: "active"
@@ -468,6 +488,50 @@ clients:
       - "ff_real_wdk_wallet"
       - "ff_sepolia_testnet_settlement"
       - "ff_role_separated_surfaces"
+    disabled_feature_flags:
+      - "ff_multi_worker_p2p"
+    custom_overrides:
+      default_model: "QWEN3_8B_INST_Q4_K_M"
+      default_locale_fallback: "en"
+      console_max_temp_c: 78
+      hitl_max_start_temp_c: 74
+      context_size: 4096
+
+  arbitrum-sepolia-gasless:
+    client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
+    environment: "public-l2-testnet-arbitrum-sepolia"
+    deployed_version: "v0.2.3-gasless"
+    branch: "main"
+    sla_tier: "testnet-l2-gasless"
+    trust_network:
+      id: 1
+      name: "Magma Arbitrum Sepolia Gasless"
+      tier: "Verified"
+      chain_id: 421614
+      settlement_token: "MockUSDT (6 decimals, Arbitrum Sepolia)"
+      usdt_address: "PENDING_DEPLOY"
+      escrow_address: "PENDING_DEPLOY"
+    infrastructure:
+      evm_rpc_url: "https://sepolia-rollup.arbitrum.io/rpc"
+      explorer_url: "https://sepolia.arbiscan.io"
+      account_abstraction: "ERC-4337 (SafeAccountV0_3_0 / EntryPoint v0.7)"
+      zero_eth_onboarding: true
+      console_url: "http://127.0.0.1:7710"
+    active_feature_flags:
+      - "ff_pro_rata_cu_settlement"
+      - "ff_worker_vault_autostake"
+      - "ff_epoch_breakage_40_30_27_3"
+      - "ff_qwen3_thinking_sublevel"
+      - "ff_i18n_auto_and_url"
+      - "ff_anti_model_downgrade"
+      - "ff_hitl_thermal_guard"
+      - "ff_bounty_auto_tapering"
+      - "ff_dynamic_client_config"
+      - "ff_externalized_env_secrets"
+      - "ff_real_wdk_wallet"
+      - "ff_sepolia_testnet_settlement"
+      - "ff_role_separated_surfaces"
+      - "ff_wdk_gasless_usdt"
     disabled_feature_flags:
       - "ff_multi_worker_p2p"
     custom_overrides:

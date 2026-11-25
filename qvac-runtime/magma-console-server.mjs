@@ -37,26 +37,28 @@ import {
   wdkKeccak,
   wdkSendContractTx,
 } from './wdk-wallet.mjs';
+import {
+  deriveGaslessSmartAddresses,
+  wdkGaslessSendContractTx,
+} from './wdk-gasless.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const HTML_PATH = path.join(ROOT, 'web', 'index.html');
 const LAUNCHER_PATH = path.join(ROOT, 'web', 'launcher.html');
 
-// Load .env (or MAGMA_ENV_FILE, e.g. .env.sepolia), CMDB feature flags, and runtime accounts fail-fast
+// Load .env (or MAGMA_ENV_FILE, e.g. .env.sepolia / .env.arbitrum-sepolia), CMDB feature flags, and runtime accounts fail-fast
 loadDotEnv(resolveEnvFilePath(ROOT, process.env));
 const clientConfig = loadClientConfig({
   matrixPath: path.join(ROOT, 'workspace', 'CLIENT_CONFIG_MATRIX.yaml'),
   profileName: process.env.MAGMA_CLIENT_PROFILE,
 });
 const wdkEnabled = clientConfig.isFeatureEnabled('ff_real_wdk_wallet');
-const ACCOUNTS = loadRuntimeAccounts(process.env, { wdkEnabled });
+const gaslessEnabled = wdkEnabled && clientConfig.isFeatureEnabled('ff_wdk_gasless_usdt');
+const ACCOUNTS = loadRuntimeAccounts(process.env, { wdkEnabled, gaslessEnabled });
 
 const ROLE_ADDRESSES = wdkEnabled
-  ? (() => {
-      // Populated via top-level await immediately below
-      return { governance: '', operator: '', staker: '', worker: '', client: '' };
-    })()
+  ? { governance: '', operator: '', staker: '', worker: '', client: '' }
   : {
       governance: ACCOUNTS.GOV_ADDR,
       operator: ACCOUNTS.OPERATOR_ADDR,
@@ -66,10 +68,10 @@ const ROLE_ADDRESSES = wdkEnabled
     };
 
 if (wdkEnabled) {
-  const derived = await deriveWdkAddresses(
-    ACCOUNTS.WDK_SEED_PHRASE,
-    ACCOUNTS.WDK_SINGLE_ACCOUNT ? 1 : 5
-  );
+  const count = ACCOUNTS.WDK_SINGLE_ACCOUNT ? 1 : 5;
+  const derived = gaslessEnabled
+    ? await deriveGaslessSmartAddresses(ACCOUNTS.WDK_SEED_PHRASE, ACCOUNTS.GASLESS_CONFIG, count)
+    : await deriveWdkAddresses(ACCOUNTS.WDK_SEED_PHRASE, count);
   ROLE_ADDRESSES.governance = derived[ACCOUNTS.ROLE_INDICES.gov];
   ROLE_ADDRESSES.operator = derived[ACCOUNTS.ROLE_INDICES.operator];
   ROLE_ADDRESSES.staker = derived[ACCOUNTS.ROLE_INDICES.staker];
@@ -82,6 +84,7 @@ const RPC_URL = ACCOUNTS.RPC_URL;
 const USDT_ADDR = ACCOUNTS.USDT_ADDR;
 const ESCROW_ADDR = ACCOUNTS.ESCROW_ADDR;
 const EXPLORER_URL = ACCOUNTS.EXPLORER_URL || '';
+const CHAIN_NAME = ACCOUNTS.CHAIN_NAME || (wdkEnabled ? 'EVM' : 'Anvil Local');
 const CAST_BIN = process.env.MAGMA_CAST_BIN || path.join(ROOT, '.tools', 'foundry', 'cast.exe');
 
 const QVAC_PRESETS = {
@@ -175,7 +178,13 @@ function sanitizeSecretText(msg) {
   if (ACCOUNTS.WDK_SEED_PHRASE) {
     out = out.split(ACCOUNTS.WDK_SEED_PHRASE).join('[REDACTED_MNEMONIC]');
   }
+  if (ACCOUNTS.GASLESS_CONFIG) {
+    for (const url of [ACCOUNTS.GASLESS_CONFIG.bundlerUrl, ACCOUNTS.GASLESS_CONFIG.paymasterUrl]) {
+      if (url) out = out.split(url).join('[REDACTED_AA_ENDPOINT]');
+    }
+  }
   return out
+    .replace(/([?&](?:api[_-]?key|apikey|token|key)=)[^&\s]+/gi, '$1[REDACTED]')
     .replace(/--private-key\s+\S+/gi, '--private-key [REDACTED]')
     .replace(/--mnemonic\s+["']?[^"'\n]+["']?/gi, '--mnemonic [REDACTED]')
     .replace(/0x[0-9a-fA-F]{64}/g, '0x[REDACTED]');
@@ -263,6 +272,16 @@ function formatCastArg(arg) {
 }
 
 async function chainSend(role, target, abiSignature, args = []) {
+  if (gaslessEnabled) {
+    return await wdkGaslessSendContractTx({
+      seedPhrase: ACCOUNTS.WDK_SEED_PHRASE,
+      gaslessConfig: ACCOUNTS.GASLESS_CONFIG,
+      index: ACCOUNTS.ROLE_INDICES[role] ?? 0,
+      to: target,
+      abiSignature,
+      args,
+    });
+  }
   if (wdkEnabled) {
     return await wdkSendContractTx({
       seedPhrase: ACCOUNTS.WDK_SEED_PHRASE,
@@ -578,6 +597,7 @@ const server = http.createServer(async (req, res) => {
         deployed_version: clientConfig.deployedVersion,
         active_feature_flags: clientConfig.activeFlags,
         wdk_enabled: wdkEnabled,
+        gasless_enabled: gaslessEnabled,
         explorer_url: EXPLORER_URL,
         role_separated_surfaces: clientConfig.isFeatureEnabled('ff_role_separated_surfaces'),
       });
@@ -586,8 +606,20 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/wallet/wdk') {
       return sendJson(res, 200, {
         ok: true,
-        mode: wdkEnabled ? 'tether-wdk-bip39' : 'anvil-local-cast',
+        mode: gaslessEnabled
+          ? 'tether-wdk-erc4337-gasless'
+          : wdkEnabled
+            ? 'tether-wdk-bip39'
+            : 'anvil-local-cast',
         wdk_enabled: wdkEnabled,
+        gasless_enabled: gaslessEnabled,
+        zero_eth_required: gaslessEnabled,
+        paymaster_mode: gaslessEnabled
+          ? ACCOUNTS.GASLESS_CONFIG?.isSponsored
+            ? 'sponsored'
+            : 'usdt-erc20'
+          : 'none',
+        chain_name: CHAIN_NAME,
         single_account: Boolean(ACCOUNTS.WDK_SINGLE_ACCOUNT),
         rpc_url: RPC_URL,
         explorer_url: EXPLORER_URL,
@@ -1028,7 +1060,15 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(`==================================================================`);
   console.log(`  MAGMA CONSOLE ONLINE -> http://127.0.0.1:${PORT}`);
   console.log(`  Profilo CMDB   : ${clientConfig.profileName} (${clientConfig.deployedVersion})`);
-  console.log(`  Wallet Mode    : ${wdkEnabled ? 'Tether WDK BIP-39' : 'Anvil Local Cast'}`);
+  console.log(
+    `  Wallet Mode    : ${
+      gaslessEnabled
+        ? `Tether WDK ERC-4337 Gasless (0 ETH • ${ACCOUNTS.GASLESS_CONFIG?.isSponsored ? 'Sponsored' : 'USDt Paymaster'})`
+        : wdkEnabled
+          ? 'Tether WDK BIP-39'
+          : 'Anvil Local Cast'
+    }`
+  );
   console.log(`  Modello attivo : ${currentModelKey}`);
   console.log(`  EVM RPC        : ${RPC_URL}`);
   if (EXPLORER_URL) console.log(`  Explorer       : ${EXPLORER_URL}`);

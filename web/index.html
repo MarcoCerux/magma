@@ -262,6 +262,7 @@
       <div class="topbar-left">
         <span class="topbar-title" id="topbarTitle">Chat &amp; Compute Studio</span>
         <span class="pill teal" data-i18n="stake_pill">Stake: 100,000 mUSDt</span>
+        <span class="pill teal" id="topGaslessPill" data-i18n="badge_gasless_erc4337" style="display:none;">⚡ Zero-ETH Gasless (ERC-4337)</span>
       </div>
       <div class="topbar-right">
         <div class="thinking-sublevel" style="padding:3px 4px;">
@@ -846,10 +847,17 @@
         if (!res.ok) return;
         const w = await res.json();
         wdkEnabled = Boolean(w.wdk_enabled);
+        const gaslessOn = Boolean(w.gasless_enabled);
         explorerUrl = (w.explorer_url || '').replace(/\/+$/, '');
+        const gaslessPill = document.getElementById('topGaslessPill');
+        if (gaslessPill) {
+          gaslessPill.style.display = gaslessOn ? 'inline-flex' : 'none';
+        }
         const settleEl = document.getElementById('sideSettlementVal');
-        if (settleEl && wdkEnabled) {
-          settleEl.textContent = explorerUrl ? 'WDK BIP-39 • Sepolia' : 'WDK BIP-39 • EVM';
+        if (settleEl && gaslessOn) {
+          settleEl.textContent = `⚡ Zero-ETH Gasless (${w.chain_name || 'ERC-4337'})`;
+        } else if (settleEl && wdkEnabled) {
+          settleEl.textContent = explorerUrl ? `WDK BIP-39 • ${w.chain_name || 'Sepolia'}` : 'WDK BIP-39 • EVM';
         }
       } catch {}
     }

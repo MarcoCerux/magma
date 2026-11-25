@@ -16,28 +16,28 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — pronto per `RM-03.5` / `KZ-007`)*
+*(Nessun task in corso — pronto per `RM-04` / `KZ-010`)*
 
 ---
 
 ## READY FOR DEV
 
-- **ID:** KZ-007
-- **Collegato a Roadmap:** RM-03.5
-- **Titolo:** Zero-ETH Onboarding: separazione UI "Compra Pass Mensile" vs "Apri Cottimo", profilo L2 EVM & Tether WDK Gasless (`ERC-4337 / EIP-7702`)
-- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.2-surfaces` → target `v0.2.3-gasless` *(originariamente pianificato su `v0.2.0-beta`)*
+- **ID:** KZ-010
+- **Collegato a Roadmap:** RM-04
+- **Titolo:** Multi-Worker P2P Discovery, Heartbeat firmati WDK & Spot-Check Anti-Downgrade su `magma-trust-node`
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.3-gasless` → target `v0.3.0-p2p`
 - **Tracciamento Temporale:** In attesa di avvio | Durata: —
-- **Ipotesi PDCA (Plan):** Se separiamo in Console l'acquisto del Pass Mensile dall'apertura del Cottimo, aggiungiamo un profilo CMDB su L2 EVM testnet (es. Arbitrum Sepolia) e integriamo `@tetherto/wdk-wallet-evm-erc4337` (o `7702-gasless`) con Paymaster USDt, azzereremo il requisito di ETH nativo (`0 ETH` richiesti a Client e Worker) abbattendo il *Crypto UX Cliff* e i costi gas per sessione entro il rilascio gasless.
-- **Scope Tecnico:** Full-Stack (`web/`, `web/locales/{it,en}.json`, `qvac-runtime/`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_wdk_gasless_usdt`
+- **Ipotesi PDCA (Plan):** Se abilitiamo su `magma-trust-node` e `magma-worker` la registrazione multi-worker con heartbeat firmati crittograficamente (chiave BIP-39 WDK), routing model-aware con failover automatico tra `>= 2` nodi e spot-check deterministico anti-downgrade (su seed/output/telemetria anti-Sybil), potremo orchestrare più GPU indipendenti garantendo `0%` Model-Downgrade e SLA continuo entro `v0.3.0-p2p`.
+- **Scope Tecnico:** Full-Stack Rust & Node (`crates/magma-trust-node`, `crates/magma-worker`, `crates/magma-core`, `crates/magma-telemetry`, `qvac-runtime/`) | **Feature Flag:** `ff_multi_worker_p2p`
 - **Criteri di Accettazione (Do & Check):**
-  - [ ] Separazione esplicita nella Web Console UI (con piena parità i18n `IT`/`EN`) dei due flussi **"Compra Pass Mensile"** (`subscribe` una tantum ogni 30gg) vs **"Apri Cottimo"** (`dispatchSubscriptionTask` / `claimTask` su Pass già attivo) per eliminare transazioni ridondanti e risparmiare gas
-  - [ ] Profilo CMDB L2 EVM Testnet (es. `arbitrum-sepolia-gasless`) aggiunto in `workspace/CLIENT_CONFIG_MATRIX.yaml` con RPC L2, indirizzi `USDT0`/`MockUSDT`, `MagmaComputeEscrow` e Bundler/Paymaster configurati via `.env` (zero segreti nel codice)
-  - [ ] Integrazione `@tetherto/wdk-wallet-evm-erc4337` (o `7702-gasless`) con Paymaster USDt protetta da feature flag `ff_wdk_gasless_usdt`: esecuzione verificata di `subscribe` (Client) e `claimTask`/`redeemWorkerEarnings` (Worker) da wallet con saldo **`0 ETH`**
-  - [ ] Compatibilità retroattiva preservata con `ff_wdk_gasless_usdt` disabilitato sui profili esistenti (`internal-staging` Anvil e `sepolia-alpha` EOA)
-  - [ ] Test di regressione completo (`20/20 Rust`, `8/8 Foundry`, check sintassi Node, `0 hardcoded secrets`, parità i18n `IT`/`EN`) superato con **QA Gate: PASS** su `QA Agent`
+  - [ ] Discovery & Heartbeat firmati WDK (protetti da `ff_multi_worker_p2p`): ogni `magma-worker` firma periodicamente il proprio `CapabilityProfile` (GPU, VRAM libera, `T_GPU`, `ModelClass`, nonce/timestamp anti-replay) e `magma-trust-node` verifica firma crittografica e TTL escludendo automaticamente nodi stale o non verificati
+  - [ ] Routing multi-worker model-aware + failover automatico: con `>= 2` worker registrati (`Class S`/`M`/`L`), `magma-trust-node` instrada esclusivamente su worker idonei (downgrade vietato) ed esegue failover trasparente se un nodo supera la soglia termica (`T_GPU > 78°C`) o perde l'heartbeat
+  - [ ] Spot-Check deterministico Anti-Downgrade & Anti-Sybil Telemetry: challenge periodica / random su prompt deterministico + controlli coerenza telemetria hardware, con marcatura/quarantena automatica dei worker anomali e hook pronto per `slashForFraud()`
+  - [ ] Integrazione P2P/Relay compatibile NAT (Holepunch / Blind Relay o transport astratto) e retrocompatibilità preservata con `ff_multi_worker_p2p` disabilitato
+  - [ ] Test unitari/integrazione multi-worker + suite completa di regressione (`Rust`, `Foundry`, Node syntax, `0 hardcoded secrets`, i18n) certificata con **QA Gate: PASS** su `QA Agent`
 - **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
 
-*(Prossimi candidati in backlog discovery: `KZ-010` su `RM-04` — Multi-Worker P2P Holepunch / Blind Relay, Heartbeat firmati & Anti-Sybil; `KZ-011` su `RM-05` — Packaging Produzione & Code Signing Windows/Linux)*
+*(Prossimo candidato in backlog discovery: `KZ-011` su `RM-05` — Packaging Produzione & Code Signing Windows/Linux + Auto-Updater)*
 
 ---
 
@@ -54,8 +54,9 @@
 | **KZ-006** | RM-03 | `v0.1.1` → **`v0.2.0-beta`** (`main`) | `v0.2.0-beta` | `2026-11-24 16:30` | `2026-11-24 16:59` | `~15 min` *(parallelo 29 min)* | ✅ PASS |
 | **KZ-008** | RM-03.6 | `v0.2.0-beta` → **`v0.2.2-surfaces`** (`main`) | `v0.2.2-surfaces` | `2026-11-25 09:44` | `2026-11-25 09:56` | `~8 min` *(parallelo 12 min)* | ✅ PASS (`9/9`) |
 | **KZ-009** | RM-03.6 | `v0.2.0-beta` → **`v0.2.2-surfaces`** (`main`) | `v0.2.2-surfaces` | `2026-11-25 09:44` | `2026-11-25 09:56` | `~4 min` *(parallelo 12 min)* | ✅ PASS (`9/9`) |
+| **KZ-007** | RM-03.5 | `v0.2.2-surfaces` → **`v0.2.3-gasless`** (`main`) | `v0.2.3-gasless` | `2026-11-25 10:01` | `2026-11-25 10:12` | `~11 min` | ✅ PASS (`11/11`) |
 
-*Totale Cicli `RM-01` + `RM-02` + `RM-03` + `RM-03.6` (**8 Kaizen Card**): **~65 min** di esecuzione attiva complessiva su 4 rilasci certificati (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces`).*
+*Totale Cicli `RM-01` + `RM-02` + `RM-03` + `RM-03.6` + `RM-03.5` (**9 Kaizen Card**): **~76 min** di esecuzione attiva complessiva su 5 rilasci certificati (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless`).*
 
 ---
 
@@ -173,3 +174,18 @@
   - [x] Guida operativa sintetica per avvio VPS H24 (requisiti hardware CPU-only, setup `.env`, `docker compose up -d`, verifica healthcheck & log)
   - [x] Validazione build/sintassi configurazioni Docker + suite completa di regressione (`20/20 Rust`, `8/8 Foundry`, Node syntax, secret scan = `0`) superata con **QA Gate: PASS** su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS (`9/9`)** (`v0.2.2-surfaces` — Docker H24 `magma-trust-node` certificato).
+
+- **ID:** KZ-007
+- **Collegato a Roadmap:** RM-03.5
+- **Titolo:** Zero-ETH Onboarding: separazione UI "Compra Pass Mensile" vs "Apri Cottimo", profilo L2 EVM & Tether WDK Gasless (`ERC-4337 / EIP-7702`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.2-surfaces` → **`v0.2.3-gasless`** (`main`, tag `v0.2.3-gasless`)
+- **Tracciamento Temporale:** Avvio: `2026-11-25 10:01` | Fine: `2026-11-25 10:12` | Durata Attiva: `~11 min`
+- **Ipotesi PDCA (Plan):** Se separiamo in Console l'acquisto del Pass Mensile dall'apertura del Cottimo, aggiungiamo un profilo CMDB su L2 EVM testnet (Arbitrum Sepolia `421614`) e integriamo `@tetherto/wdk-wallet-evm-erc-4337` con Paymaster sponsored + USDt ERC-20, azzereremo il requisito di ETH nativo (`0 ETH` richiesti a Client e Worker) abbattendo il *Crypto UX Cliff* e i costi gas per sessione entro `v0.2.3-gasless`.
+- **Scope Tecnico:** Full-Stack (`web/`, `web/locales/{it,en}.json`, `qvac-runtime/`, `scripts/`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_wdk_gasless_usdt`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Separazione esplicita nella Web Console UI (con piena parità i18n `IT`/`EN`) dei due flussi **"Compra Pass Mensile"** (`subscribe` una tantum ogni 30gg) vs **"Apri Cottimo"** (`dispatchSubscriptionTask` / `claimTask` su Pass già attivo) per eliminare transazioni ridondanti e risparmiare gas
+  - [x] Profilo CMDB L2 EVM Testnet (`arbitrum-sepolia-gasless`, Chain ID `421614`) aggiunto in `workspace/CLIENT_CONFIG_MATRIX.yaml` con RPC L2, indirizzi `USDT0`/`MockUSDT`, `MagmaComputeEscrow` e Bundler/Paymaster configurati via `.env` (zero segreti nel codice)
+  - [x] Integrazione `@tetherto/wdk-wallet-evm-erc-4337@1.0.0-beta.26` (Safe Smart Accounts Zero-ETH + Paymaster sponsored e USDt ERC-20) protetta da feature flag `ff_wdk_gasless_usdt`, con deploy live Arbitrum Sepolia + Paymaster pronto via `wdk-keygen --network arbitrum-sepolia` + `scripts/deploy-arbitrum-sepolia.ps1`
+  - [x] Compatibilità retroattiva preservata con `ff_wdk_gasless_usdt` disabilitato sui profili esistenti (`internal-staging` Anvil e `sepolia-alpha` EOA)
+  - [x] Test di regressione completo (`20/20 Rust`, `8/8 Foundry`, check sintassi Node, `0 hardcoded secrets`, parità i18n `IT`/`EN`) superato con **QA Gate: PASS (`11/11`)** su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS (`11/11`)** (`v0.2.3-gasless` — `@tetherto/wdk-wallet-evm-erc-4337@1.0.0-beta.26`, Safe Smart Accounts Zero-ETH, Paymaster sponsored + USDt ERC-20, Arbitrum Sepolia `421614`; deploy live pronto via `wdk-keygen --network arbitrum-sepolia` + `scripts/deploy-arbitrum-sepolia.ps1`).

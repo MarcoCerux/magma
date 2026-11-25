@@ -125,7 +125,7 @@ function parseArgValue(arg, paramType) {
   return arg;
 }
 
-function encodeContractCalldata(abiSignature, args = []) {
+export function encodeContractCalldata(abiSignature, args = []) {
   const fragment = normalizeAbiFragment(abiSignature);
   const fnName = extractFunctionName(abiSignature);
   const iface = new Interface([fragment]);

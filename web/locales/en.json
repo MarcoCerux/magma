@@ -164,5 +164,6 @@
   "alert_stake_delegate_ok": "💎 Delegation complete! +{amount} mUSDt staked on-chain.",
   "alert_stake_claim_ok": "💰 Real Yield claimed to your Staker wallet!",
   "alert_stake_unbond_ok": "⏳ Unbonding request for {amount} mUSDt submitted on-chain (unlocks in 7 days).",
-  "alert_stake_withdraw_ok": "🏦 Unbonded stake withdrawn to your Staker wallet!"
+  "alert_stake_withdraw_ok": "🏦 Unbonded stake withdrawn to your Staker wallet!",
+  "badge_gasless_erc4337": "⚡ Zero-ETH Gasless (ERC-4337)"
 }

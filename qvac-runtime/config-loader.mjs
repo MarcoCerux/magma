@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
+import { validateGaslessConfig } from './wdk-gasless.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_MATRIX_PATH = path.resolve(__dirname, '..', 'workspace', 'CLIENT_CONFIG_MATRIX.yaml');
@@ -186,10 +187,12 @@ export function loadClientConfig({ matrixPath = DEFAULT_MATRIX_PATH, profileName
  * Validates and loads all required EVM RPC, contract address, and signer variables fail-fast.
  * - When `wdkEnabled` is `true` (`ff_real_wdk_wallet`), validates Tether WDK BIP-39 variables
  *   (`MAGMA_RPC_URL`, `MAGMA_USDT_ADDR`, `MAGMA_ESCROW_ADDR`, `MAGMA_WDK_SEED_PHRASE`).
+ * - When `gaslessEnabled` is ALSO `true` (`ff_wdk_gasless_usdt`), validates ERC-4337 bundler/paymaster
+ *   variables fail-fast via `validateGaslessConfig(env)` and populates `GASLESS_CONFIG`.
  * - When `wdkEnabled` is `false`, validates the 13 local Anvil role variables.
- * Error messages ONLY list missing variable names — NEVER values, seed phrases, or private keys.
+ * Error messages ONLY list missing variable names — NEVER values, seed phrases, API keys, or private keys.
  */
-export function loadRuntimeAccounts(env = process.env, { wdkEnabled = false } = {}) {
+export function loadRuntimeAccounts(env = process.env, { wdkEnabled = false, gaslessEnabled = false } = {}) {
   const explorerUrl =
     env && typeof env.MAGMA_EXPLORER_URL === 'string'
       ? env.MAGMA_EXPLORER_URL.trim().replace(/\/+$/, '')
@@ -211,13 +214,28 @@ export function loadRuntimeAccounts(env = process.env, { wdkEnabled = false } = 
       );
     }
 
+    const activeGasless = Boolean(gaslessEnabled);
+    const gaslessConfig = activeGasless ? validateGaslessConfig(env) : null;
+
     const singleAccount = ['true', '1', 'yes'].includes(
       String(env.MAGMA_WDK_SINGLE_ACCOUNT || '').trim().toLowerCase()
     );
 
+    const chainName =
+      gaslessConfig?.chainName ||
+      (typeof env.MAGMA_CHAIN_NAME === 'string' && env.MAGMA_CHAIN_NAME.trim()) ||
+      (explorerUrl.includes('arbiscan')
+        ? 'Arbitrum Sepolia'
+        : explorerUrl.includes('sepolia')
+          ? 'Ethereum Sepolia'
+          : 'EVM');
+
     return {
-      mode: 'tether-wdk-bip39',
+      mode: activeGasless ? 'tether-wdk-erc4337-gasless' : 'tether-wdk-bip39',
       wdkEnabled: true,
+      GASLESS_ENABLED: activeGasless,
+      GASLESS_CONFIG: gaslessConfig,
+      CHAIN_NAME: chainName,
       RPC_URL: env.MAGMA_RPC_URL.trim(),
       USDT_ADDR: env.MAGMA_USDT_ADDR.trim(),
       ESCROW_ADDR: env.MAGMA_ESCROW_ADDR.trim(),
@@ -248,6 +266,9 @@ export function loadRuntimeAccounts(env = process.env, { wdkEnabled = false } = 
   return {
     mode: 'anvil-local-cast',
     wdkEnabled: false,
+    GASLESS_ENABLED: false,
+    GASLESS_CONFIG: null,
+    CHAIN_NAME: 'Anvil Local',
     RPC_URL: env.MAGMA_RPC_URL.trim(),
     USDT_ADDR: env.MAGMA_USDT_ADDR.trim(),
     ESCROW_ADDR: env.MAGMA_ESCROW_ADDR.trim(),
