@@ -1,18 +1,22 @@
-# Magma (`magma.crypto`) — Baseline Architecture Audit (`v0.1.0-mvp`)
+# Magma (`magma.crypto`) — System Architecture & Audit (`v0.2.0-beta`)
 
 - **Progetto:** **Magma** — *Decentralized Compute & Trust Layer for Tether QVAC + WDK*
-- **Versione Baseline Auditata:** `v0.1.0-mvp` (Workspace Cargo `0.1.0`, Solidity `0.8.24`, `@qvac/sdk` `0.24.0`, `@qvac/cli` `0.19.0`, Node.js `v22.23.5`)
-- **Data Audit:** 2026-11-24
+- **Versione Corrente Auditata:** `v0.2.0-beta` (Workspace Cargo `0.1.0`, Solidity `0.8.24`, `@qvac/sdk` `0.24.0`, `@qvac/cli` `0.19.0`, `@tetherto/wdk-wallet-evm` `1.0.0-beta.27`, Node.js `v22.23.5`)
+- **Data Aggiornamento:** 2026-11-25
 - **Percorso Codebase:** `c:\Users\ceruz\Documents\QVAC`
-- **Stato Repository:** Working directory locale non ancora inizializzata in Git (`.git` assente)
+- **Stato Repository:** Git attivo su branch `main` (tag `v0.1.0-mvp` -> `v0.1.1` -> `v0.2.0-beta`; QA Gate PASS: `20/20` Rust, `8/8` Foundry, `5/5` Node, `0` secret hardcoded)
+- **Deployment Live Public Testnet (Ethereum Sepolia, Chain ID `11155111`):**
+  - `MagmaComputeEscrow`: `0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4`
+  - `MockUSDT`: `0x73d0b93c58657c6013ccaa5b0dfc456ba3965945`
+  - E2E Settlement verificato (`6/6 TX`, primo settle pro-rata `0x092632a32789c1052e0f0a1c688439a7ff48852fea537a2bccdb2718823624f4`)
 
 ---
 
 ## 1. Executive Architecture Overview
 
-**Magma** è un layer decentralizzato di orchestrazione, fiducia economica e settlement costruito sopra **Tether QVAC** (motore di inferenza AI locale GPU/edge), **Tether WDK** (wallet EVM self-custodial compatibili BIP-39/BIP-44 `m/44'/60'/0'/0/0`) e smart contract **EVM** denominati in **USDt** (6 decimali; `MockUSDT` in ambiente locale Anvil).
+**Magma** è un layer decentralizzato di orchestrazione, fiducia economica e settlement costruito sopra **Tether QVAC** (motore di inferenza AI locale GPU/edge), **Tether WDK** (`@tetherto/wdk-wallet-evm 1.0.0-beta.27`, wallet EVM self-custodial BIP-39/BIP-44 `m/44'/60'/0'/0/{index}`) e smart contract **EVM** denominati in **USDt** (6 decimali; `MockUSDT` su Anvil locale e Ethereum Sepolia, con `SafeERC20` compatibile con Tether USDt Mainnet).
 
-L'architettura dell'MVP implementa cinque meccanismi core progettati per trasformare GPU consumer/workstation (nell'ambiente locale una **NVIDIA GeForce RTX 3070 Laptop GPU** da 8 GiB VRAM) in un mercato verificabile di calcolo AI:
+A partire da **`v0.2.0-beta`**, la piattaforma supporta sia il profilo locale (`internal-staging` su Anvil) sia il profilo testnet pubblico (`sepolia-alpha` su Ethereum Sepolia con firma non-custodial Tether WDK e configurazione/feature-flag dinamici letti da `workspace/CLIENT_CONFIG_MATRIX.yaml`). L'architettura implementa cinque meccanismi core:
 
 1. **Cottimo Atomico (Kaizen Pull & Completion):** nessuna remunerazione per lavoro non assegnato, incompleto o consegnato oltre la `deadline`; il settlement avviene solo previa verifica crittografica dell'hash del risultato (`resultHash`).
 2. **Trust Networks con Delegated USDt Staking & First-Loss Slashing:** operatori H24 (*Trusted Advisors*) espongono reti classificate per tier (`Open`, `Verified`, `Privacy`) garantite da *Self-Bond* minimo (`>= 15%` dello stake totale) soggetto a slashing prioritario (*first-loss*), con sovra-collateralizzazione `2:1` (`MAX_ACTIVE_CAPACITY_BPS = 50%`).
@@ -33,7 +37,7 @@ flowchart LR
 
     subgraph L2["Layer 2: Orchestration & Trust Layer (Dual-Track)"]
         subgraph T1["Track A — Live Console (OpenJS Signed Node.js)"]
-            CS["qvac-runtime/magma-console-server.mjs\n(HTTP :7710 | NDJSON Stream | nvidia-smi | cast.exe)"]
+            CS["qvac-runtime/magma-console-server.mjs\n(HTTP :7710 | NDJSON | CMDB | WDK BIP-39 / cast.exe)"]
         end
         subgraph T2["Track B — Distributed Rust Stack (Pure std)"]
             TN["magma-trust-node (:7700)\n(Registry, Routing, Anti-Downgrade, OPERATOR_PK)"]
@@ -53,11 +57,11 @@ flowchart LR
         QSIDECAR --> GPU
     end
 
-    subgraph L4["Layer 4: EVM Settlement & Trust Layer (Anvil :8545)"]
-        CAST["Foundry cast.exe / forge.exe\n(SetupLocalMagma.s.sol)"]
-        ESCROW["MagmaComputeEscrow.sol (Solidity 0.8.24)\n(Kaizen Tasks, Staking, Vault, Breakage, Bounty)"]
-        USDT["MockUSDT.sol\n(ERC-20 mUSDt 6 decimali)"]
-        CAST --> ESCROW
+    subgraph L4["Layer 4: EVM Settlement & Trust Layer (Anvil :8545 / Ethereum Sepolia)"]
+        WDK["Tether WDK (@tetherto/wdk-wallet-evm 1.0.0-beta.27)\n/ Foundry cast.exe (Anvil locale)"]
+        ESCROW["MagmaComputeEscrow.sol (Solidity 0.8.24 + SafeERC20)\n(Sepolia 0x94ee3f... | Kaizen, Staking, Vault, Breakage)"]
+        USDT["MockUSDT.sol (6 decimali)\n(Sepolia 0x73d0b9... / Anvil)"]
+        WDK --> ESCROW
         ESCROW <--> USDT
     end
 
@@ -65,12 +69,12 @@ flowchart LR
     CLI <-->|"HTTP JSON (:7700)"| TN
     CS -->|"Direct SDK calls"| QSDK
     CS -->|"nvidia-smi"| GPU
-    CS -->|"cast call / send"| CAST
+    CS -->|"WDK BIP-39 / cast.exe"| WDK
     WK -->|"HTTP /chat (:11435)"| QSIDECAR
     WK -->|"nvidia-smi + PowerShell WMI"| GPU
-    TN -->|"cast send (OPERATOR_PK)"| CAST
-    WK -->|"cast send (WORKER_PK)"| CAST
-    CLI -->|"cast send (CLIENT_PK)"| CAST
+    TN -->|"cast send (OPERATOR_PK)"| WDK
+    WK -->|"cast send (WORKER_PK)"| WDK
+    CLI -->|"cast send (CLIENT_PK)"| WDK
 ```
 
 ---
@@ -95,34 +99,39 @@ Mappatura esaustiva di tutti i moduli reali presenti nel workspace `c:\Users\cer
 
 | File | Percorso Reale | Responsabilità Esatte |
 | :--- | :--- | :--- |
-| **`MagmaComputeEscrow.sol`** | `contracts/MagmaComputeEscrow.sol` (1.146 righe) | Contratto core monolitico: gestione Trust Network, Delegated USDt Staking O(1) share-based con unbonding 7gg, Kaizen Task State Machine, Pro-Rata CU settlement, Worker Vault (`redeem`, `restake`, `autoStake`), Epoch Breakage (`40/30/27/3%`), First-Loss Slashing Cascade, Ecosystem Bounty Vault con Auto-Tapering, Subscription Plans & Top-Up, Protocol Treasury. |
-| **`MockUSDT.sol`** | `contracts/MockUSDT.sol` (54 righe) | Token ERC-20 di test (`mUSDt`, 6 decimali) con `mint()` pubblico per devnet Anvil e testnet Sepolia. |
-| **`MagmaComputeEscrow.t.sol`** | `contracts/test/MagmaComputeEscrow.t.sol` (269 righe) | Suite Foundry (6 test E2E): split esatto 10 USDt + redeem vault, lease scaduto a 0 payout + reopen, first-loss slashing cascade (20k self-bond + 5k delegated), Ecosystem Bounty Vault, pro-rata 1 USDt + restake + epoch breakage 9 USDt, Worker Auto-Stake flywheel. |
-| **`SetupLocalMagma.s.sol`** | `contracts/script/SetupLocalMagma.s.sol` (102 righe) | Script Foundry di bootstrap locale: deploya `MockUSDT` e `MagmaComputeEscrow`, minta i saldi ai 5 account Anvil, finanzia il Bounty Vault con `5.000 mUSDt`, registra `"Magma Verified Alpha"` (`80/9/8/3%`, `20.000 mUSDt` self-bond), approva il worker RTX 3070, crea 2 piani (`Starter 10 USDt` e `Heavy Forge 250 USDt`) e delega `80.000 mUSDt` dallo Staker (stake totale `100.000 mUSDt`). |
+| **`MagmaComputeEscrow.sol`** | `contracts/MagmaComputeEscrow.sol` (1.197 righe) | Contratto core monolitico: gestione Trust Network, Delegated USDt Staking O(1) share-based con unbonding 7gg, Kaizen Task State Machine, Pro-Rata CU settlement, Worker Vault (`redeem`, `restake`, `autoStake`), Epoch Breakage (`40/30/27/3%`) con guard temporale `minBreakageInterval`, First-Loss Slashing Cascade, Ecosystem Bounty Vault con Auto-Tapering, Subscription Plans & Top-Up, governance 2-step (`proposeGovernance`/`acceptGovernance`), e **`SafeERC20` low-level** compatibile con Tether USDt Mainnet. |
+| **`MockUSDT.sol`** | `contracts/MockUSDT.sol` (54 righe) | Token ERC-20 di test (`mUSDt`, 6 decimali) con `mint()` pubblico per devnet Anvil e testnet Sepolia (`0x73d0b93c58657c6013ccaa5b0dfc456ba3965945`). |
+| **`MagmaComputeEscrow.t.sol`** | `contracts/test/MagmaComputeEscrow.t.sol` | Suite Foundry (`8/8` test PASS): split esatto 10 USDt + redeem vault, lease scaduto, first-loss slashing cascade, Bounty Vault auto-tapering, pro-rata + restake + breakage + guard `minBreakageInterval`, Worker Auto-Stake, 2-step governance e non-standard ERC-20 `SafeERC20`. |
+| **`SetupLocalMagma.s.sol`** | `contracts/script/SetupLocalMagma.s.sol` (102 righe) | Script Foundry di bootstrap locale Anvil: deploya `MockUSDT` e `MagmaComputeEscrow`, minta i saldi ai 5 account Anvil, finanzia il Bounty Vault (`5.000 mUSDt`), registra `"Magma Verified Alpha"` (`80/9/8/3%`, `20.000 mUSDt` self-bond + `80.000 mUSDt` delegated) e crea 2 piani (`Starter 10 USDt` e `Heavy Forge 250 USDt`). |
+| **`DeployTestnetMagma.s.sol`** | `contracts/script/DeployTestnetMagma.s.sol` | Script Foundry di deploy e bootstrap pubblico per Ethereum Sepolia (usato per deploy live `0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4`). |
 
-### 2.3 Runtime Node.js QVAC (`qvac-runtime/`)
+### 2.3 Runtime Node.js QVAC & Tether WDK (`qvac-runtime/`)
 
 | File | Percorso Reale | Responsabilità Esatte |
 | :--- | :--- | :--- |
-| **`magma-console-server.mjs`** | `qvac-runtime/magma-console-server.mjs` (610 righe) | Server full-stack live della Web Console su `127.0.0.1:7710` eseguito da `node.exe` firmato OpenJS. Integra in-process `@qvac/sdk` v0.24.0 (4 preset caricabili on-demand + 1 modello Class L per test Anti-Downgrade), NDJSON streaming con sottolivello Thinking (`/think` vs `/no_think`), telemetria live `nvidia-smi`, serving statico di `web/index.html` e `web/locales/*.json`, e bridge verso Anvil via `cast.exe` per tutto il ciclo economico V2 (inclusi Pro-Rata, Worker Vault, Auto-Stake e Epoch Breakage). |
-| **`magma-qvac-server.mjs`** | `qvac-runtime/magma-qvac-server.mjs` (149 righe) | Sidecar HTTP locale su `127.0.0.1:11435` usato dallo stack distribuito Rust (`magma-worker` / `magma-qvac`). Carica `QWEN3_600M_INST_Q4` tramite `@qvac/sdk` ed espone `GET /health` e `POST /chat` con risposta testuale strutturata (`---CONTENT---`). |
-| **`package.json` / `package-lock.json`** | `qvac-runtime/package.json` | Manifest ESM (`type: "module"`) con dipendenze `@qvac/sdk` (risolta a `0.24.0`) e `@qvac/cli` (risolta a `0.19.0`), attualmente dichiarate come `"latest"`. |
+| **`magma-console-server.mjs`** | `qvac-runtime/magma-console-server.mjs` (841 righe) | Server full-stack live della Web Console su `127.0.0.1:7710` (`node.exe` firmato OpenJS). Carica `.env`/`.env.sepolia` e CMDB (`config-loader.mjs`), integra in-process `@qvac/sdk 0.24.0`, NDJSON streaming con Thinking sublevel (`/think` vs `/no_think`), metering CU autoritativo server-side (`computeAuthoritativeCu`), telemetria live `nvidia-smi`, serving statico di `web/index.html` e `web/locales/*.json`, e settlement EVM via **Tether WDK (`wdk-wallet.mjs`)** su Sepolia o `cast.exe` su Anvil locale. |
+| **`wdk-wallet.mjs`** | `qvac-runtime/wdk-wallet.mjs` (241 righe) | Adapter non-custodial **Tether WDK (`@tetherto/wdk-wallet-evm 1.0.0-beta.27`)**: generazione/validazione mnemonic BIP-39, derivazione EIP-55 (`m/44'/60'/0'/0/{index}`), firma/broadcast/wait conferma con coda per nonce per account (`wdkSendContractTx`), chiamate JSON-RPC `eth_call` pure senza `cast.exe` (`wdkCallContract`), `wdkKeccak` e redazione automatica dei segreti negli errori. |
+| **`config-loader.mjs`** | `qvac-runtime/config-loader.mjs` (281 righe) | Caricatore fail-fast di `.env` / `MAGMA_ENV_FILE`, profili e feature flag dinamici da `workspace/CLIENT_CONFIG_MATRIX.yaml`, validazione account runtime (modalità WDK BIP-39 vs Anvil locale) e formula deterministica di metering CU autoritativo (`computeAuthoritativeCu`). |
+| **`wdk-keygen.mjs`** / **`sepolia-e2e-smoke.mjs`** | `qvac-runtime/wdk-keygen.mjs`, `qvac-runtime/sepolia-e2e-smoke.mjs` | Generatore sicuro di `.env.sepolia` (mnemonic BIP-39 senza stampa segreti a stdout) e smoke test E2E live su Ethereum Sepolia (`6/6 TX` verificate). |
+| **`magma-qvac-server.mjs`** | `qvac-runtime/magma-qvac-server.mjs` (149 righe) | Sidecar HTTP locale su `127.0.0.1:11435` usato dallo stack distribuito Rust (`magma-worker` / `magma-qvac`). Carica `QWEN3_600M_INST_Q4` tramite `@qvac/sdk` ed espone `GET /health` e `POST /chat` (`---CONTENT---`). |
+| **`package.json` / `package-lock.json`** | `qvac-runtime/package.json` | Manifest ESM (`type: "module"`) con versioni **pinnate esattamente**: `@qvac/sdk: "0.24.0"`, `@qvac/cli: "0.19.0"`, `@tetherto/wdk-wallet-evm: "1.0.0-beta.27"`. |
 
 ### 2.4 Frontend Web UI & i18n (`web/`)
 
 | File | Percorso Reale | Responsabilità Esatte |
 | :--- | :--- | :--- |
-| **`index.html`** | `web/index.html` (1.069 righe) | Single-Page Application vanilla HTML/CSS/JS (zero build step, zero framework). Tre viste: **1. Chat & Compute Studio** (selettore modello/workload 1x-5x, toggle Fast/Deep Thinking, streaming NDJSON live con box `<details>` per il thinking, metering CU, log TX on-chain), **2. Worker GPU & HITL** (telemetria live polling 4s, Worker Vault Redeem/Restake/Auto-Stake, Passaporto Hardware, slider e modale HITL), **3. Trust Network & Staking** (KPI stake/pool/bounty, simulazione Breakage fine mese, tabella saldi live 5 ruoli con delta di sessione). |
-| **`it.json` / `en.json`** | `web/locales/{it,en}.json` (116 chiavi ciascuno) | Dizionari i18n simmetrici IT/EN con auto-rilevamento (`?lang=`, `localStorage`, `navigator.language`, fallback `en`) e sostituzione dinamica DOM + prompt di sistema LLM localizzato. |
+| **`index.html`** | `web/index.html` | Single-Page Application vanilla HTML/CSS/JS (attualmente Console unificata a 3 Tab per sviluppo/demo: **1. Chat & Compute Studio**, **2. Worker GPU & HITL**, **3. Trust Network & Staking**, con link explorer Etherscan/Sepolia e stato WDK). Destinata ad essere separata nelle **4 superfici di prodotto** (vedi §7). |
+| **`it.json` / `en.json`** | `web/locales/{it,en}.json` | Dizionari i18n simmetrici IT/EN con auto-rilevamento (`?lang=`, `localStorage`, `navigator.language`, fallback `en`) e sostituzione dinamica DOM + prompt di sistema LLM localizzato. |
 
-### 2.5 Script di Bootstrap, Documentazione & Governance Operativa
+### 2.5 Script di Bootstrap, QA & Governance Operativa
 
 | File | Percorso Reale | Responsabilità Esatte |
 | :--- | :--- | :--- |
-| **`start-magma.ps1`** | `scripts/start-magma.ps1` | Launcher principale (Track A): termina processi residui, avvia Anvil (`:8545`), esegue `SetupLocalMagma.s.sol`, estrae `MAGMA_USDT_ADDR`/`MAGMA_ESCROW_ADDR`, avvia `magma-console-server.mjs` su `:7710`. |
-| **`run-distributed-e2e.ps1`** | `run-distributed-e2e.ps1` | Orchestratore E2E 5 processi (Track B Rust): Anvil (`:8545`) + deploy + `magma-qvac-server.mjs` (`:11435`) + `magma-trust-node.exe` (`:7700`) + `magma-worker.exe --daemon` (`:7800`) + `magma-chat.exe --distributed`. |
-| **`run-e2e-demo.ps1`** | `run-e2e-demo.ps1` | Orchestratore legacy monolitico: Anvil + deploy + `magma-qvac-server.mjs` + `cargo run -p magma-chat`. |
-| **`RFC-001-magma-protocol.md`** / **`README.md`** | `docs/RFC-001-magma-protocol.md`, `README.md` | Specifica architetturale iniziale (Draft v0.2) e overview del progetto. |
+| **`start-magma.ps1`** | `scripts/start-magma.ps1` | Launcher Track A locale (`internal-staging`): Anvil (`:8545`) + `SetupLocalMagma.s.sol` + `magma-console-server.mjs` su `:7710`. |
+| **`start-sepolia.ps1`** / **`deploy-sepolia.ps1`** | `scripts/start-sepolia.ps1`, `scripts/deploy-sepolia.ps1` | Launcher Track A su Ethereum Sepolia (`MAGMA_CLIENT_PROFILE=sepolia-alpha`, `MAGMA_ENV_FILE=.env.sepolia`, Tether WDK BIP-39) e script di deploy `DeployTestnetMagma.s.sol`. |
+| **`qa-regression.ps1`** | `scripts/qa-regression.ps1` | Gate QA/Security/Regression one-command (`cargo test`, `forge test`, Node tests, secret scanner, parità chiavi i18n). |
+| **`run-distributed-e2e.ps1`** / **`run-e2e-demo.ps1`** | `run-distributed-e2e.ps1`, `run-e2e-demo.ps1` | Orchestratori Track B Rust distribuito (5 processi) e demo monolitica locale. |
+| **`RFC-001-magma-protocol.md`** / **`USER_JOURNEYS.md`** / **`CLIENT_CONFIG_MATRIX.yaml`** | `docs/`, `workspace/` | Specifica protocollo, User Journeys 3-sided e CMDB multi-versione/feature-flag. |
 | **Toolchain portabile** | `.tools/foundry/*.exe`, `.tools/node/node-v22.23.5-win-x64/` | Binari locali Foundry (`anvil`, `forge`, `cast`, `chisel`, `solar`) e Node.js v22 firmato OpenJS. |
 
 ---
@@ -212,20 +221,21 @@ A fine periodo di fatturazione, l'operatore chiama `settleEpochBreakage(networkI
 | Metodo & Path | Input (JSON) | Output / Semantica | Effetti On-Chain / Sistema |
 | :--- | :--- | :--- | :--- |
 | `GET /`, `GET /index.html` | — | `text/html` (`web/index.html`) | Serve la Web Console SPA. |
-| `GET /locales/{lang}.json` | Path `it` \| `en` | `application/json` (`web/locales/{it,en}.json`) | Dizionario i18n (fallback `en`). |
+| `GET /locales/{lang}.json` | Path `it` \| `en` | `application/json` (`web/locales/{it,en}.json`) | Dizionario i18n (governato da `ff_i18n_auto_and_url`, fallback `en`). |
 | `GET /models` | — | `{ active_model, models: CATALOG[] }` | Restituisce il catalogo dei 5 modelli con metadati bilingui, VRAM e flag `supportsThinking`. |
-| `GET /health` | — | `{ status, network, tier, stake_usdt, workers_online, active_model }` | Stato del nodo console e modello attivo in VRAM. |
+| `GET /health` | — | `{ status, network, tier, stake_usdt, workers_online, active_model, client_profile, deployed_version, active_feature_flags, wdk_enabled, explorer_url }` | Stato del nodo console, profilo CMDB attivo, feature flag e modalità wallet WDK/Anvil. |
+| `GET /wallet/wdk` | — | `{ ok, mode, wdk_enabled, single_account, rpc_url, explorer_url, addresses }` | Espone gli indirizzi pubblici derivati via Tether WDK BIP-39 (`tether-wdk-bip39`) o configurati in `.env` (`anvil-local-cast`) senza mai esporre seed o chiavi private. |
 | `GET /workers` | — | `[GpuPassport]` | Esegue `nvidia-smi` live e restituisce il passaporto hardware del worker locale. |
-| `GET /balances` | — | `{ ok, client, worker, operator, staker, treasury, worker_vault, worker_auto_stake, worker_staked, subscription_pool, total_network_stake, *_addr }` | Esegue 10 chiamate `cast call` su `MockUSDT` e `MagmaComputeEscrow` (network `1`). |
-| `POST /route` | `{ model }` | `200 { routed: true, model, worker, gpu, temp_c }` oppure `503 { routed: false, reason }` | Verifica eligibilità hardware live (blocco Anti-Model-Downgrade). |
-| `POST /subscribe` | — | `{ ok, tx_subscribe }` | `cast send` (`CLIENT_PK`): `approve(10_000_000)` + `subscribe(1)`. |
-| `POST /session/open` | `{ model?, reward_usdt? }` | `200 { ok, task_id, model, worker, worker_endpoint, gpu, tx_dispatch, tx_claim }` oppure `503` | Verifica eligibilità, chiama `ensureModelLoaded(model)` via `@qvac/sdk`, poi `dispatchSubscriptionTask` (`OPERATOR_PK`) e `claimTask` (`WORKER_PK`). |
-| `POST /session/chat/stream` | `{ task_id, system?, prompt, thinking? }` | `application/x-ndjson` stream (vedi §4.4) | Esegue `completion({ stream: true, captureThinking: true })` via `@qvac/sdk`, appende `/think` o `/no_think` per modelli Qwen3, aggiorna transcript in memoria. |
-| `POST /session/close` | `{ task_id, consumed_cu? }` | `{ settled, task_id, consumed_cu, pro_rata_micro_usdt, result_hash, tx_submit, tx_settle }` | Calcola `keccak256` del transcript, clampa `consumed_cu` in `[10, 10000]`, moltiplica per `1000` micro-USDt/CU, firma `submitResult` (`WORKER_PK`) e `verifyAndSettleProRata` (`OPERATOR_PK`). |
-| `POST /worker/redeem` | — | `{ ok, tx }` | `cast send` (`WORKER_PK`): `redeemWorkerEarnings(1)`. |
-| `POST /worker/restake` | — | `{ ok, amount, tx }` (o `400` se vault vuoto) | Legge `workerVaultBalance` e chiama `restakeWorkerEarnings(1, vault)` (`WORKER_PK`). |
-| `POST /worker/autostake` | `{ enabled }` | `{ ok, enabled, tx }` | `cast send` (`WORKER_PK`): `setWorkerAutoStake(1, enabled)`. |
-| `POST /epoch/breakage` | — | `{ ok, breakage_settled, tx }` (o `400` se pool vuoto) | Legge `subscriptionPool` (riga 15 di `networks(1)`), chiama `settleEpochBreakage` (`OPERATOR_PK`) e poi auto-claim di Operator, Staker e Governance. |
+| `GET /balances` | — | `{ ok, client, worker, operator, staker, treasury, worker_vault, worker_auto_stake, worker_staked, subscription_pool, total_network_stake, *_addr }` | Esegue 10 chiamate parallele via JSON-RPC puro (`wdkCallContract` in modalità WDK) o `cast call` (Anvil locale). |
+| `POST /route` | `{ model }` | `200 { routed: true, model, worker, gpu, temp_c }` oppure `503 { routed: false, reason }` | Verifica eligibilità hardware live (blocco Anti-Model-Downgrade controllato da `ff_anti_model_downgrade`). |
+| `POST /subscribe` | — | `{ ok, tx_subscribe }` | Firma con ruolo `client` (WDK o Anvil): `approve(10_000_000)` + `subscribe(1)`. |
+| `POST /session/open` | `{ model?, reward_usdt? }` | `200 { ok, task_id, model, worker, worker_endpoint, gpu, tx_dispatch, tx_claim }` oppure `503` | Verifica eligibilità, chiama `ensureModelLoaded(model)` via `@qvac/sdk`, poi `dispatchSubscriptionTask` (`operator`) e `claimTask` (`worker`), inizializzando `sessionCuUsage` autoritativo lato server. |
+| `POST /session/chat/stream` | `{ task_id, system?, prompt, thinking?, workload? }` | `application/x-ndjson` stream (vedi §4.4) | Esegue `completion({ stream: true, captureThinking: true })` via `@qvac/sdk`, appende `/think` o `/no_think` (se `ff_qwen3_thinking_sublevel` è attivo), calcola `cu_cost` autoritativo server-side (`computeAuthoritativeCu`) e aggiorna transcript + `sessionCuUsage`. |
+| `POST /session/close` | `{ task_id }` | `{ settled, task_id, consumed_cu, pro_rata_micro_usdt, settlement_mode, result_hash, tx_submit, tx_settle }` | Ignora qualsiasi `consumed_cu` client-side; usa `sessionCuUsage` server-side clamped in `[10, 10000]`, calcola `keccak256` del transcript, firma `submitResult` (`worker`) e `verifyAndSettleProRata` (o `verifyAndSettle` se `ff_pro_rata_cu_settlement` è disabilitato) (`operator`). |
+| `POST /worker/redeem` | — | `{ ok, tx }` (o `403` se flag disabilitato) | Firma `redeemWorkerEarnings(1)` (`worker`; protetto da `ff_worker_vault_autostake`). |
+| `POST /worker/restake` | — | `{ ok, amount, tx }` (o `400`/`403`) | Legge `workerVaultBalance` e chiama `restakeWorkerEarnings(1, vault)` (`worker`). |
+| `POST /worker/autostake` | `{ enabled }` | `{ ok, enabled, tx }` (o `403`) | Firma `setWorkerAutoStake(1, enabled)` (`worker`). |
+| `POST /epoch/breakage` | — | `{ ok, breakage_settled, tx }` (o `400`/`403`) | Legge `subscriptionPool`, chiama `settleEpochBreakage` (`operator`, protetto da `ff_epoch_breakage_40_30_27_3` e on-chain da `minBreakageInterval`) e auto-claim di Operator, Staker e Governance. |
 | `POST /claim-all` | — | `{ ok: true }` | Helper demo: esegue `claimOperatorRewards`, `claimStakerRewards` e `withdrawProtocolFees`. |
 
 ### 4.2 Rust Trust Network Node (`crates/magma-trust-node` — `http://127.0.0.1:7700`)
@@ -285,60 +295,126 @@ nvidia-smi --query-gpu=name,memory.total,memory.free,temperature.gpu,utilization
 
 ### 5.1 Perché Coesistono Due Stack (Dual-Track Architecture)
 
-Nell'MVP `v0.1.0-mvp` coesistono intenzionalmente due runtime operativi:
+Nella release corrente `v0.2.0-beta` coesistono ancora intenzionalmente due runtime operativi (in attesa del code signing Windows e del packaging delle 4 superfici descritte in §7):
 
-1. **Track A — Live Console Full-Stack in Node.js (`qvac-runtime/magma-console-server.mjs` + `scripts/start-magma.ps1`):**
+1. **Track A — Live Console Full-Stack in Node.js (`qvac-runtime/magma-console-server.mjs` + `scripts/start-magma.ps1` / `scripts/start-sepolia.ps1`):**
    - **Motivazione operativa critica (Windows AV / Norton `IDP.Generic`):** gli eseguibili Rust compilati localmente (`target/debug/*.exe` e `target/release/*.exe`) sono **privi di firma digitale Authenticode**. Su Windows con Norton Antivirus attivo, binari nativi non firmati che aprono socket HTTP locali e generano processi figli (`cast.exe`, `nvidia-smi`, `powershell`) innescano ripetutamente falsi positivi euristici **`IDP.Generic`** con quarantena immediata dei binari.
    - Eseguendo il server della Live Console tramite **`node.exe` (`v22.23.5`) firmato digitalmente dalla OpenJS Foundation**, l'intero flusso live (Web UI, QVAC SDK in-process, streaming NDJSON, telemetria GPU, settlement EVM V2) gira con **zero falsi positivi Norton**, consentendo demo, validazione UX e iterazione rapida sulla tokenomics.
 2. **Track B — Stack Distribuito Nativo Rust (`magma-trust-node` + `magma-worker` + `magma-chat` + `run-distributed-e2e.ps1`):**
    - Rappresenta l'**architettura target di produzione** (impronta minima, zero GC, separazione netta dei processi e delle chiavi tra Client, Trust Network Operator e Compute Worker, logica condivisa in `magma-core`).
    - Attualmente è utilizzabile in ambienti di test/CI o previa esclusione AV, e precede di un'iterazione il Track A su alcune feature V2 (Pro-Rata settlement, Worker Vault redeem/auto-stake, Breakage, streaming NDJSON).
 
-### 5.2 Confini di Sicurezza Attuali (Security Boundaries)
+### 5.2 Confini di Sicurezza Attuali (Security Boundaries — `v0.2.0-beta`)
 
 | Confine | Stato nel Track A (`magma-console-server.mjs`) | Stato nel Track B (Rust distribuito) | Rischio |
 | :--- | :--- | :--- | :--- |
-| **Segregazione Chiavi Private** | **Assente (God-Mode locale):** il singolo processo Node.js detiene tutte e 5 le chiavi private Anvil (`GOV_PK`, `OPERATOR_PK`, `STAKER_PK`, `WORKER_PK`, `CLIENT_PK`) hardcoded in `const DEV`. | **Parzialmente segregato:** `magma-worker` usa `WORKER_PK`, `magma-trust-node` usa `OPERATOR_PK` per il core flow, `magma-chat` usa `CLIENT_PK`; **tuttavia** `LocalDevAccounts` espone tutte le 5 chiavi in chiaro nel crate condiviso `magma-ledger` e gli endpoint demo `/subscribe` e `/claim-all` del Trust Node usano anche `CLIENT_PK`, `STAKER_PK`, `GOV_PK`. | **Critico** fuori da Anvil locale. |
-| **Chiavi Dev Anvil Hardcoded** | Presenti in `magma-console-server.mjs` (righe 43–54) e `SetupLocalMagma.s.sol` (righe 25–27). | Presenti in `crates/magma-ledger/src/lib.rs` (`LocalDevAccounts`, righe 30–50). | **Critico** se esposte/riusate su testnet pubbliche o mainnet. |
+| **Segregazione Chiavi Private / WDK** | **Console Demo Monolitica:** le chiavi non sono più hardcoded nel sorgente (caricate fail-fast da `.env` o derivate da `MAGMA_WDK_SEED_PHRASE` via `@tetherto/wdk-wallet-evm`), **ma** la Console unificata gestisce ancora tutti i 5 ruoli nello stesso processo locale. L'isolamento rigoroso per ruolo è target della separazione nelle **4 Superfici** (§7). | **Parzialmente segregato:** `magma-worker` usa `WORKER_PK`, `magma-trust-node` usa `OPERATOR_PK` per il core flow, `magma-chat` usa `CLIENT_PK`; **tuttavia** `LocalDevAccounts` espone ancora le 5 chiavi dev Anvil nel crate `magma-ledger` e gli endpoint demo `/subscribe` e `/claim-all` del Trust Node usano chiavi di altri ruoli. | **Alto** fino alla separazione nelle 4 superfici e migrazione WDK/`alloy` lato Rust. |
+| **Chiavi Hardcoded nel Sorgente** | **Risolto (`v0.1.1` / `v0.2.0-beta`):** `0` chiavi private hardcoded in `magma-console-server.mjs`; redazione automatica segreti/mnemonic negli errori (`wdk-wallet.mjs`). | Ancora presenti in `crates/magma-ledger/src/lib.rs` (`LocalDevAccounts`) e `contracts/script/SetupLocalMagma.s.sol` (devnet locale Anvil). | **Medio** (limitato a devnet Rust locale). |
 | **Autenticazione & Trasporto HTTP** | Plain HTTP su `127.0.0.1:7710`, nessuna autenticazione, nessun CORS/CSRF token. | Plain HTTP su `127.0.0.1:7700` / `:7800` / `:11435` (`net_http.rs` rifiuta `https://`), nessuna firma crittografica sui messaggi heartbeat/claim/infer. | **Alto** in rete distribuita/WAN. |
-| **Integrità Metering CU** | `POST /session/close` accetta `consumed_cu` inviato dal browser client senza cross-check server-side sui token realmente generati. | `magma-chat` calcola `sub.consume()` localmente lato client; `magma-trust-node` liquida sempre il 100% del task. | **Alto** (client malevolo può sottodichiarare CU su Pro-Rata). |
-| **Autorizzazioni On-Chain (`MagmaComputeEscrow.sol`)** | `governance` è un singolo EOA senza timelock né funzione di trasferimento; `settleEpochBreakage` permette all'operatore di prelevare arbitrariamente da `subscriptionPool` senza verifica on-chain della scadenza epoca; `slashForFraud` non ha finestra temporale di contestazione. | Idem (stesso contratto). | **Alto** prima di audit mainnet. |
-| **Esecuzione Subprocess (`cast.exe`)** | Chiavi private passate via argomento CLI `--private-key` a `cast.exe` (visibili nella process table locale) + parsing posizionale fragile dell'output testuale. | Idem in `CastLedger::cast_send`. | **Medio-Alto** (leak chiavi in process listing + latenza/fragilità). |
+| **Integrità Metering CU** | **Risolto in `v0.1.1`:** `POST /session/chat/stream` calcola `cu_cost` autoritativamente server-side (`computeAuthoritativeCu`) e `POST /session/close` ignora qualsiasi `consumed_cu` client-side. | `magma-chat` calcola `sub.consume()` localmente lato client; `magma-trust-node` liquida sempre il 100% del task. | **Medio** (aperto solo sul Track B Rust). |
+| **Autorizzazioni On-Chain (`MagmaComputeEscrow.sol`)** | **Hardened in `v0.2.0-beta`:** `SafeERC20` low-level compatibile USDt Mainnet, governance 2-step (`proposeGovernance`/`acceptGovernance`), guard `minBreakageInterval` su `settleEpochBreakage`. Restano da introdurre multisig/timelock e challenge window per `slashForFraud`. | Idem (stesso contratto). | **Medio** prima di audit mainnet. |
+| **Esecuzione Subprocess (`cast.exe`)** | **Risolto in modalità WDK (`v0.2.0-beta`):** in `sepolia-alpha` (`ff_real_wdk_wallet = true`), tutte le chiamate e firme avvengono in-process via `@tetherto/wdk-wallet-evm` + `ethers` JSON-RPC (`0` dipendenze da `cast.exe`). `cast.exe` resta solo per `internal-staging` locale Anvil. | Ancora attivo in `CastLedger::cast_send` (`magma-ledger`). | **Medio** (Track B Rust da migrare ad `alloy`). |
 
 ---
 
-## 6. Technical Debt, Risks & Readiness Gaps (`v0.1.0-mvp` -> `v1.0`)
+## 6. Technical Debt, Risks & Readiness Gaps (`v0.2.0-beta` -> `v1.0`)
 
-Lista prioritizzata dei gap tecnici rilevati nel codice reale:
+### 6.1 Gap Risolti nelle Release `v0.1.1` e `v0.2.0-beta` ✅
 
-### P0 — Bloccanti Critici (Sicurezza, Reproducibilità & Correttezza On-Chain)
+- ✅ **Git Init & Workspace Hygiene (`v0.1.1`):** repository inizializzato su `main` con tag `v0.1.0-mvp`, `v0.1.1`, `v0.2.0-beta` e gate automatico `scripts/qa-regression.ps1`.
+- ✅ **Esternalizzazione Segreti `.env` & Zero PK Hardcoded nella Console (`v0.1.1`):** `qvac-runtime/config-loader.mjs` carica `.env` / `.env.sepolia` fail-fast senza mai loggare segreti (`0` chiavi hardcoded in `magma-console-server.mjs`).
+- ✅ **Feature Flag Runtime Dinamici da CMDB & Pinning Dipendenze (`v0.1.1`):** `config-loader.mjs` valuta live `workspace/CLIENT_CONFIG_MATRIX.yaml` (`ff_pro_rata_cu_settlement`, `ff_worker_vault_autostake`, `ff_epoch_breakage_40_30_27_3`, `ff_real_wdk_wallet`, ecc.); `@qvac/sdk` (`0.24.0`), `@qvac/cli` (`0.19.0`) e `@tetherto/wdk-wallet-evm` (`1.0.0-beta.27`) sono pinnati esattamente.
+- ✅ **Metering CU Autoritativo Server-Side (`v0.1.1`):** `computeAuthoritativeCu()` su `/session/chat/stream` + `sessionCuUsage` autoritativo su `/session/close`.
+- ✅ **SafeERC20 Compatibile Tether USDt Mainnet & Contract Hardening (`v0.2.0-beta`):** `_safeTransfer`/`_safeTransferFrom` low-level (gestiscono return vuoto non-standard di Tether USDt), `minBreakageInterval` su `settleEpochBreakage` e rotazione governance 2-step (`proposeGovernance`/`acceptGovernance`).
+- ✅ **Integrazione Reale Tether WDK BIP-39 & Deploy Live Sepolia (`v0.2.0-beta`):** `qvac-runtime/wdk-wallet.mjs` (`@tetherto/wdk-wallet-evm 1.0.0-beta.27`), `DeployTestnetMagma.s.sol` live su Ethereum Sepolia (`0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4`) con smoke test E2E `6/6 TX` verificato.
 
-1. **Repository Git non inizializzato & Hygiene del Workspace:**
-   - `.git` non esiste; `.gitignore` non copre `qvac-runtime/node_modules`, `/broadcast`, `*.pdb`, né i file di log generati in root. Manca controllo versione, branching strategy e CI automatizzata (`cargo test`, `forge test`).
-2. **Chiavi Private Anvil Hardcoded & Integrazione Tether WDK Reale Assente:**
-   - Tutte le firme passano per chiavi deterministiche Anvil passate via CLI `--private-key` a `cast.exe`. Per `v1.0` occorre sostituire `CastLedger` con un client RPC nativo (es. `alloy` in Rust, come previsto in `RFC-001`) integrato con keystore cifrati / **Tether WDK (`@tetherto/wdk-wallet-evm`)** e firma client-side non-custodial (zero chiavi client/worker sul Trust Node).
-3. **Incompatibilità ERC-20 con Tether USDt Mainnet (`SafeERC20`):**
-   - `MagmaComputeEscrow.sol` usa `require(usdt.transfer(...))` e `require(usdt.transferFrom(...))`. Il contratto ufficiale Tether USDt su Ethereum Mainnet non restituisce `bool`, causando revert sistematico di ogni operazione. Obbligatorio adottare pattern `SafeERC20` low-level prima di qualsiasi deploy su chain con USDt reale.
-4. **Hardening Smart Contract (Governance, Breakage Proof & Challenge Window):**
-   - Aggiungere governance multisig/timelock e rotazione sicura; vincolare `settleEpochBreakage` a epoche/scadenze verificabili (impedendo all'operatore di svuotare `subscriptionPool` di abbonamenti attivi); introdurre finestra di contestazione per `slashForFraud` e gestione `active = false` per network disattivati.
-5. **Metering CU Lato Client non Trustless:**
-   - In `magma-console-server.mjs`, `consumed_cu` arriva dal frontend (`POST /session/close`). Il conteggio CU e la quota residua devono essere tracciati autoritativamente server-side (Trust Node + ricevute firmate dal Worker) e ancorati nell'hash di verifica.
+### 6.2 Gap Rimanenti Prioritizzati (`v0.2.0-beta` -> `v1.0`)
 
-### P1 — Gap Architetturali e di Parità Funzionale (Dual-Track -> Single Production Stack)
+#### P0 — Bloccanti di Prodotto & Go-To-Market
 
-6. **Drift Funzionale tra Track Rust e Track Node.js:**
-   - `magma-trust-node` e `magma-ledger` non implementano ancora le feature V2 presenti nel contratto e nella Console Node.js (`verifyAndSettleProRata`, `workerVaultBalance`, `redeemWorkerEarnings`, `restakeWorkerEarnings`, `setWorkerAutoStake`, `settleEpochBreakage`, `/models`, `/locales/*`, streaming NDJSON). Inoltre `magma-chat` controlla `usdt.balanceOf(WORKER_ADDR)` dopo `verifyAndSettle` senza invocare `redeemWorkerEarnings()`, producendo delta `0.00` sul wallet worker rispetto al nuovo comportamento Worker Vault.
-7. **Singolo Worker Locale vs Rete P2P Multi-Worker:**
-   - Il sistema opera solo su `127.0.0.1` con un singolo worker. Mancano: trasporto P2P/TLS autenticato (o integrazione trasporto P2P QVAC), identità crittografica dei worker su `/heartbeat` (firma EIP-191/Ed25519 per evitare spoofing di `CapabilityProfile`), verifica reale anti-model-downgrade (spot-check logprobs/seed invece del solo check dichiarativo), e scheduling concorrente multi-worker (oggi `magma-console-server.mjs` gestisce un solo `modelId` globale non protetto da lock su richieste concorrenti).
-8. **Code Signing per Eseguibili Rust Windows:**
-   - Per eliminare la dipendenza strutturale dal Track A Node.js e superare i falsi positivi **Norton `IDP.Generic`**, è necessario introdurre una pipeline di release con firma digitale **Authenticode EV/OV** per `magma-worker.exe`, `magma-trust-node.exe` e `magma-chat.exe`.
+1. **WDK Gasless (`ERC-4337 / EIP-7702` + Paymaster su L2 EVM — `RM-03.5`):**
+   - Attualmente su Ethereum Sepolia ogni transazione richiede ETH per il gas. Per l'adozione consumer su `Magma App` (e onboarding fluido degli altri ruoli), è obbligatorio integrare Account Abstraction **Gasless USDt** (`@tetherto/wdk-wallet-evm-erc-4337` o Paymaster su L2 EVM a basso costo, coperto dalla protocol fee `3%`) eliminando del tutto la necessità per gli utenti finali di possedere ETH.
+2. **Separazione nelle 4 Superfici di Prodotto con Isolamento Rigoroso Chiavi WDK (§7):**
+   - `web/index.html` + `magma-console-server.mjs` combinano ancora i ruoli Client, Staker, Worker e Operator in un'unica console monolitica. Occorre separare i 4 deliverable (`Magma App`, `Magma Staking Portal`, `Magma Worker Desktop`, `Magma Trust Node`) garantendo che ogni superficie detenga **esclusivamente** la propria chiave WDK e le sole azioni di propria competenza.
+3. **Multi-Worker P2P, Trasporto Cifrato & Verifica Reale Anti-Downgrade (`ff_multi_worker_p2p` — `RM-04`):**
+   - Il runtime opera ancora con singolo worker locale su `127.0.0.1` in plain HTTP. Mancano: trasporto P2P cifrato (Holepunch / TLS), firma crittografica EIP-191 sugli heartbeat per impedire spoofing del `CapabilityProfile`, spot-check deterministici su seed/logprobs contro il model downgrade, failover multi-worker e lock di concorrenza sui modelli caricati in VRAM.
 
-### P2 — Operatività, Configurazione & Qualità Ingegneristica
+#### P1 — Parità Stack Rust, Distribuzione & Hardening Pre-Mainnet
 
-9. **Feature Flag Runtime non Esternalizzati:**
-   - `workspace/CLIENT_CONFIG_MATRIX.yaml` dichiara `active_feature_flags` per ambiente/cliente, ma né `magma-console-server.mjs`, né i crate Rust, né `web/index.html` caricano o valutano file di configurazione/feature flag a runtime.
-10. **Pinning Dipendenze & Configurazione Frammentata:**
-    - `qvac-runtime/package.json` usa `"@qvac/sdk": "latest"` e `"@qvac/cli": "latest"` (rischio breaking change non deterministico); `scripts/start-magma.ps1` logga `QWEN3_600M_INST_Q4` mentre `magma-console-server.mjs` carica `QWEN3_8B_INST_Q4_K_M`; `run-distributed-e2e.ps1` punta a `target\debug\*.exe` invece di release.
-11. **Parser HTTP/JSON Custom & Telemetria/UI Parzialmente Simulate:**
-    - `crates/magma-core/src/net_http.rs` usa string-matching manuale whitespace-sensitive (da migrare a `serde_json` + stack async `tokio`/`axum` o `hyper` con TLS).
-    - In `web/index.html`, gli slider HITL (`30 min`, `74 °C`) e la modale di consenso sono solo simulazione frontend non collegata a `HitlPolicy`, il `Bounty Vault` (`5,000 mUSDt`) è statico in HTML invece che letto on-chain, e `readGpuPassport()` in Node.js non verifica lo stato AC power né calibra dinamicamente `tok_per_sec`.
+4. **Allineamento V2 del Ledger & Stack Distribuito Rust (`magma-ledger`, `magma-trust-node`, `magma-chat`):**
+   - Portare sul Track B Rust tutte le feature V2 già attive nella Console Node.js (`verifyAndSettleProRata`, `workerVaultBalance`, `redeemWorkerEarnings`, `restakeWorkerEarnings`, `setWorkerAutoStake`, `settleEpochBreakage`, streaming NDJSON) e sostituire `CastLedger` + `LocalDevAccounts` + parser HTTP/JSON custom (`net_http.rs`) con client EVM nativo (`alloy` + `tokio` + `serde_json`) e gestione sicura delle chiavi per singolo ruolo.
+5. **Code Signing Authenticode Windows per Binari Rust:**
+   - Introdurre una pipeline di release firmata digitalmente (certificato Authenticode EV/OV) per `magma-worker.exe`, `magma-trust-node.exe` e `magma-chat.exe` al fine di azzerare i falsi positivi **Norton `IDP.Generic`** e distribuire **Magma Worker Desktop** come installer nativo firmato.
+6. **Hardening Smart Contract & UI Residuo Pre-Mainnet:**
+   - Migrare `governance` a multisig con timelock, introdurre una finestra di contestazione (*challenge window*) per `slashForFraud()`, collegare gli slider HITL e il KPI `Bounty Vault` della Web UI ai rispettivi contratti/policy reali, e aggiungere il check alimentazione AC + calibrazione throughput reale anche nella telemetria Node.js.
+
+---
+
+## 7. Multi-Surface Product Architecture & Packaging Matrix (4 Prodotti Separati)
+
+Per passare dall'attuale Console unificata di sviluppo (`web/index.html` a 3 tab) a un ecosistema production-ready a 4 attori (Domanda AI, Capitale Staking, Offerta GPU, Infrastruttura Trust Network), l'architettura prodotto di Magma viene scomposta in **4 deliverable indipendenti**, ciascuno con il proprio canale di distribuzione, footprint hardware, set di permessi on-chain e **isolamento rigoroso della chiave WDK per ruolo**.
+
+### 7.1 Matrice dei 4 Deliverable Separati per Ruolo
+
+| Superficie / Prodotto | Target Utente & Ruolo | Packaging & Canale Distribuzione | Preview Locale (Transizione) | Footprint & Requisiti Hardware | Funzionalità & Azioni On-Chain Consentite | Isolamento Chiave WDK |
+| :--- | :--- | :--- | :---: | :--- | :--- | :--- |
+| **1. `Magma App`** | **Client AI** (Mobile / Laptop, consumatore finale) | **WebApp PWA** (`app.magma.crypto`) + App native **iOS / Android** | `/app` | **0 download GPU / QVAC**, nessuna dipendenza locale; gira su smartphone o browser leggero. | Directory Trust Network (Tier, Stake, SLA, Modelli), acquisto Pass mensile USDt (`subscribe`, `topUpSubscription`), Chat & Coding Agent AI in streaming cifrato (`Fast / Deep Thinking`), saldo CU residuo. **Zero ETH richiesti** (Gasless `ERC-4337 / EIP-7702`). | **Solo chiave WDK `client`** (Passkey / Secure Enclave + Gasless Paymaster). Nessun accesso a funzioni Worker, Operator o Staker. |
+| **2. `Magma Staking Portal`** | **Delegated USDt Staker** (Fornitore di capitale di garanzia) | **WebApp 100% Browser** (`stake.magma.crypto`) | `/stake` | **0 installazione**, 100% browser con connessione Tether WDK / Web3 wallet. | Esplorazione Trust Network (Self-Bond First-Loss `>= 15%`, Uptime, storico Slashing, capacità 2:1, APY Real Yield), `delegateStake()`, `claimStakerRewards()`, `requestUnbonding()` (periodo 7gg), `withdrawUnbonded()`. | **Solo chiave WDK `staker`** (firma non-custodial dal browser/wallet). Nessun accesso a chat, inferenza o funzioni Operator/Worker. |
+| **3. `Magma Worker Desktop`** | **Compute Worker** (Proprietario GPU consumer / workstation) | **Installer Desktop Firmato** (`.exe` Authenticode Windows / `.dmg` macOS / `.AppImage` Linux) | `/worker` | **Richiede GPU dedicata** (es. NVIDIA 8–48 GB VRAM). Bundle completo con **Tether QVAC Engine** + `magma-worker` daemon + telemetria `nvidia-smi` & AC power. | Auto-Discovery Hardware Passport, guardia termica & AC, Policy **HITL** (auto-accept `<= 30 min`, consenso esplicito per job lunghi), `Join Trust Network` (heartbeat firmato 5s), esecuzione inferenza QVAC, `claimTask()`, `submitResult()`, gestione **Worker Vault** (`redeemWorkerEarnings`, `restakeWorkerEarnings`, `setWorkerAutoStake`). | **Solo chiave WDK `worker`** (keystore locale cifrato sul PC del Worker). Zero visibilità sulle chiavi di Client, Staker o Operator. |
+| **4. `Magma Trust Node`** | **Host / Operatore H24** (*Trusted Advisor*) | **Docker Image** (`ghcr.io/magma-crypto/trust-node`) o **binario Linux `systemd`** (`~15-25 MB`) + Admin UI leggera | `/operator` | **Gira su VPS Linux H24 senza GPU richiesta** (minimo consumo CPU/RAM; zero modelli AI locali). | Registro worker & heartbeat 5s, routing model-aware & Anti-Model-Downgrade (`503`), spot-check verifica, metering autoritativo CU, `registerTrustNetwork()` (Self-Bond `>= 15%`), `createSubscriptionPlan()`, `setWorkerApproval()`, `dispatchSubscriptionTask()`, `verifyAndSettleProRata()`, `settleEpochBreakage()`, `claimOperatorRewards()`. | **Solo chiave WDK `operator`** (isolata su server/HSM dell'Operatore). Non detiene mai chiavi Client, Worker o Staker. |
+
+### 7.2 Diagramma Architetturale Multi-Surface & Isolamento Chiavi WDK (`flowchart TB`)
+
+```mermaid
+flowchart TB
+    subgraph SURFACES["4 Superfici di Prodotto Separate (Isolamento Rigoroso Chiavi WDK per Ruolo)"]
+        subgraph S1["Superficie 1 — Magma App (app.magma.crypto | PWA / iOS / Android | /app)"]
+            APP["UI Client AI (0 GPU / 0 QVAC)\nDirectory TN, Pass USDt, Chat/Code Streaming"]
+            K_CLI["WDK Key: CLIENT ONLY\n(Gasless ERC-4337 / EIP-7702)"]
+            APP --- K_CLI
+        end
+
+        subgraph S2["Superficie 2 — Magma Staking Portal (stake.magma.crypto | 100% Browser | /stake)"]
+            STK["UI Staker Dashboard (0 Installazione)\nEsplora TN (Self-Bond, Uptime, APY Real Yield)"]
+            K_STK["WDK Key: STAKER ONLY\n(Browser WDK / Web3 Wallet)"]
+            STK --- K_STK
+        end
+
+        subgraph S3["Superficie 3 — Magma Worker Desktop (.exe / .dmg / .AppImage firmato | /worker)"]
+            WKD["Desktop App + magma-worker + Tether QVAC\nnvidia-smi / AC, Policy HITL, Worker Vault"]
+            K_WRK["WDK Key: WORKER ONLY\n(Keystore Locale Cifrato)"]
+            WKD --- K_WRK
+        end
+
+        subgraph S4["Superficie 4 — Magma Trust Node (Docker / Linux systemd ~15-25 MB | /operator)"]
+            TNO["Admin UI + magma-trust-node H24 (VPS, 0 GPU)\nModel-Aware Routing, Anti-Downgrade, CU Metering"]
+            K_OP["WDK Key: OPERATOR ONLY\n(Server Keystore / HSM)"]
+            TNO --- K_OP
+        end
+    end
+
+    subgraph OFFCHAIN["Piano Off-Chain (Tempo Reale, 0 Gas per Messaggio)"]
+        TN_ENG["Trust Node H24 Router\n(Heartbeat Registry, Failover, Spot-Check)"]
+        WK_ENG["Worker QVAC Engine\n(Inferenza GPU Locale + Streaming NDJSON)"]
+    end
+
+    subgraph ONCHAIN["Piano On-Chain — MagmaComputeEscrow.sol (EVM + USDt SafeERC20)"]
+        ESC["MagmaComputeEscrow.sol\n- Trust Networks & Self-Bond (>= 15% First-Loss)\n- Delegated Staking (Unbonding 7gg, 2:1 Cap)\n- Kaizen Tasks & Pro-Rata CU Settlement\n- Worker Vault (Redeem / Restake / Auto-Stake)\n- Epoch Breakage (40/30/27/3%) & Bounty Vault"]
+    end
+
+    APP <-->|"Prompt cifrati & NDJSON Stream (0 TX)"| TN_ENG
+    TNO --- TN_ENG
+    WKD --- WK_ENG
+    TN_ENG <-->|"Heartbeat firmato 5s, Routing & Inferenza"| WK_ENG
+
+    K_CLI -->|"subscribe(), topUpSubscription()\n(Gasless Paymaster)"| ESC
+    K_STK -->|"delegateStake(), claimStakerRewards()\nrequestUnbonding(), withdrawUnbonded()"| ESC
+    K_WRK -->|"claimTask(), submitResult()\nredeem / restake / setWorkerAutoStake()"| ESC
+    K_OP -->|"registerTrustNetwork(), createSubscriptionPlan()\nsetWorkerApproval(), dispatchSubscriptionTask()\nverifyAndSettleProRata(), settleEpochBreakage()"| ESC
+```
+
+### 7.3 Principi di Isolamento & Percorso di Migrazione da `v0.2.0-beta`
+
+1. **Zero Cross-Role Key Exposure:** nessuna superficie di produzione può leggere, derivare o firmare transazioni per conto di un altro ruolo. Un operatore di Trust Network non tocca mai i fondi del Client (custoditi nel `subscriptionPool` on-chain) né il wallet del Worker; la `Magma App` non ha alcun accesso a endpoint operativi o hardware; lo `Staking Portal` interagisce esclusivamente con le view e le funzioni di staking del contratto.
+2. **Separazione del Footprint Hardware:** gli utenti finali (`Magma App`) e gli staker (`Magma Staking Portal`) operano con **zero download di modelli AI o runtime QVAC**; l'Operatore H24 (`Magma Trust Node`) esegue un demone leggero (`~15-25 MB` Linux/Docker) su VPS economica senza GPU; solo chi sceglie di monetizzare la propria scheda video installa `Magma Worker Desktop` firmato.
+3. **Preview Locale Unificata per Transizione (`v0.2.x`):** durante il refactoring dalla Console unificata (`web/index.html`) ai 4 repository/artefatti di rilascio, il server locale esporrà le 4 viste isolate sui path dedicati **`/app`**, **`/stake`**, **`/worker`** e **`/operator`**, applicando già lato API il controllo di perimetro per ruolo prima dello split finale dei pacchetti di distribuzione.

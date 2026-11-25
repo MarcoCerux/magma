@@ -37,7 +37,35 @@
   - [ ] Test di regressione completo (`20/20 Rust`, `8/8 Foundry`, check sintassi Node, `0 hardcoded secrets`, parità i18n `IT`/`EN`) superato con **QA Gate: PASS** su `QA Agent`
 - **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
 
-*(Prossimo candidato in backlog discovery: `KZ-008` su `RM-04` — Multi-Worker P2P Holepunch / Blind Relay, Heartbeat firmati & Anti-Sybil)*
+- **ID:** KZ-008
+- **Collegato a Roadmap:** RM-03.6
+- **Titolo:** Separazione UI in 4 superfici isolate per ruolo (`/app`, `/stake`, `/worker`, `/operator`, `/` Launcher) con guardie API per ruolo
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.0-beta` → target `v0.2.2-surfaces`
+- **Tracciamento Temporale:** In attesa di avvio | Durata: —
+- **Ipotesi PDCA (Plan):** Se separiamo la Console monolitica in 4 entry-point dedicati per ruolo (`/app` Client AI, `/stake` Staking Portal interattivo, `/worker` Worker Desktop UI, `/operator` Host Admin + `/` Role Launcher) protetti da guardie API per ruolo, azzereremo l'esposizione di controlli impropri tra attori e renderemo eseguibili end-to-end su Sepolia le azioni reali di Delegated Staking (`delegateStake` / `claimStakerRewards` / `requestUnbonding`) entro `v0.2.2-surfaces`.
+- **Scope Tecnico:** Full-Stack (`web/`, `web/locales/{it,en}.json`, `qvac-runtime/magma-console-server.mjs`) | **Feature Flag:** `ff_role_separated_surfaces`
+- **Criteri di Accettazione (Do & Check):**
+  - [ ] 5 route dedicate attive e isolate dietro feature flag `ff_role_separated_surfaces`: `/` (Role Launcher), `/app` (Client AI con flusso "Compra Pass Mensile" separato da chat/cottimo), `/stake` (Staking Portal interattivo con azioni reali `delegateStake`, `claimStakerRewards`, `requestUnbonding` su Sepolia), `/worker` (Worker Desktop UI con telemetria GPU, HITL, Vault redeem/restake/auto-stake) e `/operator` (Host Admin Dashboard per gestione Trust Network, Breakage e fee)
+  - [ ] Guardie API per ruolo (enforcement server-side su `magma-console-server.mjs`): nessuna superficie può invocare endpoint amministrativi o di altri ruoli non autorizzati (`403 Forbidden` esplicito)
+  - [ ] Parità completa i18n `IT`/`EN` su tutte le nuove viste e retrocompatibilità preservata con flag off
+  - [ ] Test di regressione completo (`20/20 Rust`, `8/8 Foundry`, check sintassi Node, `0 hardcoded secrets`, parità i18n `IT`/`EN`) superato con **QA Gate: PASS** su `QA Agent`
+- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
+
+- **ID:** KZ-009
+- **Collegato a Roadmap:** RM-03.6
+- **Titolo:** Packaging Docker H24 per `magma-trust-node` (`Dockerfile` multi-stage Rust, `docker-compose.operator.yml` e guida VPS)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.0-beta` → target `v0.2.2-surfaces`
+- **Tracciamento Temporale:** In attesa di avvio | Durata: —
+- **Ipotesi PDCA (Plan):** Se confezioniamo `magma-trust-node` in un'immagine Docker multi-stage Rust leggera (zero dipendenze GPU) con `docker-compose.operator.yml` e guida di deploy VPS H24, ridurremo a `< 5 minuti` il tempo di attivazione di un nuovo Trusted Advisor su qualsiasi VPS standard Linux entro `v0.2.2-surfaces`.
+- **Scope Tecnico:** DevOps / Backend Rust (`Dockerfile`, `docker-compose.operator.yml`, `.dockerignore`, `docs/`) | **Feature Flag:** `N/A (Operator Packaging)`
+- **Criteri di Accettazione (Do & Check):**
+  - [ ] `Dockerfile` multi-stage Rust per `magma-trust-node` produce un'immagine runtime minimale (non-root, senza toolchain né dipendenze GPU/CUDA) con healthcheck HTTP nativo (`/health`)
+  - [ ] `docker-compose.operator.yml` parametrizzato esclusivamente via `.env` (RPC, indirizzi contratti, profili CMDB, porte, restart policy `unless-stopped`) con `0` segreti o chiavi private hardcoded nell'immagine o nel compose
+  - [ ] Guida operativa sintetica per avvio VPS H24 (requisiti hardware CPU-only, setup `.env`, `docker compose up -d`, verifica healthcheck & log)
+  - [ ] Validazione build/sintassi configurazioni Docker + suite completa di regressione (`20/20 Rust`, `8/8 Foundry`, Node syntax, secret scan = `0`) superata con **QA Gate: PASS** su `QA Agent`
+- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
+
+*(Prossimi candidati in backlog discovery: `KZ-010` su `RM-04` — Multi-Worker P2P Holepunch / Blind Relay, Heartbeat firmati & Anti-Sybil; `KZ-011` su `RM-05` — Packaging Produzione & Code Signing Windows/Linux)*
 
 ---
 

@@ -8,7 +8,7 @@
 metadata:
   schema_version: "2.0.0"
   project: "Magma (magma.crypto)"
-  last_updated: "2026-11-24"
+  last_updated: "2026-11-25"
   owner: "Configuration Management Agent"
   git_initialized: true
   git_branch: "main"
@@ -170,6 +170,45 @@ product_versions:
     notes: "RM-03: Tether WDK BIP-39 non-custodial signing, SafeERC20 Tether Mainnet USDt compatibility, epoch breakage guard, 2-step governance, Sepolia testnet profile."
     qa_gate: "PASS (20/20 Rust, 8/8 Foundry, 5/5 Node, 0 secrets, Sepolia E2E 6/6 TX verified)"
 
+distribution_artifacts:
+  magma-app-web:
+    role: "Client AI Mobile/Laptop"
+    channel: "pwa-webapp"
+    download_required: false
+    wdk_key_scope: "client"
+    local_route: "/app"
+    status: "planned-v0.2.2"
+
+  magma-staking-portal:
+    role: "Delegated USDt Staker"
+    channel: "browser-webapp"
+    download_required: false
+    wdk_key_scope: "staker"
+    local_route: "/stake"
+    status: "planned-v0.2.2"
+
+  magma-worker-desktop:
+    role: "Compute Worker GPU"
+    channel: "signed-desktop-installer"
+    platforms:
+      - "windows-x64"
+      - "macos-arm64"
+      - "linux-x64"
+    download_required: true
+    bundles_qvac: true
+    wdk_key_scope: "worker"
+    local_route: "/worker"
+    status: "planned-v0.3.0"
+
+  magma-trust-node-docker:
+    role: "Host / Operatore H24"
+    channel: "docker-container-linux"
+    download_required: true
+    gpu_required: false
+    wdk_key_scope: "operator"
+    local_route: "/operator"
+    status: "planned-v0.2.2"
+
 feature_flag_registry:
   ff_pro_rata_cu_settlement:
     status: "active"
@@ -313,6 +352,22 @@ feature_flag_registry:
     code_refs:
       - "crates/magma-trust-node/src/main.rs"
       - "crates/magma-worker/src/main.rs"
+
+  ff_wdk_gasless_usdt:
+    status: "planned"
+    default_enabled: false
+    introduced_in: "unreleased"
+    target_release: "v0.2.1-gasless"
+    layer: "ledger + wdk + evm-l2"
+    description: "Zero-ETH onboarding via Tether WDK ERC-4337/EIP-7702 Paymaster on EVM L2"
+
+  ff_role_separated_surfaces:
+    status: "planned"
+    default_enabled: false
+    introduced_in: "unreleased"
+    target_release: "v0.2.2-surfaces"
+    layer: "web-ui + console + distribution"
+    description: "Serves 4 role-isolated web surfaces (/app, /stake, /worker, /operator) instead of single demo console"
 
 clients:
   internal-staging:
