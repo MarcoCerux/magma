@@ -497,10 +497,10 @@ function sendJson(res, status, obj, extraHeaders = {}) {
   const body = JSON.stringify(obj);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': Buffer.byteLength(body, 'utf8'),
     ...extraHeaders,
   });
-  res.end(body);
+  res.write(body);
+  res.end();
 }
 
 async function countTokensSafe(text) {
