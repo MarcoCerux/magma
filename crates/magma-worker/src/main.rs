@@ -28,6 +28,7 @@ use magma_core::task::Task;
 use magma_core::tokenomics::{
     format_usdt, FeeSplitBps, PayoutBreakdown, TrustTier, MICRO_USDT_PER_UNIT,
 };
+use magma_core::updater::{evaluate_update_decision, ReleaseManifest, UpdateDecision};
 use magma_ledger::{CastLedger, LocalDevAccounts};
 use magma_qvac::{ComputeBackend, QvacHttpBackend};
 use magma_telemetry::read_nvidia_snapshot;
@@ -43,11 +44,92 @@ struct WorkerDaemonState {
 
 fn main() {
     let args: Vec<String> = env::args().collect();
+    if args.iter().any(|a| a == "--check-update") {
+        run_check_update();
+        return;
+    }
     if args.iter().any(|a| a == "--daemon") {
         run_daemon_mode(&args);
         return;
     }
     run_standalone_demo(&args);
+}
+
+fn build_check_update_report(
+    current_version: &str,
+    channel: &str,
+    updater_enabled: bool,
+    manifest: Option<&ReleaseManifest>,
+) -> (UpdateDecision, String) {
+    let decision = match manifest {
+        Some(m) => {
+            // Senza verifica firma/hash esterna in modalità offline pura, considera sig/sha non verificati
+            // a meno che non si tratti della stessa versione già installata
+            evaluate_update_decision(current_version, m, false, false, updater_enabled)
+        }
+        None => {
+            let local_placeholder = ReleaseManifest {
+                version: current_version.to_string(),
+                channel: channel.to_string(),
+                platform: std::env::consts::OS.to_string(),
+                artifact_name: "magma-worker".to_string(),
+                sha256: "0".repeat(64),
+                url: String::new(),
+                signature: String::new(),
+            };
+            evaluate_update_decision(
+                current_version,
+                &local_placeholder,
+                true,
+                true,
+                updater_enabled,
+            )
+        }
+    };
+
+    let status_label = match &decision {
+        UpdateDecision::Disabled => "Disabled".to_string(),
+        UpdateDecision::UpToDate => "UpToDate".to_string(),
+        UpdateDecision::ReadyToApply { target_version } => {
+            format!("ReadyToApply({target_version})")
+        }
+        UpdateDecision::Rejected { reason } => format!("Rejected({reason})"),
+    };
+
+    let report = format!(
+        "{{\"current_version\":\"{}\",\"channel\":\"{}\",\"updater_enabled\":{},\"decision\":\"{}\"}}",
+        json_escape(current_version),
+        json_escape(channel),
+        updater_enabled,
+        json_escape(&status_label)
+    );
+    (decision, report)
+}
+
+fn run_check_update() {
+    let current_version = env::var("MAGMA_VERSION")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| format!("v{}", env!("CARGO_PKG_VERSION")));
+    let channel = env::var("MAGMA_UPDATE_CHANNEL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "pilot".to_string());
+    let updater_enabled = env_flag_enabled("MAGMA_FF_SIGNED_RELEASE_UPDATER");
+
+    let local_manifest = env::var("MAGMA_RELEASE_MANIFEST_PATH")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|raw| ReleaseManifest::from_json(&raw).ok());
+
+    let (_decision, report_json) = build_check_update_report(
+        &current_version,
+        &channel,
+        updater_enabled,
+        local_manifest.as_ref(),
+    );
+    println!("{report_json}");
 }
 
 fn arg_value(args: &[String], flag: &str) -> Option<String> {
@@ -847,5 +929,26 @@ mod tests {
                 &sig,
             )
             .unwrap());
+    }
+
+    #[test]
+    fn check_update_report_respects_feature_flag_and_channel() {
+        let (dec_disabled, json_disabled) =
+            build_check_update_report("v0.4.0-pilot", "pilot", false, None);
+        assert_eq!(dec_disabled, UpdateDecision::Disabled);
+        assert_eq!(
+            extract_json_string(&json_disabled, "current_version").as_deref(),
+            Some("v0.4.0-pilot")
+        );
+        assert_eq!(
+            extract_json_string(&json_disabled, "channel").as_deref(),
+            Some("pilot")
+        );
+        assert!(json_disabled.contains(r#""updater_enabled":false"#));
+
+        let (dec_enabled, json_enabled) =
+            build_check_update_report("v0.4.0-pilot", "pilot", true, None);
+        assert_eq!(dec_enabled, UpdateDecision::UpToDate);
+        assert!(json_enabled.contains(r#""updater_enabled":true"#));
     }
 }

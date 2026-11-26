@@ -1,0 +1,328 @@
+name: Magma Release Pipeline
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v0.4.0-pilot)"
+        required: true
+        default: "v0.4.0-pilot"
+      channel:
+        description: "Release channel (pilot, beta, stable)"
+        required: true
+        default: "pilot"
+        type: choice
+        options:
+          - pilot
+          - beta
+          - stable
+
+permissions:
+  contents: write
+
+jobs:
+  qa-gate:
+    name: QA Gate (Rust + Foundry + Node + i18n/CMDB)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run Rust workspace tests
+        run: cargo test --locked
+
+      - name: Install Foundry toolchain
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Run Solidity Foundry tests
+        run: forge test
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: qvac-runtime/package-lock.json
+
+      - name: Install qvac-runtime dependencies
+        working-directory: qvac-runtime
+        run: npm ci
+
+      - name: Node.js syntax check on all .mjs files
+        run: |
+          set -euo pipefail
+          for f in qvac-runtime/*.mjs; do
+            echo "Checking $f ..."
+            node --check "$f"
+          done
+
+      - name: Validate i18n IT/EN key symmetry and CMDB YAML
+        run: |
+          node --input-type=commonjs - <<'EOF'
+          const fs = require("fs");
+          const path = require("path");
+          const yaml = require(path.resolve("qvac-runtime/node_modules/js-yaml"));
+
+          const itObj = JSON.parse(fs.readFileSync("web/locales/it.json", "utf8"));
+          const enObj = JSON.parse(fs.readFileSync("web/locales/en.json", "utf8"));
+          const itKeys = Object.keys(itObj).sort();
+          const enKeys = Object.keys(enObj).sort();
+          const enSet = new Set(enKeys);
+          const itSet = new Set(itKeys);
+          const missingInEn = itKeys.filter((k) => !enSet.has(k));
+          const missingInIt = enKeys.filter((k) => !itSet.has(k));
+          if (missingInEn.length > 0 || missingInIt.length > 0) {
+            console.error("i18n symmetry failure", { missingInEn, missingInIt });
+            process.exit(1);
+          }
+          console.log(`i18n IT/EN symmetry OK (${itKeys.length} keys)`);
+
+          const cmdb = yaml.load(fs.readFileSync("workspace/CLIENT_CONFIG_MATRIX.yaml", "utf8"));
+          if (!cmdb || typeof cmdb !== "object") {
+            throw new Error("Invalid CLIENT_CONFIG_MATRIX.yaml");
+          }
+          console.log(`CMDB YAML OK (schema_version=${cmdb.metadata?.schema_version || "unknown"})`);
+          EOF
+
+  package:
+    name: Package (${{ matrix.target }})
+    needs: qa-gate
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: windows-x64
+            archive_ext: zip
+          - os: ubuntu-latest
+            target: linux-x64
+            archive_ext: tar.gz
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version and channel
+        id: meta
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+            CHANNEL="${{ github.event.inputs.channel }}"
+          else
+            VERSION="${GITHUB_REF_NAME}"
+            if [[ "$VERSION" == *pilot* ]]; then
+              CHANNEL="pilot"
+            elif [[ "$VERSION" == *beta* || "$VERSION" == *p2p* || "$VERSION" == *gasless* ]]; then
+              CHANNEL="beta"
+            else
+              CHANNEL="stable"
+            fi
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: qvac-runtime/package-lock.json
+
+      - name: Install qvac-runtime dependencies
+        working-directory: qvac-runtime
+        run: npm ci
+
+      - name: Build release binaries (magma-worker, magma-trust-node)
+        run: cargo build --release --locked --bin magma-worker --bin magma-trust-node
+
+      - name: Optional Windows Authenticode EV/OV Code Signing
+        if: matrix.target == 'windows-x64' && env.WINDOWS_CERT_PFX_B64 != ''
+        shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_B64: ${{ secrets.WINDOWS_CERT_PFX_B64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pfxPath = Join-Path $env:RUNNER_TEMP "magma-codesign.pfx"
+          $tsUrl = if ([string]::IsNullOrWhiteSpace($env:WINDOWS_TIMESTAMP_URL)) {
+            "http://timestamp.digicert.com"
+          } else {
+            $env:WINDOWS_TIMESTAMP_URL
+          }
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) {
+            throw "signtool.exe not found on runner"
+          }
+          try {
+            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_B64))
+            foreach ($bin in @("target\release\magma-worker.exe", "target\release\magma-trust-node.exe")) {
+              Write-Host "Signing $bin with Authenticode SHA-256 ..."
+              & $signtool.FullName sign /f $pfxPath /p $env:WINDOWS_CERT_PASSWORD /fd SHA256 /tr $tsUrl /td SHA256 $bin
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          } finally {
+            if (Test-Path $pfxPath) { Remove-Item -Force $pfxPath }
+          }
+
+      - name: Create versioned release archive (Windows)
+        if: matrix.target == 'windows-x64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $target = "${{ matrix.target }}"
+          $stage = Join-Path "dist" "stage-$target"
+          New-Item -ItemType Directory -Force -Path $stage, (Join-Path $stage "scripts"), (Join-Path $stage "docs") | Out-Null
+          Copy-Item "target\release\magma-worker.exe" $stage
+          Copy-Item "target\release\magma-trust-node.exe" $stage
+          Copy-Item ".env.example" $stage
+          Copy-Item "README.md" $stage
+          Copy-Item "scripts\onboard-worker.ps1" (Join-Path $stage "scripts")
+          Copy-Item "docs\WORKER-PILOT-ONBOARDING.md" (Join-Path $stage "docs")
+          $archivePath = Join-Path "dist" "magma-$ver-$target.zip"
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $archivePath -Force
+          Remove-Item -Recurse -Force $stage
+
+      - name: Create versioned release archive (Linux)
+        if: matrix.target == 'linux-x64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ steps.meta.outputs.version }}"
+          TARGET="${{ matrix.target }}"
+          STAGE="dist/stage-$TARGET"
+          mkdir -p "$STAGE/scripts" "$STAGE/docs"
+          cp target/release/magma-worker target/release/magma-trust-node "$STAGE/"
+          cp .env.example README.md "$STAGE/"
+          cp scripts/onboard-worker.sh "$STAGE/scripts/"
+          chmod +x "$STAGE/scripts/onboard-worker.sh"
+          cp docs/WORKER-PILOT-ONBOARDING.md "$STAGE/docs/"
+          tar -C "$STAGE" -czf "dist/magma-${VER}-${TARGET}.tar.gz" .
+          rm -rf "$STAGE"
+
+      - name: Generate SHA256SUMS and release-manifest.json
+        shell: bash
+        env:
+          REL_VERSION: ${{ steps.meta.outputs.version }}
+          REL_CHANNEL: ${{ steps.meta.outputs.channel }}
+          REL_TARGET: ${{ matrix.target }}
+          REL_EXT: ${{ matrix.archive_ext }}
+          REL_REPO: ${{ github.repository }}
+          RELEASE_SIGNER_SEED: ${{ secrets.RELEASE_SIGNER_SEED }}
+          AUTHENTICODE_SIGNED: ${{ matrix.target == 'windows-x64' && secrets.WINDOWS_CERT_PFX_B64 != '' }}
+        run: |
+          set -euo pipefail
+          node --input-type=module - <<'EOF'
+          import crypto from 'node:crypto';
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import { signReleaseManifest } from './qvac-runtime/release-updater.mjs';
+
+          const version = process.env.REL_VERSION;
+          const channel = process.env.REL_CHANNEL;
+          const platform = process.env.REL_TARGET;
+          const ext = process.env.REL_EXT;
+          const repo = process.env.REL_REPO || 'magma-crypto/magma';
+          const artifactName = `magma-${version}-${platform}.${ext}`;
+          const artifactPath = path.join('dist', artifactName);
+          const url = `https://github.com/${repo}/releases/download/${version}/${artifactName}`;
+
+          const sha256 = crypto.createHash('sha256').update(fs.readFileSync(artifactPath)).digest('hex').toLowerCase();
+          const sumLine = `${sha256}  ${artifactName}\n`;
+          fs.writeFileSync(path.join('dist', `SHA256SUMS-${platform}.txt`), sumLine, 'utf8');
+
+          const baseManifest = {
+            version,
+            channel,
+            platform,
+            artifact_name: artifactName,
+            sha256,
+            url,
+          };
+
+          let signer = null;
+          let signature = null;
+          const seed = (process.env.MAGMA_RELEASE_SIGNER_SEED || process.env.RELEASE_SIGNER_SEED || '').trim();
+          if (seed.length > 0) {
+            const signed = await signReleaseManifest({ seedPhrase: seed, index: 0, manifest: baseManifest });
+            signer = signed.signer;
+            signature = signed.signature;
+          }
+
+          const manifest = {
+            ...baseManifest,
+            authenticode_signed: process.env.AUTHENTICODE_SIGNED === 'true',
+            signer,
+            signature,
+            built_at: new Date().toISOString(),
+          };
+          fs.writeFileSync(
+            path.join('dist', `release-manifest-${platform}.json`),
+            JSON.stringify(manifest, null, 2) + '\n',
+            'utf8'
+          );
+          console.log(`Generated SHA256SUMS & manifest for ${artifactName} (${sha256.slice(0, 12)}..., signed=${Boolean(signature)})`);
+          EOF
+
+      - name: Upload packaged artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: magma-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release Assets
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all packaged artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Consolidate SHA256SUMS and release-manifest.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat release-assets/SHA256SUMS-*.txt | sort > release-assets/SHA256SUMS
+          node --input-type=commonjs - <<'EOF'
+          const fs = require("fs");
+          const path = require("path");
+          const dir = "release-assets";
+          const files = fs.readdirSync(dir).filter((f) => f.startsWith("release-manifest-") && f.endsWith(".json")).sort();
+          const entries = files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
+          const consolidated = {
+            version: entries[0]?.version || process.env.GITHUB_REF_NAME,
+            channel: entries[0]?.channel || "pilot",
+            generated_at: new Date().toISOString(),
+            artifacts: entries,
+          };
+          fs.writeFileSync(path.join(dir, "release-manifest.json"), JSON.stringify(consolidated, null, 2) + "\n", "utf8");
+          EOF
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, 'pilot') || contains(github.ref_name, 'beta') || contains(github.ref_name, 'alpha') }}
+          generate_release_notes: true
+          files: |
+            release-assets/magma-*.zip
+            release-assets/magma-*.tar.gz
+            release-assets/SHA256SUMS
+            release-assets/release-manifest.json
+            release-assets/release-manifest-*.json

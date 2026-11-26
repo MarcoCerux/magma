@@ -177,5 +177,13 @@
   "p2p_loading": "Caricamento peer P2P...",
   "p2p_empty": "Nessun worker peer registrato.",
   "p2p_spot_pass": "✅ Spot-Check superato per {worker}! Punteggio: {score}/100.",
-  "p2p_spot_fail": "🚨 Spot-Check FALLITO per {worker}! Peer messo in QUARANTENA (slash_candidate=true): {reason}"
+  "p2p_spot_fail": "🚨 Spot-Check FALLITO per {worker}! Peer messo in QUARANTENA (slash_candidate=true): {reason}",
+  "updater_title": "📦 Signed Auto-Updater & Pilot Onboarding",
+  "updater_version_label": "Versione attiva",
+  "updater_channel_label": "Canale rilascio",
+  "updater_sig_label": "Verifica crittografica",
+  "updater_sig_verified": "SHA-256 + EIP-191 Obbligatoria",
+  "updater_onboard_label": "Onboarding Pilot Worker (< 3 min)",
+  "updater_status_active": "Attivo",
+  "updater_status_standby": "Standby (Flag OFF)"
 }

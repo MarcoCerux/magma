@@ -325,8 +325,20 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
     p === '/balances' ||
     p === '/wallet/wdk' ||
     p === '/p2p/peers' ||
+    p === '/updater/status' ||
     p.startsWith('/locales/')
   ) {
+    return { allowed: true };
+  }
+
+  if (p === '/updater/verify') {
+    if (surface !== 'worker' && surface !== 'operator') {
+      return {
+        allowed: false,
+        expectedSurface: 'worker|operator',
+        reason: 'Role isolation: endpoint restricted to surface [worker|operator]',
+      };
+    }
     return { allowed: true };
   }
 

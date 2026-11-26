@@ -16,25 +16,12 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — pronto per `RM-05` / `KZ-011`)*
+*(Tutte le Kaizen Card core completate — pronti per Pilot Execution & RM-06)*
 
 ---
 
 ## READY FOR DEV
-
-- **ID:** KZ-011
-- **Collegato a Roadmap:** RM-05
-- **Titolo:** Packaging Produzione Cross-Platform, Checksum/Code Signing Pipeline & Worker Auto-Updater/Onboarding (`< 3 min`)
-- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.3.0-p2p` → target `v0.4.0-pilot`
-- **Tracciamento Temporale:** In attesa di avvio | Durata: —
-- **Ipotesi PDCA (Plan):** Se introduciamo una pipeline di packaging riproducibile Windows/Linux con manifest `SHA-256` firmato + supporto Code Signing Authenticode, un flusso di onboarding guidato Worker (`< 3 min` con pre-flight GPU/HITL) e un modulo Auto-Updater con verifica crittografica prima della sostituzione del binario, porteremo a `0` i blocchi di installazione/AV nei pilot e ridurremo a `< 3 min` il *Time-to-First-Heartbeat* dei nuovi Worker entro `v0.4.0-pilot`.
-- **Scope Tecnico:** DevOps / Rust / Packaging (`scripts/`, `.github/workflows/` o pipeline release, `crates/magma-worker`, `workspace/CLIENT_CONFIG_MATRIX.yaml`, `docs/`) | **Feature Flag:** `ff_signed_release_updater`
-- **Criteri di Accettazione (Do & Check):**
-  - [ ] Pipeline/script di packaging cross-platform (`windows-x64`, `linux-x64`) per `magma-worker` e `magma-trust-node` genera archivi release versionati, file `SHA256SUMS` e manifest JSON firmato (`version`, `channel`, `sha256`, `signature`), con hook Authenticode (`signtool` / certificato esterno via `.env`/CI secrets, zero chiavi o certificati nel repo)
-  - [ ] Modulo Auto-Updater protetto da feature flag `ff_signed_release_updater`: controlla nuovi rilasci dal canale configurato nella CM Matrix, verifica obbligatoriamente `SHA-256` e firma del manifest prima di applicare l'aggiornamento e garantisce rollback atomico in caso di errore/corruzione
-  - [ ] Flusso di Pilot Onboarding guidato (`< 3 min`, Windows PowerShell + Linux shell / UI wizard) che esegue auto-discovery GPU/VRAM (`nvidia-smi`), genera/importa wallet WDK BIP-39, imposta policy HITL termica (`max_gpu_temp_celsius`, `auto_accept_max_minutes`) e verifica il primo heartbeat firmato verso `magma-trust-node`
-  - [ ] Compatibilità retroattiva preservata con `ff_signed_release_updater` disabilitato e test di regressione completo (`29+ Rust`, `8+ Foundry`, Node syntax, `0 hardcoded secrets`, i18n) certificato con **QA Gate: PASS** su `QA Agent`
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
+*(Nessun task in coda — pronto per i prossimi Kaizen generati da VoC & Pilot Execution su `RM-06`)*
 
 ---
 
@@ -53,8 +40,9 @@
 | **KZ-009** | RM-03.6 | `v0.2.0-beta` → **`v0.2.2-surfaces`** (`main`) | `v0.2.2-surfaces` | `2026-11-25 09:44` | `2026-11-25 09:56` | `~4 min` *(parallelo 12 min)* | ✅ PASS (`9/9`) |
 | **KZ-007** | RM-03.5 | `v0.2.2-surfaces` → **`v0.2.3-gasless`** (`main`) | `v0.2.3-gasless` | `2026-11-25 10:01` | `2026-11-25 10:12` | `~11 min` | ✅ PASS (`11/11`) |
 | **KZ-010** | RM-04 | `v0.2.3-gasless` → **`v0.3.0-p2p`** (`main`) | `v0.3.0-p2p` | `2026-11-26 09:57` | `2026-11-26 10:11` | `~14 min` | ✅ PASS (`10/10`) |
+| **KZ-011** | RM-05 | `v0.3.0-p2p` → **`v0.4.0-pilot`** (`main`) | `v0.4.0-pilot` | `2026-11-26 11:17` | `2026-11-26 11:29` | `~12 min` | ✅ PASS *(post P1 fix)* |
 
-*Totale Cicli `RM-01`..`RM-04` (**10 Kaizen Card**): **~90 min** di esecuzione attiva complessiva su 6 rilasci certificati (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p`).*
+*Totale Cicli `RM-01`..`RM-05` (**11 Kaizen Card**): **~102 min** di esecuzione attiva complessiva su **7 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot`).*
 
 ---
 
@@ -202,3 +190,17 @@
   - [x] Integrazione P2P/Relay compatibile NAT (`HolepunchRelay`) + Operator P2P Mesh UI e retrocompatibilità preservata con `ff_multi_worker_p2p` disabilitato
   - [x] Test unitari/integrazione multi-worker + suite completa di regressione (`29/29` Rust pure-`std`, `8/8` Foundry, Node syntax, `0 hardcoded secrets`, i18n) certificata con **QA Gate: PASS (`10/10`)** su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS (`10/10`)** (`v0.3.0-p2p` — `29/29` Rust pure-`std`, `8/8` Foundry, EIP-191 WDK Signed Heartbeats, Failover Multi-Worker termico/TTL, Anti-Sybil Telemetry, Spot-Check Anti-Downgrade + Quarantine/`slash_candidate`, `HolepunchRelay`, Operator P2P Mesh UI).
+
+- **ID:** KZ-011
+- **Collegato a Roadmap:** RM-05
+- **Titolo:** Packaging Produzione Cross-Platform, Checksum/Code Signing Pipeline & Worker Auto-Updater/Onboarding (`< 3 min`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.3.0-p2p` → **`v0.4.0-pilot`** (`main`, tag `v0.4.0-pilot`)
+- **Tracciamento Temporale:** Avvio: `2026-11-26 11:17` | Fine: `2026-11-26 11:29` | Durata Attiva: `~12 min`
+- **Ipotesi PDCA (Plan):** Se introduciamo una pipeline di packaging riproducibile Windows/Linux con manifest `SHA-256` firmato + supporto Code Signing Authenticode, un flusso di onboarding guidato Worker (`< 3 min` con pre-flight GPU/HITL) e un modulo Auto-Updater con verifica crittografica prima della sostituzione del binario, porteremo a `0` i blocchi di installazione/AV nei pilot e ridurremo a `< 3 min` il *Time-to-First-Heartbeat* dei nuovi Worker entro `v0.4.0-pilot`.
+- **Scope Tecnico:** DevOps / Rust / Packaging (`scripts/`, `.github/workflows/`, `crates/magma-worker`, `qvac-runtime/`, `workspace/CLIENT_CONFIG_MATRIX.yaml`, `docs/`) | **Feature Flag:** `ff_signed_release_updater`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Pipeline CI/CD cross-platform GitHub Actions (`windows-x64`, `linux-x64`) + script packaging per `magma-worker` e `magma-trust-node` con `SHA256SUMS`, `release-manifest.json` firmato EIP-191 e hook Authenticode EV/OV (`signtool` via CI secrets, zero chiavi o certificati nel repo)
+  - [x] Modulo Auto-Updater atomico Rust + Node protetto da feature flag `ff_signed_release_updater`: verifica obbligatoria `SHA-256` + firma EIP-191 del manifest canonico (incluso fix P1 su `url` + `signReleaseManifest` E2E intercettato dal QA Gate) e rollback atomico in caso di errore/corruzione
+  - [x] Flusso di Pilot Onboarding guidato (`< 3 min`, Windows PowerShell + Linux shell) con auto-discovery GPU/VRAM (`nvidia-smi`), wallet WDK BIP-39, policy HITL termica e verifica primo heartbeat firmato verso `magma-trust-node`
+  - [x] Compatibilità retroattiva preservata con `ff_signed_release_updater` disabilitato e test di regressione completo (`35/35` Rust, `8/8` Foundry, Node syntax, `0 hardcoded secrets`, `187/187` i18n) certificato con **QA Gate: PASS definitivo** su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.4.0-pilot`, post P1 fix sul manifest canonico `url` + `signReleaseManifest` E2E — GitHub Actions CI/CD Win+Linux + Authenticode EV/OV hook, `SHA256SUMS` + EIP-191 signed `release-manifest.json`, Auto-Updater atomico con rollback Rust+Node, onboarding guidato Worker `< 3 min`, `35/35` Rust, `8/8` Foundry, `187/187` i18n).

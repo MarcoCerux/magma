@@ -207,6 +207,7 @@
     .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--teal), var(--magma)); transition: width 0.3s ease; }
 
     .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 
     .chip-list { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
@@ -441,6 +442,31 @@
             </div>
             <div class="stat-box" id="hitlDecisionBanner" data-hitl-default="1" data-i18n="hitl_default_banner" style="font-size:12.5px; color:var(--text-muted);">
               Le offerte entro la soglia vengono accettate automaticamente se la GPU è fresca e su rete AC. Quelle più lunghe mostrano il consenso umano.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title" data-i18n="updater_title">📦 Signed Auto-Updater &amp; Pilot Onboarding</span>
+          <span class="pill teal" id="updaterStatusPill">SHA-256 + EIP-191</span>
+        </div>
+        <div class="grid-3" style="padding:16px 18px;">
+          <div class="stat-box">
+            <div class="stat-label" data-i18n="updater_version_label">Versione attiva</div>
+            <div class="stat-value teal" id="updaterVersionVal" style="font-size:18px;">—</div>
+            <div class="stat-sub"><span data-i18n="updater_channel_label">Canale rilascio</span>: <strong id="updaterChannelVal" class="mono">pilot</strong></div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label" data-i18n="updater_sig_label">Verifica crittografica</div>
+            <div class="stat-value" style="font-size:15px; color:var(--teal);" data-i18n="updater_sig_verified">SHA-256 + EIP-191 Obbligatoria</div>
+            <div class="stat-sub mono" id="updaterPlatformVal">—</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label" data-i18n="updater_onboard_label">Onboarding Pilot Worker (&lt; 3 min)</div>
+            <div class="mono" style="font-size:12px; color:#ff8a65; background:var(--bg); padding:8px 10px; border-radius:6px; border:1px solid var(--border); word-break:break-all;">
+              .\scripts\onboard-worker.ps1
             </div>
           </div>
         </div>
@@ -1415,6 +1441,28 @@
       }
     }
 
+    async function refreshUpdaterStatus() {
+      try {
+        const res = await apiFetch('/updater/status');
+        if (!res.ok) return;
+        const u = await res.json();
+        if (!u.ok) return;
+        const verEl = document.getElementById('updaterVersionVal');
+        const chEl = document.getElementById('updaterChannelVal');
+        const platEl = document.getElementById('updaterPlatformVal');
+        const pillEl = document.getElementById('updaterStatusPill');
+        if (verEl) verEl.textContent = u.current_version || '—';
+        if (chEl) chEl.textContent = u.channel || 'pilot';
+        if (platEl) platEl.textContent = u.platform || '—';
+        if (pillEl) {
+          pillEl.textContent = u.updater_enabled
+            ? `● ${t('updater_status_active')} • SHA-256 + EIP-191`
+            : `${t('updater_status_standby')} • SHA-256 + EIP-191`;
+          pillEl.className = u.updater_enabled ? 'pill teal' : 'pill';
+        }
+      } catch {}
+    }
+
     function openHitlModal() { document.getElementById('hitlModal').classList.add('open'); }
     function resolveHitl(accepted) {
       document.getElementById('hitlModal').classList.remove('open');
@@ -1431,6 +1479,7 @@
       pollTelemetry();
       refreshBalances();
       refreshP2PPeers();
+      refreshUpdaterStatus();
       if (SURFACE === 'stake') refreshStakeInfo();
       setInterval(pollTelemetry, 4000);
     })();

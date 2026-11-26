@@ -45,6 +45,10 @@ import {
   P2PWorkerPool,
   signWorkerHeartbeat,
 } from './p2p-mesh.mjs';
+import {
+  compareSemver,
+  verifyReleaseManifest,
+} from './release-updater.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -60,6 +64,7 @@ const clientConfig = loadClientConfig({
 const wdkEnabled = clientConfig.isFeatureEnabled('ff_real_wdk_wallet');
 const gaslessEnabled = wdkEnabled && clientConfig.isFeatureEnabled('ff_wdk_gasless_usdt');
 const p2pEnabled = clientConfig.isFeatureEnabled('ff_multi_worker_p2p');
+const updaterEnabled = clientConfig.isFeatureEnabled('ff_signed_release_updater');
 const ACCOUNTS = loadRuntimeAccounts(process.env, { wdkEnabled, gaslessEnabled });
 
 const ROLE_ADDRESSES = wdkEnabled
@@ -650,9 +655,44 @@ const server = http.createServer(async (req, res) => {
         wdk_enabled: wdkEnabled,
         gasless_enabled: gaslessEnabled,
         multi_worker_p2p: p2pEnabled,
+        signed_release_updater: updaterEnabled,
         peers_healthy: peersHealthy,
         explorer_url: EXPLORER_URL,
         role_separated_surfaces: clientConfig.isFeatureEnabled('ff_role_separated_surfaces'),
+      });
+    }
+
+    if (req.method === 'GET' && pathname === '/updater/status') {
+      return sendJson(res, 200, {
+        ok: true,
+        updater_enabled: updaterEnabled,
+        current_version: clientConfig.deployedVersion,
+        channel: clientConfig.customOverrides?.update_channel || 'pilot',
+        platform: `${process.platform}-${process.arch}`,
+        signature_required: true,
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/updater/verify') {
+      if (!updaterEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_signed_release_updater' });
+      }
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const manifest = body.manifest && typeof body.manifest === 'object' ? body.manifest : body;
+      const expectedSignerAddr =
+        body.expected_signer ||
+        process.env.MAGMA_RELEASE_SIGNER_ADDR ||
+        ROLE_ADDRESSES.governance;
+      const check = verifyReleaseManifest({ manifest, expectedSignerAddr });
+      const cmp = compareSemver(clientConfig.deployedVersion, manifest?.version || '');
+      return sendJson(res, 200, {
+        ok: true,
+        verified: check.verified,
+        update_available: Boolean(check.verified && cmp.updateAvailable),
+        current_version: clientConfig.deployedVersion,
+        candidate_version: String(manifest?.version || ''),
+        signer: check.signer,
+        reason: check.reason,
       });
     }
 

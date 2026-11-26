@@ -10,3 +10,4 @@ pub mod policy;
 pub mod subscription;
 pub mod task;
 pub mod tokenomics;
+pub mod updater;
