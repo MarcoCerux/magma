@@ -65,6 +65,7 @@ try {
         "qvac-runtime\release-updater.mjs",
         "qvac-runtime\wdk-keygen.mjs",
         "qvac-runtime\sepolia-e2e-smoke.mjs",
+        "qvac-runtime\arbitrum-sepolia-gasless-e2e.mjs",
         "qvac-runtime\magma-console-server.mjs",
         "qvac-runtime\magma-qvac-server.mjs"
     )

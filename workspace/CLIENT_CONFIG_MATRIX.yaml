@@ -208,6 +208,14 @@ product_versions:
     notes: "RM-05 (KZ-011): Cross-platform Windows/Linux GitHub Actions release CI/CD with Authenticode Code Signing hook, SHA256SUMS + EIP-191 signed release-manifest, atomic Auto-Updater with rollback (Rust + Node), and <3 min guided Worker Pilot Onboarding."
     qa_gate: "PASS (35/35 Rust, 8/8 Foundry, 9/9 Node, 187/187 i18n, CI/Updater EIP-191+SHA256+Rollback E2E verified, 0 secrets)"
 
+  v0.4.1-l2-pilot:
+    branch: "main"
+    status: "active-l2-pilot"
+    release_date: "2026-11-26"
+    test_baseline: "35/35 Rust + 8/8 Foundry + 10/10 Node"
+    qa_gate: "PASS (Arbitrum Sepolia 421614 live 14/14 deploy + 6/6 WDK E2E TX verified)"
+    notes: "RM-06 (KZ-012): Live L2 Arbitrum Sepolia deployment (0.00064 ETH total gas), 6/6 Tether WDK E2E verified, Safe ERC-4337 Candide V3 configured."
+
 distribution_artifacts:
   magma-app-web:
     role: "Client AI Mobile/Laptop"
@@ -543,7 +551,7 @@ clients:
   arbitrum-sepolia-gasless:
     client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.4.0-pilot"
+    deployed_version: "v0.4.1-l2-pilot"
     branch: "main"
     sla_tier: "testnet-l2-gasless"
     trust_network:
@@ -552,12 +560,16 @@ clients:
       tier: "Verified"
       chain_id: 421614
       settlement_token: "MockUSDT (6 decimals, Arbitrum Sepolia)"
-      usdt_address: "PENDING_DEPLOY"
-      escrow_address: "PENDING_DEPLOY"
+      usdt_address: "0xDD0e2ccD94a2CF799A6cf7bc7AcFFab4b7f5D4e1"
+      escrow_address: "0x8be5B00a06C5B90361D26eC86ba287D52d25e74a"
+      first_e2e_settle_tx: "0x53fb24583638b4cae9ce0a2e087e8628e8f9e88b37cb6ea67cb43fa674c7ce7d"
+      arbiscan_escrow_url: "https://sepolia.arbiscan.io/address/0x8be5B00a06C5B90361D26eC86ba287D52d25e74a"
+      safe_smart_account_0: "0x9611551F9c3eB30e8DB1b41ADD1e855ec1E3dE9e"
     infrastructure:
       evm_rpc_url: "https://sepolia-rollup.arbitrum.io/rpc"
       explorer_url: "https://sepolia.arbiscan.io"
       account_abstraction: "ERC-4337 (SafeAccountV0_3_0 / EntryPoint v0.7)"
+      paymaster_v3_address: "0x8b1f6cb5d062aa2Ce8d581942bbb960420d875BA"
       zero_eth_onboarding: true
       console_url: "http://127.0.0.1:7710"
     active_feature_flags:

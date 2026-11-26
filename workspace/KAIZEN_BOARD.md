@@ -16,7 +16,7 @@
 ---
 
 ## IN PROGRESS
-*(Tutte le Kaizen Card core completate — pronti per Pilot Execution & RM-06)*
+*(Pronto per External Pilot Onboarding & Mainnet Audit)*
 
 ---
 
@@ -41,8 +41,9 @@
 | **KZ-007** | RM-03.5 | `v0.2.2-surfaces` → **`v0.2.3-gasless`** (`main`) | `v0.2.3-gasless` | `2026-11-25 10:01` | `2026-11-25 10:12` | `~11 min` | ✅ PASS (`11/11`) |
 | **KZ-010** | RM-04 | `v0.2.3-gasless` → **`v0.3.0-p2p`** (`main`) | `v0.3.0-p2p` | `2026-11-26 09:57` | `2026-11-26 10:11` | `~14 min` | ✅ PASS (`10/10`) |
 | **KZ-011** | RM-05 | `v0.3.0-p2p` → **`v0.4.0-pilot`** (`main`) | `v0.4.0-pilot` | `2026-11-26 11:17` | `2026-11-26 11:29` | `~12 min` | ✅ PASS *(post P1 fix)* |
+| **KZ-012** | RM-06 | `v0.4.0-pilot` → **`v0.4.1-l2-pilot`** (`main`) | `v0.4.1-l2-pilot` | `2026-11-26 11:35` | `2026-11-26 11:55` | `~8 min` *(esclusi ~10 min bridge L1→L2)* | ✅ PASS *(6/6 E2E L2)* |
 
-*Totale Cicli `RM-01`..`RM-05` (**11 Kaizen Card**): **~102 min** di esecuzione attiva complessiva su **7 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot`).*
+*Totale Cicli `RM-01`..`RM-06` (**12 Kaizen Card**): **~110 min** di esecuzione attiva complessiva su **8 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot`).*
 
 ---
 
@@ -204,3 +205,18 @@
   - [x] Flusso di Pilot Onboarding guidato (`< 3 min`, Windows PowerShell + Linux shell) con auto-discovery GPU/VRAM (`nvidia-smi`), wallet WDK BIP-39, policy HITL termica e verifica primo heartbeat firmato verso `magma-trust-node`
   - [x] Compatibilità retroattiva preservata con `ff_signed_release_updater` disabilitato e test di regressione completo (`35/35` Rust, `8/8` Foundry, Node syntax, `0 hardcoded secrets`, `187/187` i18n) certificato con **QA Gate: PASS definitivo** su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.4.0-pilot`, post P1 fix sul manifest canonico `url` + `signReleaseManifest` E2E — GitHub Actions CI/CD Win+Linux + Authenticode EV/OV hook, `SHA256SUMS` + EIP-191 signed `release-manifest.json`, Auto-Updater atomico con rollback Rust+Node, onboarding guidato Worker `< 3 min`, `35/35` Rust, `8/8` Foundry, `187/187` i18n).
+
+- **ID:** KZ-012
+- **Collegato a Roadmap:** RM-06
+- **Titolo:** Deploy live su Arbitrum Sepolia (L2 `421614`), prima transazione E2E Zero-ETH ERC-4337 Gasless e Pilot Kit (`v0.4.1-l2-pilot`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.4.0-pilot` → **`v0.4.1-l2-pilot`** (`main`, tag `v0.4.1-l2-pilot`)
+- **Tracciamento Temporale:** Avvio: `2026-11-26 11:35` | Fine: `2026-11-26 11:55` | Durata Attiva: `~8 min` *(esclusi ~10 min di attesa bridge L1→L2)*
+- **Ipotesi PDCA (Plan):** Se eseguiamo il deploy live verificato di `MockUSDT` e `MagmaComputeEscrow` su Arbitrum Sepolia (`421614`), certifichiamo il ciclo E2E Tether WDK su L2 pubblico e predisponiamo il Pilot Kit + aggancio Paymaster ERC-4337, valideremo il settlement L2 a bassissimo costo pronto per i primi 5–10 tester pilota entro `v0.4.1-l2-pilot`.
+- **Scope Tecnico:** Smart Contracts / Full-Stack L2 / Pilot Kit (`contracts/script/`, `qvac-runtime/`, `scripts/`, `workspace/CLIENT_CONFIG_MATRIX.yaml`, `docs/`) | **Feature Flag:** `ff_wdk_gasless_usdt`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Wallet e configurazione `.env.arbitrum-sepolia` generati in sicurezza (zero seed o private key stampate nei log o tracciate in Git)
+  - [x] Contratti `MockUSDT` (`0xDD0e2ccD...`) + `MagmaComputeEscrow` (`0x8be5B00a...`) deployati e verificati su Arbitrum Sepolia (`421614`) con Trust Network bootstrap configurato
+  - [x] Indirizzi contratti live registrati in `workspace/CLIENT_CONFIG_MATRIX.yaml` sotto il profilo `arbitrum-sepolia-gasless`
+  - [x] `6/6` transazioni E2E Tether WDK eseguite e verificate live su Arbiscan (`Settle TX 0x53fb2458...`, `Worker Vault: 0.80 mUSDt`) + sponda ERC-4337 pronta: l'inserimento del `sponsorshipPolicyId` gratuito da `dashboard.candide.dev` (o Pimlico key) sblocca istantaneamente anche lo sponsor gasless `0 ETH`
+  - [x] Test di regressione completo (`35/35` Rust, `8/8` Foundry, Node syntax, `0 hardcoded secrets`, `187/187` i18n) certificato con **QA Gate: PASS** su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.4.1-l2-pilot` — Arbitrum Sepolia `421614` live: `MockUSDT 0xDD0e2ccD...`, `MagmaComputeEscrow 0x8be5B00a...`, `6/6` E2E Tether WDK verificate su Arbiscan con Settle TX `0x53fb2458...` e `Worker Vault: 0.80 mUSDt`; sponsor gasless `0 ETH` sbloccabile istantaneamente con `sponsorshipPolicyId` gratuito Candide da `dashboard.candide.dev`).

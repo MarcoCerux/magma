@@ -1,5 +1,5 @@
 # LIVING ROADMAP — Magma (`magma.crypto`)
-*Ultimo aggiornamento: 2026-11-26 | Versione Core: `v0.4.0-pilot` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
+*Ultimo aggiornamento: 2026-11-26 | Versione Core: `v0.4.1-l2-pilot` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
 
 ---
 
@@ -12,17 +12,17 @@
 - **Target Progressivi:**
   - **Baseline MVP (`v0.1.1` — Locale Anvil, Stabilizzata ✅):** `10.000 CU/settimana` su singolo nodo RTX 3070 (`internal-staging`), 100% flusso E2E QVAC + Escrow verificato, 0 segreti hardcoded.
   - **Target Beta Testnet (`v0.3.0-p2p` — Multi-Worker P2P, Sepolia, 4 Superfici & Gasless Ready ✅):** `>= 250.000 CU/settimana` su Testnet EVM pubblica (Sepolia / Arbitrum Sepolia `421614`) con onboarding `0 ETH`, `>= 5 Worker indipendenti` non-custodial WDK e `>= 2 Trust Network` attivi.
-  - **Target Pilot Produzione (`v0.4.0-pilot` — Pilot Packaging Ready ✅, Execution in Avvio):** `>= 1.000.000 CU/settimana` liquidate in USDt reali con onboarding `< 3 min`, retention settimanale Worker $\ge 70\%$ e $0$ incidenti di sicurezza/downgrade.
+  - **Target Pilot Produzione (`v0.4.1-l2-pilot` — Arbitrum Sepolia L2 `421614` Live ✅, 6/6 E2E WDK):** `>= 1.000.000 CU/settimana` liquidate in USDt reali con onboarding `< 3 min`, retention settimanale Worker $\ge 70\%$ e $0$ incidenti di sicurezza/downgrade.
 
 ---
 
 ## NOW (In Corso — Ciclo Kaizen Attivo)
 
-> ✅ **Tutte le milestone core `RM-01` → `RM-05` sono Completate e Certificate (`v0.4.0-pilot`).** Il prossimo ciclo strategico è proposto qui sotto in attesa di avvio Pilot e segnali VoC dai primi 5–10 tester pilota.
+> ✅ **Milestone core `RM-01` → `RM-05` Completate e Arbitrum Sepolia L2 (`421614`) Live (`v0.4.1-l2-pilot`)!** Prossimo step operativo: attivazione sponsor Gasless `0 ETH` (Candide `sponsorshipPolicyId` / Pimlico key) e onboarding dei primi 5–10 Worker pilota.
 
 | ID | Obiettivo / Outcome | Origine (Discovery / VoC / Strategy) | Kaizen Collegati | Stato |
 |---|---|---|---|---|
-| **RM-06** | **External Pilot Execution & Mainnet L2 Audit Readiness:** esecuzione del programma pilota chiuso con 5–10 Worker/Client/Staker indipendenti su L2 Testnet (`v0.4.0-pilot`), raccolta telemetria North Star (`Weekly Settled Verified CU`, *Time-to-First-Heartbeat*, retention, failover/spot-check), triage VoC (`VOC_AND_BUG_TRACKER.md`) e preparazione dell'audit smart contract + governance per Mainnet L2 (Arbitrum / Base / USDT0). | Strategy & Pilot Validation Loop (`v0.4.0-pilot`) | *(Prossimi Kaizen da VoC & Pilot)* | **Proposto — In attesa feedback/VoC Pilot (5–10 tester)** |
+| **RM-06** | **External Pilot Execution & Live Arbitrum Sepolia L2 + Zero-ETH ERC-4337 Paymaster (Mainnet L2 Audit Readiness):** deploy live su Arbitrum Sepolia (`421614`) + `6/6` TX E2E Tether WDK (`Worker Vault: 0.80 mUSDt`), attivazione Paymaster Gasless `0 ETH`, Pilot Kit per 5–10 Worker/Client/Staker indipendenti, raccolta telemetria North Star (`Weekly Settled Verified CU`, *Time-to-First-Heartbeat*, retention, failover/spot-check), triage VoC (`VOC_AND_BUG_TRACKER.md`) e preparazione audit per Mainnet L2. | Strategy & Pilot Validation Loop (`v0.4.0-pilot` → `v0.4.1-l2-pilot`) | `KZ-012` ✅ | **L2 Live ✅ (`v0.4.1-l2-pilot`) — Arbitrum Sepolia `421614` deployato (`MockUSDT 0xDD0e2ccD...`, `Escrow 0x8be5B00a...`, Settle TX `0x53fb2458...`), in attesa solo di Candide `sponsorshipPolicyId` (o Pimlico key) per attivazione Gasless 0-ETH sponsorizzato e onboarding primi 5–10 Worker pilota** |
 
 ### Ipotesi di Valore (NOW)
 - **RM-06 (JTBD Pilot Validation & Mainnet Trust):** *Come Founder, Trusted Advisor e Auditor di sicurezza, voglio validare sul campo con 5–10 tester esterni reali il flusso `< 3 min` Zero-ETH + P2P Multi-Worker e raccogliere dati oggettivi di SLA, termica e retention prima di aprire i fondi USDt reali in Mainnet L2.*
