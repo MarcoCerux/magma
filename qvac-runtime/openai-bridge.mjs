@@ -5,9 +5,9 @@
  */
 
 export const OPENAI_SSE_DONE = 'data: [DONE]\n\n';
+export const DEFAULT_MODEL_ID = 'GEMMA4_4B_MULTIMODAL_Q4_K_M';
 
 const MODEL_ALIASES = Object.freeze({
-  'magma-default': 'QWEN3_8B_INST_Q4_K_M',
   'qwen3-8b': 'QWEN3_8B_INST_Q4_K_M',
   'qwen-3-8b': 'QWEN3_8B_INST_Q4_K_M',
   qwen3_8b: 'QWEN3_8B_INST_Q4_K_M',
@@ -16,6 +16,8 @@ const MODEL_ALIASES = Object.freeze({
   'qwen-3-4b': 'QWEN3_4B_INST_Q4_K_M',
   qwen3_4b: 'QWEN3_4B_INST_Q4_K_M',
   qwen3_4b_inst_q4_k_m: 'QWEN3_4B_INST_Q4_K_M',
+  gemma4: 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
+  'gemma-4': 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
   'gemma4-4b': 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
   'gemma-4-4b': 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
   gemma4_4b: 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
@@ -89,7 +91,7 @@ export function buildOpenAiModelsResponse(modelsCatalog = [], nowSec = Math.floo
 export function parseOpenAiChatRequest(
   body = {},
   catalog = [],
-  { eligibleModels = null, activeModelId = 'QWEN3_8B_INST_Q4_K_M' } = {}
+  { eligibleModels = null, activeModelId = DEFAULT_MODEL_ID } = {}
 ) {
   if (!body || typeof body !== 'object') {
     return {
@@ -115,12 +117,12 @@ export function parseOpenAiChatRequest(
     };
   }
 
-  const defaultModel = activeModelId || 'QWEN3_8B_INST_Q4_K_M';
+  const defaultModel = activeModelId || DEFAULT_MODEL_ID;
   const rawModel = typeof body.model === 'string' ? body.model.trim() : '';
   const aliasKey = rawModel.toLowerCase();
 
   let resolvedModel = defaultModel;
-  if (rawModel) {
+  if (rawModel && aliasKey !== 'magma-default') {
     if (Object.prototype.hasOwnProperty.call(MODEL_ALIASES, aliasKey)) {
       resolvedModel = MODEL_ALIASES[aliasKey];
     } else {

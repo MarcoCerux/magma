@@ -1,0 +1,239 @@
+name: Magma CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: magma-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust Pure-Std Workspace (35 tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo check (workspace + tests)
+        run: cargo check --workspace --tests
+
+      - name: Run Rust workspace unit tests
+        run: cargo test --workspace
+
+  solidity:
+    name: Solidity Smart Contracts (Foundry)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Foundry toolchain
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Run Foundry tests
+        run: forge test -vv
+
+  node-and-harness:
+    name: Node.js Runtime, OpenAI /v1, MCP & i18n
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax check all 12 runtime ESM modules (node --check)
+        run: |
+          set -euo pipefail
+          SCRIPTS=(
+            "qvac-runtime/config-loader.mjs"
+            "qvac-runtime/wdk-wallet.mjs"
+            "qvac-runtime/wdk-gasless.mjs"
+            "qvac-runtime/p2p-mesh.mjs"
+            "qvac-runtime/release-updater.mjs"
+            "qvac-runtime/openai-bridge.mjs"
+            "qvac-runtime/magma-mcp-server.mjs"
+            "qvac-runtime/wdk-keygen.mjs"
+            "qvac-runtime/sepolia-e2e-smoke.mjs"
+            "qvac-runtime/arbitrum-sepolia-gasless-e2e.mjs"
+            "qvac-runtime/magma-console-server.mjs"
+            "qvac-runtime/magma-qvac-server.mjs"
+          )
+          for script in "${SCRIPTS[@]}"; do
+            echo "Checking ${script}..."
+            node --check "${script}"
+          done
+          echo "All ${#SCRIPTS[@]} runtime .mjs scripts passed syntax check."
+
+      - name: Run unit tests for openai-bridge.mjs and magma-mcp-server.mjs
+        run: |
+          node --input-type=module << 'EOF'
+          import assert from 'node:assert/strict';
+          import {
+            DEFAULT_MODEL_ID,
+            OPENAI_SSE_DONE,
+            buildOpenAiModelsResponse,
+            parseOpenAiChatRequest,
+            buildMagmaTransparencyHeaders,
+            buildOpenAiChatCompletion,
+            buildOpenAiSseChunk,
+          } from './qvac-runtime/openai-bridge.mjs';
+          import {
+            MCP_PROTOCOL_VERSION,
+            MCP_SERVER_INFO,
+            MCP_TOOLS,
+            handleMcpRequest,
+          } from './qvac-runtime/magma-mcp-server.mjs';
+
+          // 1. OpenAI Bridge unit tests
+          const sampleCatalog = [
+            { id: 'GEMMA4_4B_MULTIMODAL_Q4_K_M', cls: 'LaptopGpu', vram: 3200, mult: 4, supportsThinking: false },
+            { id: 'QWEN3_8B_INST_Q4_K_M', cls: 'LaptopGpu', vram: 5200, mult: 4, supportsThinking: true },
+            { id: 'GEMMA4_31B_MULTIMODAL_Q4_K_M', cls: 'Workstation', vram: 21000, mult: 12, supportsThinking: false },
+          ];
+          const modelsResp = buildOpenAiModelsResponse(sampleCatalog, 1700000000);
+          assert.equal(modelsResp.object, 'list');
+          assert.equal(modelsResp.data.length, 3);
+
+          const okReq = parseOpenAiChatRequest(
+            { model: 'magma-default', messages: [{ role: 'user', content: 'ping' }] },
+            sampleCatalog,
+            { eligibleModels: ['GEMMA4_4B_MULTIMODAL_Q4_K_M', 'QWEN3_8B_INST_Q4_K_M'] }
+          );
+          assert.equal(okReq.ok, true);
+          assert.equal(okReq.model, DEFAULT_MODEL_ID);
+
+          // Anti-Model-Downgrade strict HTTP 503 check
+          const blockedReq = parseOpenAiChatRequest(
+            { model: 'gemma4-31b', messages: [{ role: 'user', content: 'run 31b' }] },
+            sampleCatalog,
+            { eligibleModels: ['GEMMA4_4B_MULTIMODAL_Q4_K_M', 'QWEN3_8B_INST_Q4_K_M'] }
+          );
+          assert.equal(blockedReq.ok, false);
+          assert.equal(blockedReq.status, 503);
+
+          const headers = buildMagmaTransparencyHeaders({
+            modelId: DEFAULT_MODEL_ID,
+            modelClass: 'LaptopGpu',
+            cuUsed: 120,
+            usdtMicroCost: 120000,
+          });
+          assert.equal(headers['X-Magma-Model-Class'], 'LaptopGpu');
+          assert.equal(headers['X-Magma-CU-Used'], '120');
+          assert.equal(headers['X-Magma-Anti-Downgrade'], 'enforced');
+          const completion = buildOpenAiChatCompletion({
+            id: 'chatcmpl-test',
+            model: DEFAULT_MODEL_ID,
+            content: 'pong',
+            promptTokens: 5,
+            completionTokens: 5,
+          });
+          assert.equal(completion.object, 'chat.completion');
+          const chunk = buildOpenAiSseChunk({ id: 'chatcmpl-test', model: DEFAULT_MODEL_ID, delta: { content: 'hi' } });
+          assert.ok(chunk.startsWith('data: ') && OPENAI_SSE_DONE.includes('[DONE]'));
+
+          // 2. Dual-Transport MCP Server unit tests
+          assert.equal(MCP_PROTOCOL_VERSION, '2025-03-26');
+          assert.equal(MCP_SERVER_INFO.name, 'magma-compute-mcp');
+          assert.equal(MCP_TOOLS.length, 5);
+
+          const initResp = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
+          assert.equal(initResp.result.protocolVersion, '2025-03-26');
+
+          const pingResp = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'ping' });
+          assert.deepEqual(pingResp.result, {});
+
+          const notifResp = await handleMcpRequest({ jsonrpc: '2.0', method: 'notifications/initialized' });
+          assert.equal(notifResp, null);
+
+          const toolsResp = await handleMcpRequest({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
+          const toolNames = toolsResp.result.tools.map((t) => t.name).sort();
+          assert.deepEqual(toolNames, [
+            'magma_check_balances_and_vault',
+            'magma_get_network_status',
+            'magma_list_models',
+            'magma_run_inference',
+            'magma_run_spot_check',
+          ]);
+
+          console.log('OpenAI Bridge & Dual-Transport MCP unit tests PASS');
+          EOF
+
+      - name: Validate Google Antigravity plugin schemas and i18n parity
+        run: |
+          node --input-type=module << 'EOF'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+
+          // Plugin schema checks
+          const plugin = JSON.parse(fs.readFileSync('plugins/magma-compute/plugin.json', 'utf8'));
+          assert.equal(plugin.name, 'magma-compute');
+          assert.ok(typeof plugin.displayName === 'string' && plugin.displayName.length > 0);
+          assert.ok(typeof plugin.version === 'string' && plugin.version.length > 0);
+          assert.ok(Array.isArray(plugin.suggestedPrompts) && plugin.suggestedPrompts.length > 0);
+
+          const mcpCfg = JSON.parse(fs.readFileSync('plugins/magma-compute/mcp_config.json', 'utf8'));
+          assert.ok(mcpCfg.mcpServers && mcpCfg.mcpServers['magma-compute-mcp']);
+          assert.ok(typeof mcpCfg.mcpServers['magma-compute-mcp'].url === 'string');
+
+          const agentsPlugins = JSON.parse(fs.readFileSync('.agents/plugins.json', 'utf8'));
+          assert.ok(Array.isArray(agentsPlugins.entries) && agentsPlugins.entries.some((e) => e.path === 'plugins'));
+
+          // i18n IT/EN symmetry check
+          const itObj = JSON.parse(fs.readFileSync('web/locales/it.json', 'utf8'));
+          const enObj = JSON.parse(fs.readFileSync('web/locales/en.json', 'utf8'));
+          const itKeys = Object.keys(itObj).sort();
+          const enKeys = Object.keys(enObj).sort();
+          assert.deepEqual(itKeys, enKeys, 'Mismatch between web/locales/it.json and web/locales/en.json');
+          assert.ok(itKeys.length > 0, 'Locale files cannot be empty');
+
+          console.log(`Plugin schemas PASS | i18n symmetry PASS (${itKeys.length}/${enKeys.length} keys)`);
+          EOF
+
+  security-hygiene:
+    name: Security Hygiene (Zero Tracked .env & Zero Hardcoded Keys)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure no .env secret files are tracked in Git
+        run: |
+          set -euo pipefail
+          TRACKED_ENV=$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "${TRACKED_ENV}" ]; then
+            echo "ERROR: Sensitive .env file(s) tracked in Git:"
+            echo "${TRACKED_ENV}"
+            exit 1
+          fi
+          echo "PASS: Zero .env secret files tracked in Git."
+
+      - name: Scan runtime, plugins, web, and scripts for hardcoded private keys or mnemonics
+        run: |
+          set -euo pipefail
+          MATCHES=$(grep -rnE \
+            '0x(ac0974bec39a|59c6995e998f|5de4111afa1a|7c852118294e|47e179ec1974)|PRIVATE_KEY\s*[:=]\s*["'\'']?0x[0-9a-fA-F]{64}|SEED_PHRASE\s*[:=]\s*["'\'']?[a-z]+( [a-z]+){11}' \
+            qvac-runtime plugins web scripts .github \
+            --exclude-dir=node_modules \
+            --exclude='ci.yml' || true)
+          if [ -n "${MATCHES}" ]; then
+            echo "ERROR: Potential hardcoded private key or mnemonic detected:"
+            echo "${MATCHES}"
+            exit 1
+          fi
+          echo "PASS: Zero hardcoded private keys or mnemonics found."

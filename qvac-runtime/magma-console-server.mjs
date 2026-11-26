@@ -574,10 +574,10 @@ async function ensureModelLoaded(targetKey) {
 }
 
 async function initQvac() {
-  // QWEN3_8B_INST_Q4_K_M è già in cache locale sul disco -> parte in pochi secondi!
+  // GEMMA4_4B_MULTIMODAL_Q4_K_M è il modello Class M predefinito (leggero, veloce, zero thinking overhead)
   const configuredDefault = clientConfig.customOverrides?.default_model;
   const targetModel =
-    configuredDefault && QVAC_PRESETS[configuredDefault] ? configuredDefault : 'QWEN3_8B_INST_Q4_K_M';
+    configuredDefault && QVAC_PRESETS[configuredDefault] ? configuredDefault : 'GEMMA4_4B_MULTIMODAL_Q4_K_M';
   await ensureModelLoaded(targetModel);
 }
 
@@ -705,7 +705,7 @@ const server = http.createServer(async (req, res) => {
       const antiDowngradeEnabled = clientConfig.isFeatureEnabled('ff_anti_model_downgrade');
       const parsed = parseOpenAiChatRequest(reqBody, CATALOG, {
         eligibleModels: antiDowngradeEnabled ? w.eligible_models : null,
-        activeModelId: currentModelKey || 'QWEN3_8B_INST_Q4_K_M',
+        activeModelId: currentModelKey || 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
       });
 
       if (!parsed.ok) {

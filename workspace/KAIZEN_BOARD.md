@@ -16,7 +16,7 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — pronto per External Pilot Onboarding & Mainnet Audit su `RM-06`)*
+*(Nessun task in corso — pronto per External Pilot Onboarding & Mainnet Audit su `RM-06` / `RM-08`)*
 
 ---
 
@@ -44,8 +44,9 @@
 | **KZ-012** | RM-06 | `v0.4.0-pilot` → **`v0.4.1-l2-pilot`** (`main`) | `v0.4.1-l2-pilot` | `2026-11-26 11:35` | `2026-11-26 11:55` | `~8 min` *(esclusi ~10 min bridge L1→L2)* | ✅ PASS *(6/6 E2E L2)* |
 | **KZ-013** | RM-07 | `v0.4.1-l2-pilot` → **`v0.5.0-harness`** (`main`) | `v0.5.0-harness` | `2026-11-26 12:45` | `2026-11-26 13:02` | `17 min` | ✅ PASS (`0 P0, 0 P1`) |
 | **KZ-014** | RM-06 | `v0.5.0-harness` → **`v0.5.1-prod-wallet`** (`main`) | `v0.5.1-prod-wallet` | `2026-11-26 13:59` | `2026-11-26 14:04` | `5 min` | ✅ PASS *(4/4 CMDB)* |
+| **KZ-015** | RM-07.5 | `v0.5.1-prod-wallet` → **`v0.6.0-oss-launch`** (`main`) | `v0.6.0-oss-launch` | `2026-11-26 14:59` | `2026-11-26 15:17` | `18 min` | ✅ PASS *(OSS & PII Audit)* |
 
-*Totale Cicli `RM-01`..`RM-07` (**14 Kaizen Card**): **~132 min** di esecuzione attiva complessiva su **10 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet`).*
+*Totale Cicli `RM-01`..`RM-07.5` (**15 Kaizen Card**): **~150 min** di esecuzione attiva complessiva su **11 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch`).*
 
 ---
 
@@ -251,3 +252,17 @@
   - [x] Nuovo profilo CMDB esplicito `arbitrum-sepolia-eoa` (accanto a `arbitrum-sepolia-gasless`) + switch `-Mode eoa|gasless` in `scripts/start-arbitrum-sepolia.ps1`
   - [x] QA Gate PASS (`35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `4/4` profili CMDB, zero silent fallback, 1:1 `ROLE_ADDRESSES` <-> `chainSend`, crash guard `unhandledRejection`, `0` secret) su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.5.1-prod-wallet` — `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `4/4` profili CMDB, zero silent fallback, 1:1 `ROLE_ADDRESSES` <-> `chainSend`, crash guard `unhandledRejection`, `0` secret).
+
+- **ID:** KZ-015
+- **Collegato a Roadmap:** RM-07.5
+- **Titolo:** Open-Source GitHub Launch Pack + Gemma 4 Class M Default (`v0.6.0-oss-launch`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.5.1-prod-wallet` → **`v0.6.0-oss-launch`** (`main`, tag `v0.6.0-oss-launch`)
+- **Tracciamento Temporale:** Avvio: `2026-11-26 14:59` | Fine: `2026-11-26 15:17` | Durata Attiva: `18 min`
+- **Ipotesi PDCA (Plan):** Se impostiamo `GEMMA4_4B_MULTIMODAL_Q4_K_M` come modello default Class M su tutti i 4 profili CMDB/runtime/i18n, confezioniamo il GitHub Open-Source Launch Pack (Apache-2.0, governance, CI, templates) e certifichiamo `0` segreti/PII sull'intera storia Git, abiliteremo il lancio pubblico su GitHub in totale sicurezza accelerando l'adozione di contributor e worker pilota entro `v0.6.0-oss-launch`.
+- **Scope Tecnico:** Full-Stack / OSS Governance & Security (`README.md`, `LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/`, `qvac-runtime/`, `web/locales/{it,en}.json`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `N/A (OSS Launch & Default Model Config)`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] `GEMMA4_4B_MULTIMODAL_Q4_K_M` impostato come modello default Class M su tutti i `4/4` profili CMDB (`CLIENT_CONFIG_MATRIX.yaml`) + runtime (`qvac-runtime/`) + i18n `IT`/`EN` (`QWEN3_8B` mantenuto disponibile come opzionale)
+  - [x] GitHub Open-Source Launch Pack completo e coerente: `README.md`, `LICENSE` (Apache-2.0), `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/workflows/ci.yml`, `.github/ISSUE_TEMPLATE/*` e `.github/pull_request_template.md`
+  - [x] Deep Git History Secret & PII Audit certificato su tutta la storia dei commit (`0` segreti reali in 83 file della storia Git, `0` PII/path locali su 18 file pubblici)
+  - [x] QA Gate PASS definitivo (`0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `4/4` profili CMDB) su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.6.0-oss-launch` — `0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `4/4` profili CMDB con Gemma 4 E4B default, re-check PII & Deep Git History Audit superato: `0` segreti reali in 83 file della storia Git, `0` PII/path locali su 18 file pubblici).

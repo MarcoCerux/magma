@@ -20,7 +20,7 @@
   "think_fast": "⚡ Fast (No-Think)",
   "think_deep": "🧠 Deep Thinking",
   "standard_mode": "Modalità Standard",
-  "welcome_msg": "Benvenuto in Magma Console! Qwen 3 8B è già pronto sulla tua RTX 3070 in modalità ⚡ Fast (No-Think) con streaming live. Clicca \"1. Compra Pass 10 mUSDt & Apri Cottimo\" per iniziare!",
+  "welcome_msg": "Benvenuto in Magma Console! Gemma 4 4B Multimodal è pronto nella VRAM della tua GPU con streaming live (puoi passare in qualsiasi momento anche a Qwen 3 8B). Clicca \"1. Compra Pass 10 mUSDt (30gg)\" o \"2. Apri Cottimo & Chatta\" per iniziare!",
   "chat_placeholder": "Scrivi qui (es. Mi traduci 'quanti anni hai' in inglese?)...",
   "panel_session": "Sessione & Cottimo Kaizen",
   "quota_label": "Quota Abbonamento (Starter 10 mUSDt)",

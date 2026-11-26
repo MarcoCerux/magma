@@ -20,7 +20,7 @@
   "think_fast": "⚡ Fast (No-Think)",
   "think_deep": "🧠 Deep Thinking",
   "standard_mode": "Standard Mode",
-  "welcome_msg": "Welcome to Magma Console! Qwen 3 8B is already loaded on your RTX 3070 in ⚡ Fast (No-Think) mode with live token streaming. Click \"1. Buy 10 mUSDt Pass & Open Task\" to start!",
+  "welcome_msg": "Welcome to Magma Console! Gemma 4 4B Multimodal is ready in your GPU VRAM with live token streaming (you can also switch to Qwen 3 8B anytime). Click \"1. Buy 10 mUSDt Pass (30d)\" or \"2. Open Task & Chat\" to start!",
   "chat_placeholder": "Ask anything or run a coding task on local Tether QVAC...",
   "panel_session": "Session & Kaizen Task",
   "quota_label": "Subscription Quota (Starter 10 mUSDt)",

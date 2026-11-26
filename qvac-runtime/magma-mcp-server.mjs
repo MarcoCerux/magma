@@ -56,7 +56,7 @@ export const MCP_TOOLS = Object.freeze([
         model: {
           type: 'string',
           description:
-            'Optional model ID or alias (e.g. QWEN3_8B_INST_Q4_K_M, qwen3-8b, GEMMA4_4B_MULTIMODAL_Q4_K_M). Requests for unavailable heavy models return HTTP 503 (Anti-Model-Downgrade).',
+            'Optional model ID or alias (default: GEMMA4_4B_MULTIMODAL_Q4_K_M / gemma4-4b; alternatives: QWEN3_8B_INST_Q4_K_M / qwen3-8b, QWEN3_4B_INST_Q4_K_M, QWEN3_600M_INST_Q4). Requests for unavailable heavy models return HTTP 503 (Anti-Model-Downgrade).',
         },
         reasoning_effort: {
           type: 'string',

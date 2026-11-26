@@ -14,10 +14,10 @@ metadata:
   git_branch: "main"
   git_baseline_tag: "v0.1.0-mvp"
   git_baseline_commit: "e01c503"
-  git_local_author: "Cerux <Marco.Cerux@gmail.com>"
+  git_local_author: "Magma Protocol Contributors <opensource@magma.crypto>"
   baseline_audit_status: "verified"
   governance_notes:
-    - "Git repository initialized on branch 'main' with annotated/tagged baseline 'v0.1.0-mvp' at commit e01c503 (local author: Cerux <Marco.Cerux@gmail.com>)."
+    - "Git repository initialized on branch 'main' with annotated/tagged baseline 'v0.1.0-mvp' at commit e01c503 (contributor identity configured via git config --local)."
     - "All toolchain dependencies are pinned, including exact '@qvac/sdk' (0.24.0) and '@qvac/cli' (0.19.0) versions in qvac-runtime/package.json."
     - "QA, Security & Regression Gate certified PASS for KZ-002, KZ-003, and KZ-004 (RM-01 + RM-02, release v0.1.1)."
 
@@ -233,6 +233,15 @@ product_versions:
     kaizen_cards:
       - "KZ-014"
     summary: "Production Role-Deterministic Wallet Routing (Zero Silent Fallback ERC-4337/EOA), Explicit arbitrum-sepolia-eoa profile & Server Crash Guard"
+    qa_gate: "PASS"
+
+  v0.6.0-oss-launch:
+    branch: "main"
+    status: "active-oss-launch-ready"
+    release_date: "2026-11-26"
+    kaizen_cards:
+      - "KZ-015"
+    summary: "Open-Source GitHub Launch Pack (Apache-2.0, CI, Templates, Security/Contributing) + Gemma 4 E4B default Class M model"
     qa_gate: "PASS"
 
 distribution_artifacts:
@@ -501,7 +510,7 @@ clients:
   internal-staging:
     client_name: "Magma Internal Staging (Local Workstation)"
     environment: "local-dev-staging"
-    deployed_version: "v0.5.0-harness"
+    deployed_version: "v0.6.0-oss-launch"
     branch: "main"
     sla_tier: "internal"
     trust_network:
@@ -539,7 +548,7 @@ clients:
     disabled_feature_flags:
       - "ff_real_wdk_wallet"
     custom_overrides:
-      default_model: "QWEN3_8B_INST_Q4_K_M"
+      default_model: "GEMMA4_4B_MULTIMODAL_Q4_K_M"
       default_locale_fallback: "en"
       console_max_temp_c: 78
       hitl_max_start_temp_c: 74
@@ -549,7 +558,7 @@ clients:
   sepolia-alpha:
     client_name: "Magma Sepolia Alpha (Public Testnet)"
     environment: "public-testnet-sepolia"
-    deployed_version: "v0.5.0-harness"
+    deployed_version: "v0.6.0-oss-launch"
     branch: "main"
     sla_tier: "testnet-alpha"
     trust_network:
@@ -586,7 +595,7 @@ clients:
       - "ff_agent_harness_gateway"
     disabled_feature_flags: []
     custom_overrides:
-      default_model: "QWEN3_8B_INST_Q4_K_M"
+      default_model: "GEMMA4_4B_MULTIMODAL_Q4_K_M"
       default_locale_fallback: "en"
       console_max_temp_c: 78
       hitl_max_start_temp_c: 74
@@ -596,7 +605,7 @@ clients:
   arbitrum-sepolia-gasless:
     client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.5.1-prod-wallet"
+    deployed_version: "v0.6.0-oss-launch"
     branch: "main"
     sla_tier: "testnet-l2-gasless"
     trust_network:
@@ -637,7 +646,7 @@ clients:
       - "ff_agent_harness_gateway"
     disabled_feature_flags: []
     custom_overrides:
-      default_model: "QWEN3_8B_INST_Q4_K_M"
+      default_model: "GEMMA4_4B_MULTIMODAL_Q4_K_M"
       default_locale_fallback: "en"
       console_max_temp_c: 78
       hitl_max_start_temp_c: 74
@@ -650,7 +659,7 @@ clients:
   arbitrum-sepolia-eoa:
     client_name: "Magma Arbitrum Sepolia EOA (L2 Explicit Tether WDK EOA)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.5.1-prod-wallet"
+    deployed_version: "v0.6.0-oss-launch"
     branch: "main"
     sla_tier: "testnet-l2-eoa"
     trust_network:
@@ -689,7 +698,7 @@ clients:
     disabled_feature_flags:
       - "ff_wdk_gasless_usdt"
     custom_overrides:
-      default_model: "QWEN3_8B_INST_Q4_K_M"
+      default_model: "GEMMA4_4B_MULTIMODAL_Q4_K_M"
       default_locale_fallback: "en"
       console_max_temp_c: 78
       hitl_max_start_temp_c: 74

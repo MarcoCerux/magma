@@ -3,7 +3,7 @@
 - **Progetto:** **Magma** — *Decentralized Compute & Trust Layer for Tether QVAC + WDK*
 - **Versione Corrente:** `v0.5.0-harness` (`RM-07` / `KZ-013`, sopra baseline live `v0.4.1-l2-pilot`; Workspace Cargo `0.1.0`, Solidity `0.8.24`, `@qvac/sdk` `0.24.0`, `@qvac/cli` `0.19.0`, `@tetherto/wdk-wallet-evm` `1.0.0-beta.27`, `@tetherto/wdk-wallet-evm-erc-4337` `1.0.0-beta.26`, Node.js `v22.23.5`)
 - **Data Aggiornamento:** 2026-11-26
-- **Percorso Codebase:** `c:\Users\ceruz\Documents\QVAC`
+- **Percorso Codebase:** `<MAGMA_REPO_ROOT>`
 - **Stato Repository:** Git attivo su branch `main` (`v0.1.0-mvp` → `v0.4.1-l2-pilot` → `v0.5.0-harness`; QA Gate: `35/35` Rust, `8/8` Foundry, `12/12` Node + suite unit MCP & OpenAI `/v1/*`, `187/187` i18n, `0` secret hardcoded)
 - **Deployment Live Public Testnets:**
   - **Ethereum Sepolia (`11155111`):** `MagmaComputeEscrow` `0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4` | `MockUSDT` `0x73d0b93c58657c6013ccaa5b0dfc456ba3965945` | 1° E2E Settle TX `0x092632a32789c1052e0f0a1c688439a7ff48852fea537a2bccdb2718823624f4` (`6/6 TX`)
@@ -80,7 +80,7 @@ flowchart LR
 
 ## 2. Component Map
 
-Mappatura esaustiva di tutti i moduli reali presenti nel workspace `c:\Users\ceruz\Documents\QVAC`:
+Mappatura esaustiva di tutti i moduli reali presenti nel workspace `<MAGMA_REPO_ROOT>`:
 
 ### 2.1 Rust Cargo Workspace (`Cargo.toml` — 7 crate, zero dipendenze esterne, pure `std`)
 

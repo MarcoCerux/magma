@@ -48,7 +48,7 @@ Edit `plugins/magma-compute/mcp_config.json` and point `url` to any remote Magma
   "mcpServers": {
     "magma-compute-mcp": {
       "command": "node",
-      "args": ["C:/Users/ceruz/Documents/QVAC/qvac-runtime/magma-mcp-server.mjs"],
+      "args": ["/path/to/magma/qvac-runtime/magma-mcp-server.mjs"],
       "env": {
         "MAGMA_CONSOLE_URL": "http://127.0.0.1:7710"
       }
