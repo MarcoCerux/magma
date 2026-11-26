@@ -45,8 +45,9 @@
 | **KZ-013** | RM-07 | `v0.4.1-l2-pilot` → **`v0.5.0-harness`** (`main`) | `v0.5.0-harness` | `2026-11-26 12:45` | `2026-11-26 13:02` | `17 min` | ✅ PASS (`0 P0, 0 P1`) |
 | **KZ-014** | RM-06 | `v0.5.0-harness` → **`v0.5.1-prod-wallet`** (`main`) | `v0.5.1-prod-wallet` | `2026-11-26 13:59` | `2026-11-26 14:04` | `5 min` | ✅ PASS *(4/4 CMDB)* |
 | **KZ-015** | RM-07.5 | `v0.5.1-prod-wallet` → **`v0.6.0-oss-launch`** (`main`) | `v0.6.0-oss-launch` | `2026-11-26 14:59` | `2026-11-26 15:17` | `18 min` | ✅ PASS *(OSS & PII Audit)* |
+| **KZ-016** | RM-07.6 | `v0.6.0-oss-launch` → **`v0.6.1-qvac-psy`** (`main`) | `v0.6.1-qvac-psy` | `2026-11-26 17:14` | `2026-11-26 17:51` | `37 min` | ✅ PASS *(15 Slide IT+EN)* |
 
-*Totale Cicli `RM-01`..`RM-07.5` (**15 Kaizen Card**): **~150 min** di esecuzione attiva complessiva su **11 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch`).*
+*Totale Cicli `RM-01`..`RM-07.6` (**16 Kaizen Card**): **~187 min** di esecuzione attiva complessiva su **12 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy`).*
 
 ---
 
@@ -266,3 +267,17 @@
   - [x] Deep Git History Secret & PII Audit certificato su tutta la storia dei commit (`0` segreti reali in 83 file della storia Git, `0` PII/path locali su 18 file pubblici)
   - [x] QA Gate PASS definitivo (`0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `4/4` profili CMDB) su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.6.0-oss-launch` — `0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `4/4` profili CMDB con Gemma 4 E4B default, re-check PII & Deep Git History Audit superato: `0` segreti reali in 83 file della storia Git, `0` PII/path locali su 18 file pubblici).
+
+- **ID:** KZ-016
+- **Collegato a Roadmap:** RM-07.6
+- **Titolo:** Tether QVAC Psy Specialized Models + Next-Gen Qwen 3.5/3.8 Multi-Tier Catalog + Google Slides IT/EN Pitch Sync (`v0.6.1-qvac-psy`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.6.0-oss-launch` → **`v0.6.1-qvac-psy`** (`main`, tag `v0.6.1-qvac-psy`)
+- **Tracciamento Temporale:** Avvio: `2026-11-26 17:14` | Fine: `2026-11-26 17:51` | Durata Attiva: `37 min`
+- **Ipotesi PDCA (Plan):** Se espandiamo il catalogo multi-tier a `11` modelli includendo la famiglia nativa **Tether QVAC Psy** (`MedPsy 4B`, `TranslatePsy 4B`, `VisionPsy Nano 460M`) e i modelli next-gen `Qwen 3.5/3.8` (`9B` Class M, `27B` Class L, `177B` Class XL) con enforcement Anti-Model-Downgrade `HTTP 503` e sincronizziamo `README.md`, Whitepaper IT/EN e Pitch Deck Google Slides IT/EN, dimostreremo la prontezza di Magma per Vertical Trust Networks ad alto valore entro `v0.6.1-qvac-psy`.
+- **Scope Tecnico:** Full-Stack / Model Catalog & GTM Docs (`qvac-runtime/magma-console-server.mjs`, `qvac-runtime/openai-bridge.mjs`, `qvac-runtime/magma-mcp-server.mjs`, `workspace/CLIENT_CONFIG_MATRIX.yaml`, `README.md`, `docs/WHITEPAPER-magma-protocol*.md`, Google Slides Pitch IT/EN) | **Feature Flag:** `ff_qvac_psy_specialized_catalog`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Catalogo multi-tier `11` modelli attivo in `magma-console-server.mjs` + `openai-bridge.mjs` + `magma-mcp-server.mjs` dietro `ff_qvac_psy_specialized_catalog`: modelli nativi **Tether QVAC Psy** (`HEALTHCARE_4B_MEDICAL_Q4_K_M` MedPsy 4B, `TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M` TranslatePsy 4B, `VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M` VisionPsy Nano 460M) + `QWEN3_5_9B_MULTIMODAL_Q4_K_M` (Class M) + `QWEN3_8_27B_MULTIMODAL_UD_Q4_K_XL` (Class L) + `QWEN3_8_FLASH_NEXT_177B_MULTIMODAL_UD_Q4_K_XL_SHARD` (Class XL), con `GEMMA4_4B_MULTIMODAL_Q4_K_M` default (`8/8` preset `@qvac/sdk@0.24.0`) e blocco Anti-Model-Downgrade `HTTP 503` su Class L/XL
+  - [x] Aggiornamento `README.md` (con live badge CI su `MarcoCerux/magma`), Whitepaper IT/EN (`45/45` sezioni `1:1` simmetriche) e CMDB (`workspace/CLIENT_CONFIG_MATRIX.yaml` con `ff_qvac_psy_specialized_catalog`)
+  - [x] Allineamento live di entrambi i Pitch Deck Google Slides (IT + EN — `15` slide verificate) con link `github.com/MarcoCerux/magma`, Tether QVAC Psy Vertical Networks, Google Antigravity Plugin + MCP, Arbitrum Sepolia L2 e `v0.6.1-qvac-psy`
+  - [x] QA Gate PASS (`0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, unit test QVAC Psy + Anti-Model-Downgrade `HTTP 503` su Class L/XL, `0` secret/PII) su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.6.1-qvac-psy` — `0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `8/8` preset `@qvac/sdk@0.24.0`, `11` modelli QVAC Psy + Qwen 3.5/3.8 + Anti-Downgrade `HTTP 503`, Whitepaper IT/EN `45/45`, verifica live `15` slide IT+EN su Google Slides, `0` secret/PII).

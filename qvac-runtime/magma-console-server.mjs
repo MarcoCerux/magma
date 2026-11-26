@@ -13,9 +13,13 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   GEMMA4_4B_MULTIMODAL_Q4_K_M,
+  HEALTHCARE_4B_MEDICAL_Q4_K_M,
   QWEN3_4B_INST_Q4_K_M,
+  QWEN3_5_9B_MULTIMODAL_Q4_K_M,
   QWEN3_600M_INST_Q4,
   QWEN3_8B_INST_Q4_K_M,
+  TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M,
+  VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M,
   calcTokens,
   close,
   completion,
@@ -83,6 +87,7 @@ const GASLESS_ROLES = new Set(gaslessEnabled ? configuredGaslessRoles : []);
 const p2pEnabled = clientConfig.isFeatureEnabled('ff_multi_worker_p2p');
 const updaterEnabled = clientConfig.isFeatureEnabled('ff_signed_release_updater');
 const harnessGatewayEnabled = clientConfig.isFeatureEnabled('ff_agent_harness_gateway');
+const psyCatalogEnabled = clientConfig.isFeatureEnabled('ff_qvac_psy_specialized_catalog');
 const ACCOUNTS = loadRuntimeAccounts(process.env, { wdkEnabled, gaslessEnabled });
 
 const ROLE_ADDRESSES = wdkEnabled
@@ -123,13 +128,97 @@ const CHAIN_NAME = ACCOUNTS.CHAIN_NAME || (wdkEnabled ? 'EVM' : 'Anvil Local');
 const CAST_BIN = process.env.MAGMA_CAST_BIN || path.join(ROOT, '.tools', 'foundry', 'cast.exe');
 
 const QVAC_PRESETS = {
+  GEMMA4_4B_MULTIMODAL_Q4_K_M,
+  HEALTHCARE_4B_MEDICAL_Q4_K_M,
+  TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M,
+  VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M,
+  QWEN3_5_9B_MULTIMODAL_Q4_K_M,
   QWEN3_8B_INST_Q4_K_M,
   QWEN3_4B_INST_Q4_K_M,
-  GEMMA4_4B_MULTIMODAL_Q4_K_M,
   QWEN3_600M_INST_Q4,
 };
 
 const CATALOG = [
+  {
+    id: 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
+    name: { it: 'Gemma 4 4B Multimodal (Google • Default)', en: 'Gemma 4 4B Multimodal (Google • Default)' },
+    cls: 'LaptopGpu',
+    classLabel: 'Class M • 4x CU',
+    vram: 3200,
+    vramLabel: '~2.8–5.4 GB VRAM',
+    mult: 4,
+    supportsThinking: false,
+    family: 'Google Gemma 4',
+    vertical: 'general-multimodal',
+    description: {
+      it: 'Modello Class M predefinito: scrittura naturale in italiano/inglese, multimodalità, chat quotidiana e sintesi rapida (zero overhead di thinking).',
+      en: 'Default Class M model: natural writing, multimodality, daily chat, and fast summaries with zero thinking overhead.',
+    },
+  },
+  {
+    id: 'HEALTHCARE_4B_MEDICAL_Q4_K_M',
+    name: { it: 'Tether MedPsy 4B (QVAC Psy — Medicina)', en: 'Tether MedPsy 4B (QVAC Psy — Medicine)' },
+    cls: 'LaptopGpu',
+    classLabel: 'Class M • 4x CU',
+    vram: 3200,
+    vramLabel: '~3.0 GB VRAM',
+    mult: 4,
+    supportsThinking: false,
+    family: 'QVAC Psy',
+    vertical: 'medicine',
+    description: {
+      it: 'Modello specialistico Tether QVAC Psy per dominio medico/clinico (triage informativo, letteratura biomedica, privacy 100% locale).',
+      en: 'Tether QVAC Psy specialized medical/clinical model (informational triage, biomedical literature, 100% private local inference).',
+    },
+  },
+  {
+    id: 'TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M',
+    name: { it: 'Tether TranslatePsy 4B (QVAC Psy — Traduzione)', en: 'Tether TranslatePsy 4B (QVAC Psy — Translation)' },
+    cls: 'LaptopGpu',
+    classLabel: 'Class M • 4x CU',
+    vram: 3000,
+    vramLabel: '~2.9 GB VRAM',
+    mult: 4,
+    supportsThinking: false,
+    family: 'QVAC Psy',
+    vertical: 'translation',
+    description: {
+      it: 'Modello specialistico Tether QVAC Psy per traduzione neurale multilingue (inclusi linguaggi a basse risorse e AfriSLM) offline su GPU laptop.',
+      en: 'Tether QVAC Psy specialized multilingual neural translation model (including low-resource & AfriSLM languages) running offline on laptop GPUs.',
+    },
+  },
+  {
+    id: 'VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M',
+    name: { it: 'Tether VisionPsy Nano 460M (QVAC Psy — Vision)', en: 'Tether VisionPsy Nano 460M (QVAC Psy — Vision)' },
+    cls: 'EdgeFast',
+    classLabel: 'Class S • 1x CU',
+    vram: 800,
+    vramLabel: '~0.6 GB VRAM',
+    mult: 1,
+    supportsThinking: false,
+    family: 'QVAC Psy',
+    vertical: 'vision',
+    description: {
+      it: 'Micro-modello multimodale vision ultra-leggero Tether QVAC Psy (1x CU) per OCR, analisi immagini edge e dispositivi con VRAM ridotta.',
+      en: 'Ultra-lightweight Tether QVAC Psy multimodal vision model (1x CU) for OCR, edge image analysis, and low-VRAM devices.',
+    },
+  },
+  {
+    id: 'QWEN3_5_9B_MULTIMODAL_Q4_K_M',
+    name: { it: 'Qwen 3.5 9B Multimodal (Next-Gen Laptop)', en: 'Qwen 3.5 9B Multimodal (Next-Gen Laptop)' },
+    cls: 'LaptopGpu',
+    classLabel: 'Class M • 4x CU',
+    vram: 6000,
+    vramLabel: '~5.8 GB VRAM',
+    mult: 4,
+    supportsThinking: true,
+    family: 'Qwen 3.5',
+    vertical: 'multimodal-reasoning',
+    description: {
+      it: 'Next-Gen Qwen 3.5 9B multimodale con supporto Thinking: elevata qualità in coding, ragionamento e comprensione visiva su GPU 8 GB.',
+      en: 'Next-Gen multimodal Qwen 3.5 9B with Thinking support: high accuracy in coding, reasoning, and visual understanding on 8 GB GPUs.',
+    },
+  },
   {
     id: 'QWEN3_8B_INST_Q4_K_M',
     name: { it: 'Qwen 3 8B (Top Laptop)', en: 'Qwen 3 8B (Top Laptop)' },
@@ -139,9 +228,11 @@ const CATALOG = [
     vramLabel: '~5.0 GB VRAM',
     mult: 4,
     supportsThinking: true,
+    family: 'Qwen 3',
+    vertical: 'coding-reasoning',
     description: {
-      it: 'Il modello più capace sulla RTX 3070: ottimo per traduzioni, coding Rust/Solidity e ragionamento. Usa modalità Fast per risposte in 1-2s.',
-      en: 'Most capable model on RTX 3070: great for translations, Rust/Solidity coding, and reasoning. Use Fast mode for 1-2s replies.',
+      it: 'Ottimo per traduzioni, coding Rust/Solidity e ragionamento con sottolivelli Thinking (Fast / Deep).',
+      en: 'Great for translations, Rust/Solidity coding, and reasoning with Thinking sublevels (Fast / Deep).',
     },
   },
   {
@@ -153,23 +244,11 @@ const CATALOG = [
     vramLabel: '~2.6 GB VRAM',
     mult: 4,
     supportsThinking: true,
+    family: 'Qwen 3',
+    vertical: 'general',
     description: {
       it: 'Ottimo compromesso velocità/qualità in italiano e inglese, leggero in VRAM e reattivo su GPU laptop.',
       en: 'Great speed/quality balance across languages, light on VRAM and snappy on laptop GPUs.',
-    },
-  },
-  {
-    id: 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
-    name: { it: 'Gemma 4 4B (Google)', en: 'Gemma 4 4B (Google)' },
-    cls: 'LaptopGpu',
-    classLabel: 'Class M • 4x CU',
-    vram: 3200,
-    vramLabel: '~2.8 GB VRAM',
-    mult: 4,
-    supportsThinking: false,
-    description: {
-      it: 'Famiglia open-weight Google Gemma 4: scrittura naturale in italiano, chat quotidiana e sintesi rapida (senza overhead di thinking).',
-      en: 'Google Gemma 4 open-weight family: natural writing, daily chat, and fast summaries with zero thinking overhead.',
     },
   },
   {
@@ -181,6 +260,8 @@ const CATALOG = [
     vramLabel: '~0.4 GB VRAM',
     mult: 1,
     supportsThinking: true,
+    family: 'Qwen 3',
+    vertical: 'edge-routing',
     description: {
       it: 'Micro-modello ultra-economico (1x CU) per routing, classificazione e test veloci — non adatto a traduzioni o coding complessi.',
       en: 'Ultra-cheap micro-model (1x CU) for routing, classification, and quick tests — not meant for complex translations or coding.',
@@ -195,12 +276,50 @@ const CATALOG = [
     vramLabel: '~24 GB VRAM',
     mult: 12,
     supportsThinking: false,
+    family: 'Google Gemma 4',
+    vertical: 'workstation',
     description: {
-      it: 'Modello pesante da Workstation (RTX 4090/5090). Selezionalo per testare il blocco Anti-Model-Downgrade sulla RTX 3070!',
-      en: 'Heavy Workstation model (RTX 4090/5090). Select it to test live Anti-Model-Downgrade blocking on your RTX 3070!',
+      it: 'Modello pesante da Workstation (RTX 4090/5090). Selezionalo per testare il blocco Anti-Model-Downgrade (HTTP 503) su GPU 8 GB!',
+      en: 'Heavy Workstation model (RTX 4090/5090). Select it to test live Anti-Model-Downgrade blocking (HTTP 503) on 8 GB GPUs!',
+    },
+  },
+  {
+    id: 'QWEN3_8_27B_MULTIMODAL_UD_Q4_K_XL',
+    name: { it: 'Qwen 3.8 27B Multimodal (Workstation)', en: 'Qwen 3.8 27B Multimodal (Workstation)' },
+    cls: 'Workstation',
+    classLabel: 'Class L • 12x CU',
+    vram: 19000,
+    vramLabel: '~20 GB VRAM',
+    mult: 12,
+    supportsThinking: true,
+    family: 'Qwen 3.8',
+    vertical: 'workstation',
+    description: {
+      it: 'Modello Next-Gen Class L da Workstation (~20 GB VRAM, 12x CU). Bloccato con HTTP 503 Anti-Model-Downgrade su GPU 8 GB.',
+      en: 'Next-Gen Class L Workstation model (~20 GB VRAM, 12x CU). Blocked with HTTP 503 Anti-Model-Downgrade on 8 GB GPUs.',
+    },
+  },
+  {
+    id: 'QWEN3_8_FLASH_NEXT_177B_MULTIMODAL_UD_Q4_K_XL_SHARD',
+    name: { it: 'Qwen 3.8 Flash-Next 177B MoE (Cluster XL)', en: 'Qwen 3.8 Flash-Next 177B MoE (Cluster XL)' },
+    cls: 'ClusterXL',
+    classLabel: 'Class XL • 32x CU',
+    vram: 110000,
+    vramLabel: '~110 GB VRAM',
+    mult: 32,
+    supportsThinking: true,
+    family: 'Qwen 3.8',
+    vertical: 'cluster-frontier',
+    description: {
+      it: 'Modello frontier MoE Class XL multi-GPU (~110 GB VRAM, 32x CU). Bloccato con HTTP 503 Anti-Model-Downgrade su nodi consumer 8 GB.',
+      en: 'Frontier multi-GPU Class XL MoE model (~110 GB VRAM, 32x CU). Blocked with HTTP 503 Anti-Model-Downgrade on 8 GB consumer nodes.',
     },
   },
 ];
+
+function getActiveCatalog() {
+  return psyCatalogEnabled ? CATALOG : CATALOG.filter((m) => m.family !== 'QVAC Psy');
+}
 
 let modelId = null;
 let currentModelKey = null;
@@ -268,9 +387,12 @@ function sanitizeSecretText(msg) {
     .replace(/0x[0-9a-fA-F]{64}/g, '0x[REDACTED]');
 }
 
+const CLASS_RANK = { None: 0, EdgeFast: 1, LaptopGpu: 2, Workstation: 3, ClusterXL: 4 };
+
 function readGpuPassport() {
   const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
   const thermalGuardEnabled = clientConfig.isFeatureEnabled('ff_hitl_thermal_guard');
+  const activeCatalog = getActiveCatalog();
   try {
     const out = execFileSync(
       'nvidia-smi',
@@ -284,10 +406,13 @@ function readGpuPassport() {
     const effectiveVram = Math.max(vramFree, vramTotal - 1200);
     const eligible = [];
     let maxClass = 'None';
-    for (const m of CATALOG) {
-      if (effectiveVram >= Math.ceil(m.vram * 1.15) && (!thermalGuardEnabled || tempC <= maxTempC)) {
+    for (const m of activeCatalog) {
+      const isLoadable = Object.prototype.hasOwnProperty.call(QVAC_PRESETS, m.id);
+      if (isLoadable && effectiveVram >= Math.ceil(m.vram * 1.15) && (!thermalGuardEnabled || tempC <= maxTempC)) {
         eligible.push(m.id);
-        maxClass = m.cls;
+        if ((CLASS_RANK[m.cls] || 0) > (CLASS_RANK[maxClass] || 0)) {
+          maxClass = m.cls;
+        }
       }
     }
     return {
@@ -303,16 +428,20 @@ function readGpuPassport() {
       eligible_models: eligible,
     };
   } catch {
+    const fallbackEligible = activeCatalog
+      .filter((m) => Object.prototype.hasOwnProperty.call(QVAC_PRESETS, m.id) && m.vram <= 6000)
+      .map((m) => m.id);
     return {
       worker: ROLE_ADDRESSES.worker,
       endpoint: `http://127.0.0.1:${PORT}`,
       gpu: 'NVIDIA GPU (fallback)',
+      vram_total_mib: 8192,
       vram_free_mib: 6000,
       temp_c: 58,
       max_class: 'LaptopGpu',
       tok_per_sec: 45.0,
       active_model: currentModelKey || 'nessuno',
-      eligible_models: ['QWEN3_8B_INST_Q4_K_M', 'QWEN3_4B_INST_Q4_K_M', 'GEMMA4_4B_MULTIMODAL_Q4_K_M', 'QWEN3_600M_INST_Q4'],
+      eligible_models: fallbackEligible,
     };
   }
 }
@@ -671,7 +800,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/models') {
       return sendJson(res, 200, {
         active_model: currentModelKey,
-        models: CATALOG,
+        models: getActiveCatalog(),
       });
     }
 
@@ -686,7 +815,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       const w = readGpuPassport();
-      const annotatedCatalog = CATALOG.map((m) => ({
+      const annotatedCatalog = getActiveCatalog().map((m) => ({
         ...m,
         available: w.eligible_models.includes(m.id),
       }));
@@ -703,7 +832,7 @@ const server = http.createServer(async (req, res) => {
       const reqBody = JSON.parse((await readBody(req)) || '{}');
       const w = readGpuPassport();
       const antiDowngradeEnabled = clientConfig.isFeatureEnabled('ff_anti_model_downgrade');
-      const parsed = parseOpenAiChatRequest(reqBody, CATALOG, {
+      const parsed = parseOpenAiChatRequest(reqBody, getActiveCatalog(), {
         eligibleModels: antiDowngradeEnabled ? w.eligible_models : null,
         activeModelId: currentModelKey || 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
       });

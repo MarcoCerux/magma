@@ -5,8 +5,8 @@
 > Italian edition: [WHITEPAPER-magma-protocol.md](./WHITEPAPER-magma-protocol.md)
 
 - **Whitepaper Version:** `v1.0`
-- **Verified Codebase & Testnet Baseline:** `v0.5.0-harness` (`35/35` Rust, `8/8` Foundry, `12/12` Node + MCP & OpenAI Gateway unit suites, Ethereum Sepolia L1 & Arbitrum Sepolia L2 Live)
-- **License:** `Apache-2.0` (100% Open Source, Zero Speculative Tokens, 100% USDt)
+- **Verified Codebase & Testnet Baseline:** `v0.6.1-qvac-psy` (`35/35` Rust, `8/8` Foundry, `12/12` Node + MCP & OpenAI Gateway unit suites, 11-Model Multi-Tier Catalog + Tether QVAC Psy, Ethereum Sepolia L1 & Arbitrum Sepolia L2 Live)
+- **Open-Source Repository:** [https://github.com/MarcoCerux/magma](https://github.com/MarcoCerux/magma) (`Apache-2.0`, Zero Speculative Tokens, 100% USDt)
 - **Author / Voice:** Co-Founder & Principal Architect — Magma Protocol (`magma.crypto`)
 - **Date:** 2026-11-26
 
@@ -26,7 +26,7 @@ The protocol cleanly decouples four distinct participants across **4 separate pr
 
 Beyond consumer chat, Magma pioneers a strategic frontier built for 2026+ AI demand: the **Agent Harness** ecosystem — implemented in **`v0.5.0-harness`** through a dual complementary model uniting a **Drop-In OpenAI-Compatible Gateway (`/v1/models`, `/v1/chat/completions`)** for open-provider harnesses (Cline, Aider, Continue, LangGraph, CrewAI, OpenHands, Goose), a **Dual-Transport MCP Server + Native Google Antigravity Plugin (`plugins/magma-compute/`)** for delegating decentralized GPU compute from frontier agentic IDEs (Google Antigravity, Claude Code, Cursor), and the blueprint for the native **`Magma Kaizen Harness`** to execute deterministic sandboxed *Coding Bounties* (`cargo test` / `forge test` / `pytest`) with atomic USDt settlement.
 
-This whitepaper is not a theoretical pitch: every mechanism, equation, and interface presented here is anchored to the running **`v0.5.0-harness`** baseline, backed by the live `v0.4.1-l2-pilot` contracts already deployed and verified end-to-end on both **Ethereum Sepolia (`11155111`)** and **Arbitrum Sepolia (`421614`)**.
+This whitepaper is not a theoretical pitch: every mechanism, equation, and interface presented here is anchored to the running **`v0.6.1-qvac-psy`** baseline at [https://github.com/MarcoCerux/magma](https://github.com/MarcoCerux/magma), featuring an 11-model multi-tier catalog (including the vertical **Tether QVAC Psy** family) and backed by the live `v0.4.1-l2-pilot` contracts already deployed and verified end-to-end on both **Ethereum Sepolia (`11155111`)** and **Arbitrum Sepolia (`421614`)**.
 
 ---
 
@@ -88,6 +88,21 @@ Magma does not compete with Tether — it serves as its **natural protocol compl
 | **End-User Onboarding** | Buy ETH + bridge + manage gas | **Zero-ETH Onboarding** via WDK ERC-4337 Paymaster on EVM L2 (e.g., Arbitrum) |
 | **Cold-Start Bootstrapping** | Permanent subsidies for idle GPUs | **Ecosystem Bounty Vault** strictly for real *useful work* with automatic **Auto-Tapering** |
 | **GPU Owner Protection** | Opaque 24/7 background daemon | **Pre-Flight Hardware/Thermal Guard + HITL Policy** (auto-accept or explicit human consent) |
+
+### 2.1 Native Tether QVAC Psy Family & Vertical Trust Networks (11-Model Multi-Tier Catalog)
+
+A flagship synergy introduced in **`v0.6.1-qvac-psy`** is native support for the specialized **Tether QVAC Psy** model family (shipped directly inside `@qvac/sdk@0.24.0`), unlocking domain-specialized **Vertical Trust Networks** monetized pro-rata in **USDt via Tether WDK**:
+
+- **Active QVAC Psy Verticals (`@qvac/sdk@0.24.0`):**
+  - **`MedPsy 4B`** (`HEALTHCARE_4B_MEDICAL_Q4_K_M`, `Class M • 4x CU`): privacy-preserving clinical reasoning and medical triage.
+  - **`TranslatePsy 4B`** (`TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M`, `Class M • 4x CU`): high-accuracy neural translation across 19+ languages.
+  - **`VisionPsy Nano 460M`** (`VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M`, `Class S • 1x CU`): ultra-lightweight edge multimodal vision and OCR.
+  - **QVAC Psy Roadmap:** **`TranscribePsy 250M`** (edge speech-to-text) and **`BotPsy 0.8B`** (native agentic tool-calling).
+- **Complete Multi-Tier Catalog (`11` Models, Strict Anti-Model-Downgrade `HTTP 503`):**
+  - **Class S (`1x CU`, 2–4 GB):** `Qwen 3 0.6B` (`QWEN3_600M_INST_Q4`), `VisionPsy Nano 460M`.
+  - **Class M (`4x CU`, 8–16 GB):** **`Gemma 4 E4B`** (`GEMMA4_4B_MULTIMODAL_Q4_K_M`, default), `Qwen 3.5 9B`, `Qwen 3 8B` (`Fast / Deep Thinking`), `Qwen 3 4B`, `MedPsy 4B`, `TranslatePsy 4B`.
+  - **Class L (`12x CU`, 24–48 GB):** `Gemma 4 31B`, `Qwen 3.8 27B`.
+  - **Class XL (`30x CU`, 128+ GB Cluster/Sharded):** `Qwen 3.8 Flash-Next 177B MoE` / `Qwen 3.5 397B`.
 
 ---
 
@@ -158,7 +173,7 @@ flowchart TB
     K_OP -->|"registerTrustNetwork(), createSubscriptionPlan()\nsetWorkerApproval(), dispatchSubscriptionTask()\nverifyAndSettleProRata(), settleEpochBreakage()"| ESC
 ```
 
-### 3.3 Verified Production Stack (`v0.5.0-harness`)
+### 3.3 Verified Production Stack (`v0.6.1-qvac-psy`)
 
 1. **Pure-`std` Rust Workspace (`7` crates, `0` external Cargo dependencies, `edition 2021`, `rustc 1.100.0`):**
    - `magma-core`: pure deterministic domain logic (`task.rs`, `tokenomics.rs`, `policy.rs`, `models.rs`, `subscription.rs`, `net_http.rs`, `p2p.rs`, `updater.rs`). Instant builds, zero third-party supply-chain attack surface.
@@ -169,7 +184,7 @@ flowchart TB
 2. **Solidity `0.8.24` Smart Contracts (`via_ir = true`, `optimizer_runs = 200`, Foundry `1.10.0`):**
    - `MagmaComputeEscrow.sol` (1,197 lines) with custom `nonReentrant` guard, **low-level `SafeERC20`** fully compatible with Tether USDt Mainnet's non-standard void return, 2-step governance transfer (`proposeGovernance` / `acceptGovernance`), and `minBreakageInterval` epoch protection.
 3. **AI & Wallet Runtime (`qvac-runtime`, OpenJS-signed Node.js `v22.23.5`):**
-   - **`@qvac/sdk 0.24.0`** + **`@qvac/cli 0.19.0`**: local GPU inference across `QWEN3_8B_INST_Q4_K_M`, `QWEN3_4B_INST_Q4_K_M`, `GEMMA4_4B_MULTIMODAL_Q4_K_M`, and `QWEN3_600M_INST_Q4`, with dynamic **`Fast` (`/no_think`) vs `Deep Thinking` (`/think`)** sublevels over live NDJSON streaming (`thinkingDelta` / `contentDelta`).
+   - **`@qvac/sdk 0.24.0`** + **`@qvac/cli 0.19.0`**: **11-model** multi-tier catalog with **`Gemma 4 E4B`** (`GEMMA4_4B_MULTIMODAL_Q4_K_M`) as the Class M default, vertical **Tether QVAC Psy** models (`MedPsy 4B`, `TranslatePsy 4B`, `VisionPsy Nano 460M`), `Qwen 3.5 9B` / `Qwen 3 8B/4B/0.6B` with dynamic **`Fast` (`/no_think`) vs `Deep Thinking` (`/think`)** sublevels over live NDJSON streaming (`thinkingDelta` / `contentDelta`), plus Workstation/Cluster tiers (`Gemma 4 31B`, `Qwen 3.8 27B`, `Qwen 3.8 Flash-Next 177B MoE`) strictly guarded by Anti-Model-Downgrade `HTTP 503`.
    - **`@tetherto/wdk-wallet-evm 1.0.0-beta.27`** + **`@tetherto/wdk-wallet-evm-erc-4337 1.0.0-beta.26`**: non-custodial BIP-39 signing, deterministic Safe Smart Account `v0.3.0` derivation (`EntryPoint v0.7` `0x0000000071727De22E5E9d8BAf0edAc6f37da032`), sponsored and ERC-20 USDt Paymaster support, fail-fast `.env` validation, and dynamic feature flags driven by `workspace/CLIENT_CONFIG_MATRIX.yaml`.
 
 ---
@@ -356,21 +371,21 @@ The **Ecosystem Bounty Vault** therefore never subsidizes wasted cycles: it conv
 
 ---
 
-## 7. Verified Execution Status (`v0.5.0-harness`, Zero Vaporware)
+## 7. Verified Execution Status (`v0.6.1-qvac-psy`, Zero Vaporware)
 
-Magma rejects speculative vaporware whitepapers. Every core component described above — including the OpenAI `/v1/*` Gateway, the Dual-Transport MCP Server, and the native Google Antigravity Plugin — is implemented, Git-versioned, certified by our one-command regression gate (`scripts/qa-regression.ps1`), and backed by the live `v0.4.1-l2-pilot` contracts publicly verifiable on two EVM testnets.
+Magma rejects speculative vaporware whitepapers. Every core component described above — including the 11-model multi-tier catalog with **Tether QVAC Psy**, the OpenAI `/v1/*` Gateway, the Dual-Transport MCP Server, the native Google Antigravity Plugin, and live public GitHub Actions CI at [https://github.com/MarcoCerux/magma](https://github.com/MarcoCerux/magma) — is implemented, Git-versioned, certified by our one-command regression gate (`scripts/qa-regression.ps1`), and backed by the live `v0.4.1-l2-pilot` contracts publicly verifiable on two EVM testnets.
 
-### 7.1 Certified Engineering & QA Metrics (`v0.5.0-harness`)
+### 7.1 Certified Engineering & QA Metrics (`v0.6.1-qvac-psy`)
 
-| Verified Indicator | Live Value (`v0.5.0-harness`) | Verification Source |
+| Verified Indicator | Live Value (`v0.6.1-qvac-psy`) | Verification Source |
 | :--- | :---: | :--- |
-| **Rust Unit Test Suite (pure-`std`, 0 external deps)** | **`35 / 35` PASS** | `cargo test --workspace` (`magma-core`, `telemetry`, `ledger`, `qvac`, `trust-node`) |
-| **Foundry Smart Contract Suite (`solc 0.8.24`)** | **`8 / 8` PASS** | `forge test` (`contracts/test/MagmaComputeEscrow.t.sol`) |
-| **Node.js Runtime Suite (WDK, ERC-4337, P2P, Updater, MCP & OpenAI Gateway)** | **`12 / 12` PASS** | `scripts/qa-regression.ps1` + MCP & OpenAI `/v1/*` unit suites |
+| **Rust Unit Test Suite (pure-`std`, 0 external deps)** | **`35 / 35` PASS** | `cargo test --workspace` + GitHub Actions CI (`rust`) |
+| **Foundry Smart Contract Suite (`solc 0.8.24`)** | **`8 / 8` PASS** | `forge test` + GitHub Actions CI (`solidity`) |
+| **Node.js Runtime Suite (WDK, ERC-4337, P2P, Updater, MCP, OpenAI & QVAC Psy)** | **`12 / 12` PASS** | `scripts/qa-regression.ps1` + GitHub Actions CI (`node-and-harness`) |
+| **Multi-Tier Model Catalog + Tether QVAC Psy** | **`11` models (`Class S/M/L/XL`)** | `Gemma 4 E4B` default + `MedPsy` / `TranslatePsy` / `VisionPsy` → `Qwen 3.8 177B` |
 | **Bilingual Localization (`IT` / `EN`)** | **`187 / 187` symmetric keys** | `web/locales/it.json` & `web/locales/en.json` |
-| **Completed Kaizen Cards (PDCA)** | **`13 / 13` (`KZ-001` → `KZ-013`)** | `workspace/LIVING_ROADMAP.md` & `workspace/KAIZEN_BOARD.md` |
-| **Certified Git Release Tags on `main`** | **`9` tags** (`v0.1.0-mvp` → `v0.5.0-harness`) | `git tag -l` |
-| **Hardcoded Secrets / Private Keys in Runtime** | **`0` (Secret Scanner PASS)** | `scripts/qa-regression.ps1` + fail-fast `.env` |
+| **Completed Kaizen Cards (PDCA)** | **`16 / 16` (`KZ-001` → `KZ-016`)** | `workspace/LIVING_ROADMAP.md` & `workspace/KAIZEN_BOARD.md` |
+| **Hardcoded Secrets / Private Keys in Runtime** | **`0` (Secret Scanner PASS)** | `scripts/qa-regression.ps1` + CI (`security-hygiene`) |
 | **Guided Pilot Worker Onboarding** | **`< 3 minutes`** | `scripts/onboard-worker.ps1`, `scripts/onboard-worker.sh` |
 
 ### 7.2 Live Public Testnet Deployments & Verified Transactions
@@ -393,8 +408,7 @@ Magma rejects speculative vaporware whitepapers. Every core component described 
 
 | Phase | Milestone | Key Objectives & Exit Criteria |
 | :--- | :--- | :--- |
-| **Completed ✅** | **`v0.1.0-mvp` → `v0.4.1-l2-pilot`** (`RM-01` → `RM-05` + L2 Deploy) | Pure-`std` Rust core (`35/35`), SafeERC20 Escrow (`8/8`), 4 isolated product surfaces, Tether WDK BIP-39 + ERC-4337 Safe Accounts, EIP-191 P2P + Anti-Sybil + Spot-Check, CI/CD & atomic Auto-Updater, live contracts on Ethereum Sepolia (`11155111`) & Arbitrum Sepolia (`421614`). |
-| **Implemented / In Release (`v0.5.0-harness`) ✅** | **`RM-07` (`KZ-013`) — OpenAI `/v1/*` Gateway, Dual-Transport MCP Server & Google Antigravity Plugin** | OpenAI-Compatible Gateway (`/v1/models`, `/v1/chat/completions` SSE/JSON, `reasoning_effort`, `X-Magma-*` headers), Dual-Transport MCP Server (`POST /mcp` Streamable HTTP `2025-03-26` + Stdio `magma-mcp-server.mjs`, 5 native tools), and native Google Antigravity Plugin `plugins/magma-compute/` (`.agents/plugins.json`). |
+| **Completed ✅** | **`v0.1.0-mvp` → `v0.6.1-qvac-psy`** (`RM-01` → `RM-07` + OSS Launch & QVAC Psy) | Pure-`std` Rust core (`35/35`), SafeERC20 Escrow (`8/8`), 4 isolated product surfaces, Tether WDK BIP-39 + ERC-4337 Safe Accounts (Zero Silent Fallback), EIP-191 P2P + Anti-Sybil + Spot-Check, OpenAI `/v1/*` Gateway + Dual-Transport MCP Server + Google Antigravity Plugin (`plugins/magma-compute/`), public GitHub launch (`https://github.com/MarcoCerux/magma`) with live CI, 11-model multi-tier catalog + **Tether QVAC Psy**, and live contracts on Ethereum Sepolia (`11155111`) & Arbitrum Sepolia (`421614`). |
 | **NOW** | **`RM-06` — External Pilot Execution** | Activate sponsored Zero-ETH Paymaster on Arbitrum Sepolia, onboard first **5–10 independent Workers, Clients & Stakers** (`< 3 min`), validate North Star Metric in production conditions (`>= 1,000,000 CU/week` pilot target), and enable production EV/OV Authenticode signing. |
 | **NEXT** | **`RM-08` — Security Audit & L2 Mainnet (`USDt / USDT0`)** | Independent smart-contract audit of `MagmaComputeEscrow.sol` (multisig/timelock governance + slashing challenge window), migrate Rust ledger to native `alloy` RPC, launch on L2 Mainnet (Arbitrum / USDT0) with **Ecosystem Bounty Vault** auto-tapering active and open the public Trust Network Directory. |
 | **LATER** | **Class L/XL, `Magma Kaizen Harness` & TEE Privacy Pools** | Workstation/Cluster models (`31B–304B`, `12x–30x CU`), native **`Magma Kaizen Harness`** for self-funding Coding Bounties, and **Tier 2 Privacy Pools** powered by Trusted Execution Environments (NVIDIA Confidential Computing / Intel TDX) with privacy-preserving inference verification. |
@@ -412,7 +426,7 @@ Magma is engineered to become neutral, public, community-owned compute infrastru
 
 ```powershell
 # 1. Clone the repository and run the full QA gate (Rust 35/35 + Foundry 8/8 + Node 12/12 + i18n 187/187)
-git clone <magma-repo-url> magma && cd magma
+git clone https://github.com/MarcoCerux/magma.git && cd magma
 powershell -ExecutionPolicy Bypass -File scripts/qa-regression.ps1
 
 # 2. Launch the complete local environment (Anvil EVM + 4 Surfaces /app, /stake, /worker, /operator + QVAC)

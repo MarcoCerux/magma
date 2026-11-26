@@ -22,6 +22,21 @@ const MODEL_ALIASES = Object.freeze({
   'gemma-4-4b': 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
   gemma4_4b: 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
   gemma4_4b_multimodal_q4_k_m: 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
+  medpsy: 'HEALTHCARE_4B_MEDICAL_Q4_K_M',
+  'medpsy-4b': 'HEALTHCARE_4B_MEDICAL_Q4_K_M',
+  'tether-medpsy': 'HEALTHCARE_4B_MEDICAL_Q4_K_M',
+  healthcare_4b_medical_q4_k_m: 'HEALTHCARE_4B_MEDICAL_Q4_K_M',
+  translatepsy: 'TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M',
+  'translatepsy-4b': 'TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M',
+  'tether-translatepsy': 'TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M',
+  translatepsy_afrislm_4b_translation_q4_k_m: 'TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M',
+  visionpsy: 'VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M',
+  'visionpsy-nano': 'VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M',
+  'tether-visionpsy': 'VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M',
+  visionpsy_nano_460m_multimodal_q4_k_m: 'VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M',
+  'qwen3.5-9b': 'QWEN3_5_9B_MULTIMODAL_Q4_K_M',
+  'qwen3-5-9b': 'QWEN3_5_9B_MULTIMODAL_Q4_K_M',
+  qwen3_5_9b_multimodal_q4_k_m: 'QWEN3_5_9B_MULTIMODAL_Q4_K_M',
   'qwen3-600m': 'QWEN3_600M_INST_Q4',
   'qwen3-0.6b': 'QWEN3_600M_INST_Q4',
   qwen3_600m: 'QWEN3_600M_INST_Q4',
@@ -30,13 +45,21 @@ const MODEL_ALIASES = Object.freeze({
   'gemma-4-31b': 'GEMMA4_31B_MULTIMODAL_Q4_K_M',
   gemma4_31b: 'GEMMA4_31B_MULTIMODAL_Q4_K_M',
   gemma4_31b_multimodal_q4_k_m: 'GEMMA4_31B_MULTIMODAL_Q4_K_M',
+  'qwen3.8-27b': 'QWEN3_8_27B_MULTIMODAL_UD_Q4_K_XL',
+  'qwen3-8-27b': 'QWEN3_8_27B_MULTIMODAL_UD_Q4_K_XL',
+  qwen3_8_27b_multimodal_ud_q4_k_xl: 'QWEN3_8_27B_MULTIMODAL_UD_Q4_K_XL',
+  'qwen3.8-177b': 'QWEN3_8_FLASH_NEXT_177B_MULTIMODAL_UD_Q4_K_XL_SHARD',
+  'qwen3-8-177b': 'QWEN3_8_FLASH_NEXT_177B_MULTIMODAL_UD_Q4_K_XL_SHARD',
+  qwen3_8_flash_next_177b_multimodal_ud_q4_k_xl_shard: 'QWEN3_8_FLASH_NEXT_177B_MULTIMODAL_UD_Q4_K_XL_SHARD',
 });
 
 const HEAVY_UNAVAILABLE_PATTERNS = [
+  /27b/i,
   /31b/i,
   /35b/i,
   /70b/i,
   /72b/i,
+  /177b/i,
   /304b/i,
   /405b/i,
   /deepseek/i,
@@ -74,7 +97,12 @@ export function buildOpenAiModelsResponse(modelsCatalog = [], nowSec = Math.floo
       vram_label: m.vramLabel || '',
       cu_multiplier: Number(m.mult || 1),
       supports_thinking: Boolean(m.supportsThinking),
-      available: m.available !== undefined ? Boolean(m.available) : m.cls !== 'Workstation',
+      ...(m.family ? { family: String(m.family) } : {}),
+      ...(m.vertical ? { vertical: String(m.vertical) } : {}),
+      available:
+        m.available !== undefined
+          ? Boolean(m.available)
+          : m.cls !== 'Workstation' && m.cls !== 'ClusterXL',
     },
   }));
 
@@ -138,6 +166,7 @@ export function parseOpenAiChatRequest(
     Boolean(rawModel) &&
     (HEAVY_UNAVAILABLE_PATTERNS.some((re) => re.test(rawModel) || re.test(resolvedModel)) ||
       catalogEntry?.cls === 'Workstation' ||
+      catalogEntry?.cls === 'ClusterXL' ||
       catalogEntry?.available === false);
 
   let downgradeViolation = false;

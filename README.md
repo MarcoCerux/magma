@@ -2,8 +2,9 @@
 
 **Decentralized Compute, Trust & Autonomous Agent Execution Layer for Tether QVAC + WDK**
 
+[![Magma CI](https://github.com/MarcoCerux/magma/actions/workflows/ci.yml/badge.svg)](https://github.com/MarcoCerux/magma/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Version: v0.6.0-oss-launch](https://img.shields.io/badge/Version-v0.6.0--oss--launch-ff5722.svg)](docs/WHITEPAPER-magma-protocol.en.md)
+[![Version: v0.6.1-qvac-psy](https://img.shields.io/badge/Version-v0.6.1--qvac--psy-ff5722.svg)](https://github.com/MarcoCerux/magma/releases)
 [![Rust Tests: 35/35](https://img.shields.io/badge/Rust%20pure--std-35%2F35%20PASS-00c4a7.svg)](Cargo.toml)
 [![Foundry Tests: 8/8](https://img.shields.io/badge/Foundry%20Solidity-8%2F8%20PASS-00c4a7.svg)](foundry.toml)
 [![MCP: 2025-03-26](https://img.shields.io/badge/MCP-2025--03--26%20Dual--Transport-6f42c1.svg)](plugins/magma-compute/README.md)
@@ -41,8 +42,8 @@ flowchart TB
         TN <-->|"EIP-191 5s Heartbeat + P2P Inference"| WK
     end
 
-    subgraph L3["Layer 3 — Tether QVAC Local GPU Inference"]
-        QVAC["Tether QVAC Engine (@qvac/sdk 0.24.0)\nGemma 4 E4B (Default), Qwen 3 8B/4B/0.6B, Fast/Deep Thinking"]
+    subgraph L3["Layer 3 — Tether QVAC & QVAC Psy Local GPU Inference"]
+        QVAC["Tether QVAC Engine (@qvac/sdk 0.24.0 — 11-Model Catalog)\nGemma 4 E4B (Default), Qwen 3/3.5/3.8 + QVAC Psy (MedPsy, TranslatePsy, VisionPsy)"]
         GPU["Consumer / Workstation GPU\n(Class S 1x | Class M 4x | Class L 12x | Class XL 30x CU)"]
         QVAC --> GPU
     end
@@ -61,6 +62,30 @@ flowchart TB
     WK --> WDK
     SUR --> WDK
 ```
+
+---
+
+## Multi-Tier Model Catalog & Tether QVAC Psy Vertical Networks (`11` Models)
+
+Magma natively unlocks **specialized vertical Trust Networks** powered by the **Tether QVAC Psy** family alongside general-purpose and frontier open-weight tiers — every model strictly guarded by **Anti-Model-Downgrade (`HTTP 503`)** and weighted Compute Unit (CU) settlement in USDt:
+
+### Tether QVAC Psy Specialized Verticals (Native in `@qvac/sdk@0.24.0`)
+
+| QVAC Psy Model | SDK Preset ID | Hardware Tier | Domain Vertical | Status |
+| :--- | :--- | :---: | :--- | :---: |
+| **MedPsy 4B** | `HEALTHCARE_4B_MEDICAL_Q4_K_M` | `Class M • 4x CU` | Healthcare, clinical reasoning & medical triage | Active (`v0.6.1`) |
+| **TranslatePsy 4B** | `TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M` | `Class M • 4x CU` | High-accuracy translation across 19+ languages | Active (`v0.6.1`) |
+| **VisionPsy Nano 460M** | `VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M` | `Class S • 1x CU` | Ultra-fast edge multimodal vision & OCR | Active (`v0.6.1`) |
+| **TranscribePsy 250M** & **BotPsy 0.8B** | *(QVAC Psy Roadmap)* | `Class S • 1x CU` | Edge speech-to-text & native agentic tool-calling | Roadmap |
+
+### General-Purpose & Frontier Open-Weight Tiers (`11`-Model Catalog)
+
+| Hardware Class | CU Multiplier | Target GPU VRAM | Models Supported (Strict Anti-Model-Downgrade `HTTP 503`) |
+| :--- | :---: | :---: | :--- |
+| **Class S (Edge / Fast)** | `1x CU` | `2–4 GB` | `Qwen 3 0.6B` (`QWEN3_600M_INST_Q4`), `VisionPsy Nano 460M` |
+| **Class M (Laptop / Desktop GPU)** | `4x CU` | `8–16 GB` | **`Gemma 4 E4B` (`GEMMA4_4B_MULTIMODAL_Q4_K_M`, default)**, `Qwen 3.5 9B`, `Qwen 3 8B` (`Fast / Deep Thinking`), `Qwen 3 4B`, `MedPsy 4B`, `TranslatePsy 4B` |
+| **Class L (Workstation)** | `12x CU` | `24–48 GB` | `Gemma 4 31B`, `Qwen 3.8 27B` |
+| **Class XL (Cluster / Sharded)** | `30x CU` | `128+ GB` | `Qwen 3.8 Flash-Next 177B MoE` / `Qwen 3.5 397B` |
 
 ---
 
@@ -103,6 +128,9 @@ aider --model openai/GEMMA4_4B_MULTIMODAL_Q4_K_M
 Magma enforces **Zero Silent Fallback**: you explicitly select either EOA mode or ERC-4337 Gasless Safe Smart Account mode (which fails loud if Paymaster sponsorship is misconfigured):
 
 ```powershell
+# Clone the official repository
+git clone https://github.com/MarcoCerux/magma.git && cd magma
+
 # Generate your non-custodial Tether WDK BIP-39 .env.arbitrum-sepolia (zero keys printed to stdout)
 node qvac-runtime/wdk-keygen.mjs --network arbitrum-sepolia
 
@@ -152,6 +180,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Trust Network Operator / Class L
 
 ## Documentation
 
+- **GitHub Repository:** [https://github.com/MarcoCerux/magma](https://github.com/MarcoCerux/magma)
 - **Official Whitepaper v1.0:** [English](docs/WHITEPAPER-magma-protocol.en.md) | [Italiano](docs/WHITEPAPER-magma-protocol.md)
 - **Operator Production Guide:** [docs/OPERATOR-VPS-GUIDE.md](docs/OPERATOR-VPS-GUIDE.md)
 - **Worker Pilot Onboarding (`< 3 min`):** [docs/WORKER-PILOT-ONBOARDING.md](docs/WORKER-PILOT-ONBOARDING.md)
