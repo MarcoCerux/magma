@@ -1,14 +1,13 @@
-# Magma (`magma.crypto`) — System Architecture & Audit (`v0.2.0-beta`)
+# Magma (`magma.crypto`) — System Architecture & Audit (`v0.5.0-harness`)
 
 - **Progetto:** **Magma** — *Decentralized Compute & Trust Layer for Tether QVAC + WDK*
-- **Versione Corrente Auditata:** `v0.2.0-beta` (Workspace Cargo `0.1.0`, Solidity `0.8.24`, `@qvac/sdk` `0.24.0`, `@qvac/cli` `0.19.0`, `@tetherto/wdk-wallet-evm` `1.0.0-beta.27`, Node.js `v22.23.5`)
-- **Data Aggiornamento:** 2026-11-25
+- **Versione Corrente:** `v0.5.0-harness` (`RM-07` / `KZ-013`, sopra baseline live `v0.4.1-l2-pilot`; Workspace Cargo `0.1.0`, Solidity `0.8.24`, `@qvac/sdk` `0.24.0`, `@qvac/cli` `0.19.0`, `@tetherto/wdk-wallet-evm` `1.0.0-beta.27`, `@tetherto/wdk-wallet-evm-erc-4337` `1.0.0-beta.26`, Node.js `v22.23.5`)
+- **Data Aggiornamento:** 2026-11-26
 - **Percorso Codebase:** `c:\Users\ceruz\Documents\QVAC`
-- **Stato Repository:** Git attivo su branch `main` (tag `v0.1.0-mvp` -> `v0.1.1` -> `v0.2.0-beta`; QA Gate PASS: `20/20` Rust, `8/8` Foundry, `5/5` Node, `0` secret hardcoded)
-- **Deployment Live Public Testnet (Ethereum Sepolia, Chain ID `11155111`):**
-  - `MagmaComputeEscrow`: `0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4`
-  - `MockUSDT`: `0x73d0b93c58657c6013ccaa5b0dfc456ba3965945`
-  - E2E Settlement verificato (`6/6 TX`, primo settle pro-rata `0x092632a32789c1052e0f0a1c688439a7ff48852fea537a2bccdb2718823624f4`)
+- **Stato Repository:** Git attivo su branch `main` (`v0.1.0-mvp` → `v0.4.1-l2-pilot` → `v0.5.0-harness`; QA Gate: `35/35` Rust, `8/8` Foundry, `12/12` Node + suite unit MCP & OpenAI `/v1/*`, `187/187` i18n, `0` secret hardcoded)
+- **Deployment Live Public Testnets:**
+  - **Ethereum Sepolia (`11155111`):** `MagmaComputeEscrow` `0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4` | `MockUSDT` `0x73d0b93c58657c6013ccaa5b0dfc456ba3965945` | 1° E2E Settle TX `0x092632a32789c1052e0f0a1c688439a7ff48852fea537a2bccdb2718823624f4` (`6/6 TX`)
+  - **Arbitrum Sepolia L2 (`421614`):** `MagmaComputeEscrow` `0x8be5B00a06C5B90361D26eC86ba287D52d25e74a` | `MockUSDT` `0xDD0e2ccD94a2CF799A6cf7bc7AcFFab4b7f5D4e1` | 1° L2 Settle TX `0x53fb24583638b4cae9ce0a2e087e8628e8f9e88b37cb6ea67cb43fa674c7ce7d` (`6/6 TX`, deploy `0.00064 ETH`, Safe ERC-4337 `#0` `0x9611551F9c3eB30e8DB1b41ADD1e855ec1E3dE9e`)
 
 ---
 
@@ -418,3 +417,29 @@ flowchart TB
 1. **Zero Cross-Role Key Exposure:** nessuna superficie di produzione può leggere, derivare o firmare transazioni per conto di un altro ruolo. Un operatore di Trust Network non tocca mai i fondi del Client (custoditi nel `subscriptionPool` on-chain) né il wallet del Worker; la `Magma App` non ha alcun accesso a endpoint operativi o hardware; lo `Staking Portal` interagisce esclusivamente con le view e le funzioni di staking del contratto.
 2. **Separazione del Footprint Hardware:** gli utenti finali (`Magma App`) e gli staker (`Magma Staking Portal`) operano con **zero download di modelli AI o runtime QVAC**; l'Operatore H24 (`Magma Trust Node`) esegue un demone leggero (`~15-25 MB` Linux/Docker) su VPS economica senza GPU; solo chi sceglie di monetizzare la propria scheda video installa `Magma Worker Desktop` firmato.
 3. **Preview Locale Unificata per Transizione (`v0.2.x`):** durante il refactoring dalla Console unificata (`web/index.html`) ai 4 repository/artefatti di rilascio, il server locale esporrà le 4 viste isolate sui path dedicati **`/app`**, **`/stake`**, **`/worker`** e **`/operator`**, applicando già lato API il controllo di perimetro per ruolo prima dello split finale dei pacchetti di distribuzione.
+
+---
+
+## 8. Agent Harness Integration Layer (`v0.5.0-harness` — `RM-07` / `KZ-013`)
+
+La release **`v0.5.0-harness`** estende il piano API del Trust Node / Console server con un layer di integrazione duale per gli **Agent Harness** AI e gli IDE agentici di frontiera:
+
+### 8.1 Pattern A — OpenAI-Compatible Drop-In Gateway (`/v1/*`)
+- **Moduli:** `qvac-runtime/openai-bridge.mjs` + integrazione in `qvac-runtime/magma-console-server.mjs`.
+- **Target:** harness *open-provider* (**Cline, Aider, Continue, LangGraph, CrewAI, OpenHands, Goose**), in cui Magma sostituisce al 100% il provider LLM cloud con 1 riga di configurazione (`base_url`).
+- **Endpoint & Contratti:**
+  - `GET /v1/models`: espone il catalogo modelli Magma/QVAC in formato OpenAI.
+  - `POST /v1/chat/completions`: supporta **SSE streaming (`stream: true`)** e risposta JSON sincrona (`stream: false`), mappa `reasoning_effort` sul sottolivello nativo Qwen 3 (`Fast /no_think` vs `Deep /think`), applica blocco **Anti-Model-Downgrade (`HTTP 503`)** e restituisce ricevute verificabili negli header HTTP **`X-Magma-Task-Id`**, **`X-Magma-Worker-Class`**, **`X-Magma-CU-Used`** e **`X-Magma-Result-Hash`**.
+
+### 8.2 Pattern B — Dual-Transport MCP Server & Google Antigravity Native Plugin
+- **Moduli:** `qvac-runtime/magma-mcp-server.mjs` (Stdio) + endpoint `POST /mcp` (Streamable HTTP, specifica MCP `2025-03-26`) + Plugin nativo **`plugins/magma-compute/`** registrato via **`.agents/plugins.json`**.
+- **Target:** IDE agentici con modello orchestratore cloud proprietario (**Google Antigravity**, **Claude Code**, **Cursor**), in cui l'agente orchestra il ragionamento ad alto livello e delega in autonomia inferenze private, analisi batch, verifiche Anti-Sybil e job GPU su una Magma Trust Network (locale o VPS remota H24) con settlement pro-rata in USDt via Tether WDK.
+- **5 Tool MCP Nativi Esposti:**
+
+| Tool MCP | Funzione & Piano di Esecuzione |
+| :--- | :--- |
+| **`magma_get_network_status`** | Legge salute Trust Network, peer P2P online, collateralizzazione stake e profilo CMDB attivo. |
+| **`magma_list_models`** | Restituisce catalogo modelli, moltiplicatori CU, requisiti VRAM ed eligibilità hardware live (Anti-Downgrade). |
+| **`magma_run_inference`** | Delega inferenze/job GPU su QVAC (`Fast / Deep Thinking`) con metering autoritativo CU e settlement pro-rata USDt. |
+| **`magma_check_balances_and_vault`** | Interroga saldi on-chain USDt, `subscriptionPool` e `Worker Vault` tramite Tether WDK. |
+| **`magma_run_spot_check`** | Esegue verifica deterministica Anti-Downgrade / Anti-Sybil sullo stato dei worker nella rete P2P. |

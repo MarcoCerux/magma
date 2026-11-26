@@ -16,7 +16,7 @@
 ---
 
 ## IN PROGRESS
-*(Pronto per External Pilot Onboarding & Mainnet Audit)*
+*(Nessun task in corso — pronto per External Pilot Onboarding & Mainnet Audit su `RM-06`)*
 
 ---
 
@@ -42,8 +42,9 @@
 | **KZ-010** | RM-04 | `v0.2.3-gasless` → **`v0.3.0-p2p`** (`main`) | `v0.3.0-p2p` | `2026-11-26 09:57` | `2026-11-26 10:11` | `~14 min` | ✅ PASS (`10/10`) |
 | **KZ-011** | RM-05 | `v0.3.0-p2p` → **`v0.4.0-pilot`** (`main`) | `v0.4.0-pilot` | `2026-11-26 11:17` | `2026-11-26 11:29` | `~12 min` | ✅ PASS *(post P1 fix)* |
 | **KZ-012** | RM-06 | `v0.4.0-pilot` → **`v0.4.1-l2-pilot`** (`main`) | `v0.4.1-l2-pilot` | `2026-11-26 11:35` | `2026-11-26 11:55` | `~8 min` *(esclusi ~10 min bridge L1→L2)* | ✅ PASS *(6/6 E2E L2)* |
+| **KZ-013** | RM-07 | `v0.4.1-l2-pilot` → **`v0.5.0-harness`** (`main`) | `v0.5.0-harness` | `2026-11-26 12:45` | `2026-11-26 13:02` | `17 min` | ✅ PASS (`0 P0, 0 P1`) |
 
-*Totale Cicli `RM-01`..`RM-06` (**12 Kaizen Card**): **~110 min** di esecuzione attiva complessiva su **8 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot`).*
+*Totale Cicli `RM-01`..`RM-07` (**13 Kaizen Card**): **~127 min** di esecuzione attiva complessiva su **9 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness`).*
 
 ---
 
@@ -220,3 +221,18 @@
   - [x] `6/6` transazioni E2E Tether WDK eseguite e verificate live su Arbiscan (`Settle TX 0x53fb2458...`, `Worker Vault: 0.80 mUSDt`) + sponda ERC-4337 pronta: l'inserimento del `sponsorshipPolicyId` gratuito da `dashboard.candide.dev` (o Pimlico key) sblocca istantaneamente anche lo sponsor gasless `0 ETH`
   - [x] Test di regressione completo (`35/35` Rust, `8/8` Foundry, Node syntax, `0 hardcoded secrets`, `187/187` i18n) certificato con **QA Gate: PASS** su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.4.1-l2-pilot` — Arbitrum Sepolia `421614` live: `MockUSDT 0xDD0e2ccD...`, `MagmaComputeEscrow 0x8be5B00a...`, `6/6` E2E Tether WDK verificate su Arbiscan con Settle TX `0x53fb2458...` e `Worker Vault: 0.80 mUSDt`; sponsor gasless `0 ETH` sbloccabile istantaneamente con `sponsorshipPolicyId` gratuito Candide da `dashboard.candide.dev`).
+
+- **ID:** KZ-013
+- **Collegato a Roadmap:** RM-07
+- **Titolo:** Agent Harness Ecosystem: OpenAI-Compatible Gateway (`/v1/*`), Dual-Transport MCP Server (Stdio + `/mcp`) & Google Antigravity Plugin
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.4.1-l2-pilot` → **`v0.5.0-harness`** (`main`, tag `v0.5.0-harness`)
+- **Tracciamento Temporale:** Avvio: `2026-11-26 12:45` | Fine: `2026-11-26 13:02` | Durata Attiva: `17 min`
+- **Ipotesi PDCA (Plan):** Se esponiamo un Gateway OpenAI-compatibile (`/v1/models`, `/v1/chat/completions`), un MCP Server Dual-Transport (Stdio + Streamable HTTP `POST /mcp` con 5 tool nativi) e il plugin nativo Google Antigravity (`plugins/magma-compute/`) protetti da `ff_agent_harness_gateway`, abiliteremo l'offload GPU decentralizzato pagato in USDt su `>= 7` agent harness standard in `< 60s` con `0%` Model-Downgrade (`HTTP 503`) entro `v0.5.0-harness`.
+- **Scope Tecnico:** Full-Stack / Agent Ecosystem (`qvac-runtime/openai-bridge.mjs`, `qvac-runtime/magma-mcp-server.mjs`, `qvac-runtime/magma-console-server.mjs`, `plugins/magma-compute/`, `.agents/plugins.json`, `docs/WHITEPAPER-magma-protocol*.md`, `workspace/ARCHITECTURE.md`) | **Feature Flag:** `ff_agent_harness_gateway`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] OpenAI-Compatible Gateway attivo dietro `ff_agent_harness_gateway` (`qvac-runtime/openai-bridge.mjs` + `magma-console-server.mjs`): `GET /v1/models` e `POST /v1/chat/completions` (streaming SSE & JSON), mapping `reasoning_effort` → Qwen 3 Fast/Deep, blocco Anti-Model-Downgrade con `HTTP 503` esplicito e header trasparenti `X-Magma-*` (compatibile drop-in con Cline, Aider, Continue, LangGraph, CrewAI, OpenHands, Goose)
+  - [x] Magma MCP Server Dual-Transport conforme a MCP spec `2025-03-26`: trasporto Stdio (`qvac-runtime/magma-mcp-server.mjs`) + Streamable HTTP (`POST /mcp`) con 5 tool nativi verificati (`magma_get_network_status`, `magma_list_models`, `magma_run_inference`, `magma_check_balances_and_vault`, `magma_run_spot_check`)
+  - [x] Packaging come Google Antigravity Plugin (`plugins/magma-compute/` + registrazione `.agents/plugins.json`) per offload GPU decentralizzato su Trust Network con settlement USDt via Tether WDK
+  - [x] Aggiornamento sincronizzato di entrambi i Whitepaper ufficiali (`docs/WHITEPAPER-magma-protocol.md` IT e `docs/WHITEPAPER-magma-protocol.en.md` EN — `44/44` sezioni) + `workspace/ARCHITECTURE.md` alla baseline `v0.5.0-harness`
+  - [x] Retrocompatibilità preservata con `ff_agent_harness_gateway` disabilitato e suite completa di regressione (`35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `0` secret) certificata con **QA Gate: PASS** su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.5.0-harness` — `0 P0`, `0 P1`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, unit test OpenAI Bridge + Anti-Model-Downgrade `HTTP 503` + Stdio/HTTP MCP `2025-03-26` `5/5` tool, Antigravity Plugin schema OK, Whitepaper IT/EN `44/44` OK, `0` secret).

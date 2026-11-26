@@ -343,7 +343,14 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
   }
 
   let expectedSurface = null;
-  if (p === '/subscribe' || p === '/route' || p.startsWith('/session/')) {
+  if (
+    p === '/subscribe' ||
+    p === '/route' ||
+    p.startsWith('/session/') ||
+    p === '/v1/models' ||
+    p === '/v1/chat/completions' ||
+    p === '/mcp'
+  ) {
     expectedSurface = 'app';
   } else if (p.startsWith('/stake/')) {
     expectedSurface = 'stake';

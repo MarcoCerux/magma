@@ -63,6 +63,8 @@ try {
         "qvac-runtime\wdk-gasless.mjs",
         "qvac-runtime\p2p-mesh.mjs",
         "qvac-runtime\release-updater.mjs",
+        "qvac-runtime\openai-bridge.mjs",
+        "qvac-runtime\magma-mcp-server.mjs",
         "qvac-runtime\wdk-keygen.mjs",
         "qvac-runtime\sepolia-e2e-smoke.mjs",
         "qvac-runtime\arbitrum-sepolia-gasless-e2e.mjs",

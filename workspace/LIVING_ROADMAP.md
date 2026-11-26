@@ -1,5 +1,5 @@
 # LIVING ROADMAP — Magma (`magma.crypto`)
-*Ultimo aggiornamento: 2026-11-26 | Versione Core: `v0.4.1-l2-pilot` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
+*Ultimo aggiornamento: 2026-11-26 | Versione Core: `v0.5.0-harness` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
 
 ---
 
@@ -8,7 +8,7 @@
 - **Metriche di Guardrail (Qualità & Economia):**
   - *Task Completion & Verification Rate:* $\ge 98\%$ dei cottimi presi in carico (*claimed*) chiusi entro la deadline senza slashing.
   - *Thermal & Hardware Safety Compliance:* $100\%$ di rispetto soglie pre-flight (`VRAM libera >= 1.15x`, `T_GPU <= 78°C`, blocco Anti-Model-Downgrade attivo + spot-check/quarantine).
-  - *Zero-ETH Onboarding & Regression Pass Rate:* `0 ETH` richiesti agli utenti finali (Paymaster USDt/sponsored su L2 EVM `ERC-4337`) e $100\%$ suite QA (`35/35 Rust + 8/8 Foundry + Node syntax + 187/187 i18n`) verde prima di ogni rilascio.
+  - *Zero-ETH Onboarding & Regression Pass Rate:* `0 ETH` richiesti agli utenti finali (Paymaster USDt/sponsored su L2 EVM `ERC-4337`) e $100\%$ suite QA (`35/35 Rust + 8/8 Foundry + 12/12 Node + 187/187 i18n`) verde prima di ogni rilascio.
 - **Target Progressivi:**
   - **Baseline MVP (`v0.1.1` — Locale Anvil, Stabilizzata ✅):** `10.000 CU/settimana` su singolo nodo RTX 3070 (`internal-staging`), 100% flusso E2E QVAC + Escrow verificato, 0 segreti hardcoded.
   - **Target Beta Testnet (`v0.3.0-p2p` — Multi-Worker P2P, Sepolia, 4 Superfici & Gasless Ready ✅):** `>= 250.000 CU/settimana` su Testnet EVM pubblica (Sepolia / Arbitrum Sepolia `421614`) con onboarding `0 ETH`, `>= 5 Worker indipendenti` non-custodial WDK e `>= 2 Trust Network` attivi.
@@ -18,14 +18,14 @@
 
 ## NOW (In Corso — Ciclo Kaizen Attivo)
 
-> ✅ **Milestone core `RM-01` → `RM-05` Completate e Arbitrum Sepolia L2 (`421614`) Live (`v0.4.1-l2-pilot`)!** Prossimo step operativo: attivazione sponsor Gasless `0 ETH` (Candide `sponsorshipPolicyId` / Pimlico key) e onboarding dei primi 5–10 Worker pilota.
+> ✅ **Milestone core `RM-01` → `RM-05` + Agent Harness Ecosystem `RM-07` (`v0.5.0-harness`) Completate e Arbitrum Sepolia L2 (`421614`) Live!** Prossimo step operativo: attivazione sponsor Gasless `0 ETH` (Candide `sponsorshipPolicyId` / Pimlico key) e onboarding dei primi 5–10 Worker pilota + adozione Agent Harness/MCP.
 
 | ID | Obiettivo / Outcome | Origine (Discovery / VoC / Strategy) | Kaizen Collegati | Stato |
 |---|---|---|---|---|
 | **RM-06** | **External Pilot Execution & Live Arbitrum Sepolia L2 + Zero-ETH ERC-4337 Paymaster (Mainnet L2 Audit Readiness):** deploy live su Arbitrum Sepolia (`421614`) + `6/6` TX E2E Tether WDK (`Worker Vault: 0.80 mUSDt`), attivazione Paymaster Gasless `0 ETH`, Pilot Kit per 5–10 Worker/Client/Staker indipendenti, raccolta telemetria North Star (`Weekly Settled Verified CU`, *Time-to-First-Heartbeat*, retention, failover/spot-check), triage VoC (`VOC_AND_BUG_TRACKER.md`) e preparazione audit per Mainnet L2. | Strategy & Pilot Validation Loop (`v0.4.0-pilot` → `v0.4.1-l2-pilot`) | `KZ-012` ✅ | **L2 Live ✅ (`v0.4.1-l2-pilot`) — Arbitrum Sepolia `421614` deployato (`MockUSDT 0xDD0e2ccD...`, `Escrow 0x8be5B00a...`, Settle TX `0x53fb2458...`), in attesa solo di Candide `sponsorshipPolicyId` (o Pimlico key) per attivazione Gasless 0-ETH sponsorizzato e onboarding primi 5–10 Worker pilota** |
 
 ### Ipotesi di Valore (NOW)
-- **RM-06 (JTBD Pilot Validation & Mainnet Trust):** *Come Founder, Trusted Advisor e Auditor di sicurezza, voglio validare sul campo con 5–10 tester esterni reali il flusso `< 3 min` Zero-ETH + P2P Multi-Worker e raccogliere dati oggettivi di SLA, termica e retention prima di aprire i fondi USDt reali in Mainnet L2.*
+- **RM-06 (JTBD Pilot Validation & Mainnet Trust):** *Come Founder, Trusted Advisor e Auditor di sicurezza, voglio validare sul campo con 5–10 tester esterni reali il flusso `< 3 min` Zero-ETH + P2P Multi-Worker + Agent Harness (`/v1/*` & MCP) e raccogliere dati oggettivi di SLA, termica e retention prima di aprire i fondi USDt reali in Mainnet L2.*
   - *Rischi & Dipendenze:* **Medio** — Dipende dall'onboarding dei primi 5–10 tester pilota, dal certificato EV/OV Authenticode di produzione (hook CI/CD già pronto), dalla stabilità Paymaster L2 e dallo scope dell'audit esterno di `MagmaComputeEscrow.sol`.
 
 ---
@@ -34,7 +34,7 @@
 
 | ID | Obiettivo / Outcome | Ipotesi di Valore (JTBD) | Kaizen Collegati | Rischio / Dipendenze |
 |---|---|---|---|---|
-| **RM-07** *(Post-Pilot)* | **Mainnet L2 Rollout & Ecosystem Bounty Vault Auto-Tapering:** deploy audited su L2 Mainnet con USDt/USDT0 reali, attivazione Ecosystem Bounty Vault per useful-work bootstrapping con auto-tapering automatico e apertura pubblica della Directory Trust Networks. | *Come utente AI o Staker USDt, voglio operare su un mercato aperto in USDt reali con liquidità verificata, rendimento reale da calcolo utile e SLA garantiti da Self-Bond on-chain.* | *(Da definire post `RM-06`)* | **Alto** — Subordinato al superamento dell'audit di sicurezza e al raggiungimento delle soglie North Star nel Pilot `RM-06`. |
+| **RM-08** *(Post-Pilot)* | **Mainnet L2 Rollout & Ecosystem Bounty Vault Auto-Tapering:** deploy audited su L2 Mainnet con USDt/USDT0 reali, attivazione Ecosystem Bounty Vault per useful-work bootstrapping con auto-tapering automatico e apertura pubblica della Directory Trust Networks. | *Come utente AI o Staker USDt, voglio operare su un mercato aperto in USDt reali con liquidità verificata, rendimento reale da calcolo utile e SLA garantiti da Self-Bond on-chain.* | *(Da definire post `RM-06`)* | **Alto** — Subordinato al superamento dell'audit di sicurezza e al raggiungimento delle soglie North Star nel Pilot `RM-06`. |
 
 ---
 
@@ -59,3 +59,4 @@
 | **RM-03.5** | **Zero-ETH Onboarding: L2 EVM + Tether WDK Gasless (`ERC-4337`) + Separazione UI Pass vs Cottimo:** Smart Accounts Zero-ETH, Paymaster sponsored + USDt ERC-20, profilo/script Arbitrum Sepolia `421614`. | `KZ-007` | **Completato ✅ (`v0.2.3-gasless`)** — `@tetherto/wdk-wallet-evm-erc-4337@1.0.0-beta.26`, Safe Smart Accounts Zero-ETH, Paymaster sponsored + USDt ERC-20, profilo/script Arbitrum Sepolia `421614`, QA Gate PASS (`11/11`). |
 | **RM-04** | **Multi-Worker P2P Discovery, Distributed Trust Node & Anti-Sybil Telemetry:** rete multi-worker con heartbeat EIP-191 firmati WDK, failover termico/TTL, spot-check anti-downgrade + quarantine, `HolepunchRelay` e Operator P2P Mesh UI. | `KZ-010` | **Completato ✅ (`v0.3.0-p2p`)** — `29/29` Rust pure-`std`, `8/8` Foundry, EIP-191 WDK Signed Heartbeats, Failover Multi-Worker termico/TTL, Anti-Sybil Telemetry, Spot-Check Anti-Downgrade + Quarantine/`slash_candidate`, `HolepunchRelay`, Operator P2P Mesh UI, QA Gate PASS (`10/10`). |
 | **RM-05** | **Packaging Produzione Windows/Linux, Code Signing Authenticode & Pilot Onboarding:** pipeline CI/CD cross-platform, manifest firmato EIP-191 + `SHA256SUMS`, Auto-Updater atomico con rollback e onboarding guidato `< 3 min`. | `KZ-011` | **Completato ✅ (`v0.4.0-pilot`)** — GitHub Actions CI/CD Win+Linux + Authenticode EV/OV hook, `SHA256SUMS` + EIP-191 signed `release-manifest.json`, Auto-Updater atomico con rollback Rust+Node, onboarding guidato Worker `< 3 min`, `35/35` Rust, `8/8` Foundry, `187/187` i18n, QA Gate PASS definitivo. |
+| **RM-07** | **Agent Harness Ecosystem: Antigravity Plugin + Dual-Transport MCP Server + OpenAI-Compatible Gateway:** gateway `/v1/*` SSE/JSON (`reasoning_effort`, Anti-Model-Downgrade `HTTP 503`, `X-Magma-*`), MCP Server Dual-Transport Stdio + Streamable HTTP `POST /mcp` (`2025-03-26`, `5/5` tool), Google Antigravity Plugin (`plugins/magma-compute/` + `.agents/plugins.json`) e sync Whitepaper IT/EN + `ARCHITECTURE.md`. | `KZ-013` | **DONE ✅ (`v0.5.0-harness` — certificato `2026-11-26 13:02`, `KZ-013`)** — QA Gate PASS (`0 P0`, `0 P1`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, MCP `5/5` tool, Antigravity Plugin schema OK, Whitepaper IT/EN `44/44`, `0` secret). |

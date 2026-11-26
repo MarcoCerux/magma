@@ -216,6 +216,16 @@ product_versions:
     qa_gate: "PASS (Arbitrum Sepolia 421614 live 14/14 deploy + 6/6 WDK E2E TX verified)"
     notes: "RM-06 (KZ-012): Live L2 Arbitrum Sepolia deployment (0.00064 ETH total gas), 6/6 Tether WDK E2E verified, Safe ERC-4337 Candide V3 configured."
 
+  v0.5.0-harness:
+    branch: "main"
+    status: "active-harness-ready"
+    release_date: "2026-11-26"
+    kaizen_cards:
+      - "KZ-013"
+    summary: "Agent Harness Ecosystem: OpenAI-Compatible /v1 Gateway + Dual-Transport MCP Server + Google Antigravity Plugin (magma-compute)"
+    notes: "RM-07 (KZ-013): Agent Harness Ecosystem — OpenAI-Compatible Gateway (/v1/models, /v1/chat/completions), Dual-Transport MCP Server (Streamable HTTP /mcp + stdio), and Google Antigravity Plugin (magma-compute)."
+    qa_gate: "PASS (KZ-013 Agent Harness Ecosystem verified; QA P2-1 CMDB promoted before tag)"
+
 distribution_artifacts:
   magma-app-web:
     role: "Client AI Mobile/Laptop"
@@ -267,6 +277,18 @@ distribution_artifacts:
       - "docker-compose.operator.yml"
       - "docs/OPERATOR-VPS-GUIDE.md"
     status: "active-v0.2.2-surfaces"
+
+  magma-antigravity-plugin:
+    role: "Agent Harness / IDE & Autonomous Agent Plugin"
+    channel: "agent-plugin-mcp"
+    path: "plugins/magma-compute/"
+    mcp_server: "qvac-runtime/magma-mcp-server.mjs"
+    transports:
+      - "streamable-http"
+      - "stdio"
+    protocol_version: "2025-03-26"
+    auto_discovery: ".agents/plugins.json"
+    status: "active-v0.5.0-harness"
 
 feature_flag_registry:
   ff_pro_rata_cu_settlement:
@@ -454,11 +476,23 @@ feature_flag_registry:
       - "qvac-runtime/magma-console-server.mjs"
       - ".github/workflows/release.yml"
 
+  ff_agent_harness_gateway:
+    status: "active"
+    default_enabled: true
+    introduced_in: "v0.5.0-harness"
+    layer: "console + mcp + plugin"
+    description: "Abilita OpenAI-Compatible Gateway (/v1/models, /v1/chat/completions) e MCP Streamable HTTP (/mcp) per Google Antigravity, Cline, Aider, Continue, LangGraph e CrewAI"
+    code_refs:
+      - "qvac-runtime/magma-mcp-server.mjs"
+      - "qvac-runtime/magma-console-server.mjs"
+      - "plugins/magma-compute/"
+      - ".agents/plugins.json"
+
 clients:
   internal-staging:
     client_name: "Magma Internal Staging (Local Workstation)"
     environment: "local-dev-staging"
-    deployed_version: "v0.4.0-pilot"
+    deployed_version: "v0.5.0-harness"
     branch: "main"
     sla_tier: "internal"
     trust_network:
@@ -492,6 +526,7 @@ clients:
       - "ff_role_separated_surfaces"
       - "ff_multi_worker_p2p"
       - "ff_signed_release_updater"
+      - "ff_agent_harness_gateway"
     disabled_feature_flags:
       - "ff_real_wdk_wallet"
     custom_overrides:
@@ -505,7 +540,7 @@ clients:
   sepolia-alpha:
     client_name: "Magma Sepolia Alpha (Public Testnet)"
     environment: "public-testnet-sepolia"
-    deployed_version: "v0.4.0-pilot"
+    deployed_version: "v0.5.0-harness"
     branch: "main"
     sla_tier: "testnet-alpha"
     trust_network:
@@ -539,6 +574,7 @@ clients:
       - "ff_role_separated_surfaces"
       - "ff_multi_worker_p2p"
       - "ff_signed_release_updater"
+      - "ff_agent_harness_gateway"
     disabled_feature_flags: []
     custom_overrides:
       default_model: "QWEN3_8B_INST_Q4_K_M"
@@ -551,7 +587,7 @@ clients:
   arbitrum-sepolia-gasless:
     client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.4.1-l2-pilot"
+    deployed_version: "v0.5.0-harness"
     branch: "main"
     sla_tier: "testnet-l2-gasless"
     trust_network:
@@ -589,6 +625,7 @@ clients:
       - "ff_wdk_gasless_usdt"
       - "ff_multi_worker_p2p"
       - "ff_signed_release_updater"
+      - "ff_agent_harness_gateway"
     disabled_feature_flags: []
     custom_overrides:
       default_model: "QWEN3_8B_INST_Q4_K_M"

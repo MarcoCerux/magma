@@ -5,7 +5,7 @@
 **Decentralized Compute, Trust & Autonomous Agent Execution Layer for Tether QVAC + WDK**
 
 - **Versione Whitepaper:** `v1.0`
-- **Baseline Verificata su Codice & Testnet:** `v0.4.1-l2-pilot` (`35/35` Rust, `8/8` Foundry, `10/10` Node, Ethereum Sepolia & Arbitrum Sepolia Live)
+- **Baseline Verificata su Codice & Testnet:** `v0.5.0-harness` (`35/35` Rust, `8/8` Foundry, `12/12` Node + suite unit MCP & OpenAI Gateway, Ethereum Sepolia L1 & Arbitrum Sepolia L2 Live)
 - **Licenza:** `Apache-2.0` (100% Open Source, Zero Token Speculativi, 100% USDt)
 - **Autore / Voce:** Co-Founder & Principal Architect — Magma Protocol (`magma.crypto`)
 - **Data:** 2026-11-26
@@ -24,9 +24,9 @@ Il protocollo disaccoppia in modo pulito quattro attori tramite **4 prodotti sep
 3. **`Magma Worker Desktop`** (proprietari di GPU consumer/workstation protetti da telemetria termica live e policy *Human-in-the-Loop*).
 4. **`Magma Trust Node`** (operatori H24 su VPS Linux senza GPU, garanti economici con *Self-Bond First-Loss* `>= 15%`).
 
-Oltre alla chat consumer, Magma inaugura una frontiera strategica progettata per la domanda AI del 2026+: l'ecosistema **Agent Harness** — combinando un **Gateway Drop-In OpenAI/MCP-compatible** per i principali coding agent esistenti (Cline, Aider, Continue, LangGraph, CrewAI, OpenHands) con il **`Magma Kaizen Harness`** nativo, capace di eseguire e verificare *Coding Bounties* deterministici in sandbox (`cargo test` / `forge test` / `pytest`) con settlement atomico in USDt.
+Oltre alla chat consumer, Magma inaugura una frontiera strategica progettata per la domanda AI del 2026+: l'ecosistema **Agent Harness** — implementato in **`v0.5.0-harness`** secondo un modello duale complementare che unisce un **Gateway OpenAI-Compatible Drop-In (`/v1/models`, `/v1/chat/completions`)** per harness open-provider (Cline, Aider, Continue, LangGraph, CrewAI, OpenHands, Goose), un **Dual-Transport MCP Server + Plugin nativo Google Antigravity (`plugins/magma-compute/`)** per delegare calcolo GPU decentralizzato anche da IDE agentici di frontiera (Google Antigravity, Claude Code, Cursor), e il blueprint del **`Magma Kaizen Harness`** nativo per *Coding Bounties* deterministici in sandbox (`cargo test` / `forge test` / `pytest`) con settlement atomico in USDt.
 
-Questo documento non è una promessa teorica: ogni meccanismo, formula e interfaccia qui descritta è ancorata alla baseline eseguibile **`v0.4.1-l2-pilot`**, già deployata e verificata end-to-end su **Ethereum Sepolia (`11155111`)** e **Arbitrum Sepolia (`421614`)**.
+Questo documento non è una promessa teorica: ogni meccanismo, formula e interfaccia qui descritta è ancorata alla baseline eseguibile **`v0.5.0-harness`**, con i contratti di produzione `v0.4.1-l2-pilot` già deployati e verificati end-to-end su **Ethereum Sepolia (`11155111`)** e **Arbitrum Sepolia (`421614`)**.
 
 ---
 
@@ -158,7 +158,7 @@ flowchart TB
     K_OP -->|"registerTrustNetwork(), createSubscriptionPlan()\nsetWorkerApproval(), dispatchSubscriptionTask()\nverifyAndSettleProRata(), settleEpochBreakage()"| ESC
 ```
 
-### 3.3 Stack Tecnologico Verificato (`v0.4.1-l2-pilot`)
+### 3.3 Stack Tecnologico Verificato (`v0.5.0-harness`)
 
 1. **Workspace Rust Pure-`std` (`7` crate, `0` dipendenze Cargo esterne, `edition 2021`, `rustc 1.100.0`):**
    - `magma-core`: tipi di dominio puri e deterministici (`task.rs`, `tokenomics.rs`, `policy.rs`, `models.rs`, `subscription.rs`, `net_http.rs`, `p2p.rs`, `updater.rs`). Compilazione istantanea, superficie di attacco supply-chain pari a zero.
@@ -301,16 +301,30 @@ Se il 2023–2025 è stato l'era della chat umana occasionale, **il 2026+ è l'e
 
 Gli Agent Harness rappresentano il **motore naturale della North Star Metric di Magma (*Weekly Settled Verified CU*)**: generano blocchi computazionali strutturati, ripetibili e perfettamente compatibili con l'economia a Cottimo Kaizen e settlement pro-rata in USDt. Per catturare questa domanda senza creare frizione per gli sviluppatori, Magma persegue una strategia a **due binari complementari**.
 
-### 6.1 Track A — Drop-In Gateway per i Principali Agent Harness Esistenti
+### 6.1 Track A — Modello Duale di Integrazione Harness (`v0.5.0-harness`): OpenAI Drop-In & Google Antigravity MCP Plugin
 
-Nessuno sviluppatore vuole riscrivere il proprio workflow agentico per adottare un nuovo layer compute. Magma prevede un **Magma Agent Gateway** esposto dai Trust Node H24 (e localmente tramite proxy CLI) pienamente compatibile con i due standard di fatto dell'industria AI:
+Nessuno sviluppatore vuole riscrivere il proprio workflow agentico per adottare un nuovo layer compute. Tuttavia, non tutti gli Agent Harness operano allo stesso modo: alcuni consentono di sostituire integralmente il backend LLM, mentre gli IDE agentici di frontiera usano un proprio modello orchestratore cloud ed estendono le capacità tramite **MCP (Model Context Protocol)** e **Plugin nativi**. Per coprire con rigore ingegneristico l'intero ecosistema, **`v0.5.0-harness`** implementa **due pattern architetturali complementari**:
 
-1. **OpenAI-Compatible Compute API (`/v1/chat/completions`, `/v1/responses`, `/v1/models`):**
-   - Supporto nativo per `stream: true` (SSE / NDJSON), *function/tool calling* strutturato, mappatura `reasoning_effort` sul sottolivello QVAC (`Fast /no_think` vs `Deep /think`) e intestazioni HTTP trasparenti (`X-Magma-Task-Id`, `X-Magma-Worker-Class`, `X-Magma-CU-Used`, `X-Magma-Result-Hash`).
-2. **MCP (Model Context Protocol) Compute Bridge:**
-   - Espone i Trust Network Magma come provider/tool MCP autenticato via chiave sessione legata al Pass USDt del wallet WDK del developer, con routing esplicito per tier di privacy (`Open`, `Verified`, `Privacy`) e modello minimo garantito (zero silent downgrade).
+#### Pattern A — LLM Provider Drop-In (`/v1/models`, `/v1/chat/completions`)
+Progettato per harness *open-provider* (**Cline, Aider, Continue, LangGraph, CrewAI, OpenHands, Goose**), dove Magma **sostituisce al 100% il provider LLM cloud** tramite `qvac-runtime/openai-bridge.mjs` esposto da `qvac-runtime/magma-console-server.mjs`:
+- **Piena compatibilità OpenAI Wire Format:** `GET /v1/models` e `POST /v1/chat/completions` con supporto sia **SSE streaming (`stream: true`)** sia risposta JSON sincrona (`stream: false`).
+- **Reasoning Control & Anti-Downgrade:** mappatura diretta di `reasoning_effort` sul sottolivello nativo Qwen 3 (`Fast /no_think` vs `Deep /think`), guardia rigorosa **Anti-Model-Downgrade (`HTTP 503`)** se la GPU non soddisfa i requisiti VRAM del modello richiesto, e metering CU autoritativo server-side.
+- **Ricevute Trasparenti in Header HTTP (`X-Magma-*`):** ogni risposta espone i metadati verificabili di sessione e consumo (`X-Magma-Task-Id`, `X-Magma-Worker-Class`, `X-Magma-CU-Used`, `X-Magma-Result-Hash`), permettendo integrazione in **1 riga di configurazione (`base_url`)** e pagamento pro-rata in USDt senza carte di credito aziendali né vendor lock-in.
 
-**Integrazione in 1 Riga di Configurazione:** qualsiasi team che oggi utilizza **Cline, Aider, Continue, LangGraph, CrewAI, OpenHands, Goose o runtime MCP/Claude-style** può puntare `base_url` verso un Trust Network Magma, selezionare la propria classe hardware (`Class M` 8B per iterazioni rapide, `Class L` 31B/35B per architettura complessa) e pagare **pro-rata in USDt** senza carte di credito aziendali, rate-limit arbitrari o cessione del codice sorgente a cloud proprietari.
+#### Pattern B — Decentralized GPU Compute Offloading via MCP & Google Antigravity Plugin (`plugins/magma-compute/`)
+Progettato per IDE agentici di frontiera come **Google Antigravity** (dove il modello orchestratore principale resta il frontier model cloud di Antigravity) nonché **Claude Code** e **Cursor**: anziché forzare la sostituzione del cervello orchestratore, Magma agisce come **co-processore GPU decentralizzato e verificabile** on-demand:
+- **Plugin Nativo Google Antigravity (`plugins/magma-compute/`):** auto-scoperto dal workspace tramite **`.agents/plugins.json`**, integra le capability di Magma direttamente nel catalogo tool dell'agente senza setup manuali complessi.
+- **Dual-Transport MCP Server:**
+  1. **Streamable HTTP (`POST /mcp`, specifica MCP `2025-03-26`):** esposto direttamente sul server Magma / Trust Node per connessione immediata anche verso nodi VPS remoti H24 senza processi locali aggiuntivi.
+  2. **Stdio Locale (`qvac-runtime/magma-mcp-server.mjs`):** trasporto JSON-RPC su standard I/O per client desktop locali, IDE e pipeline CLI.
+- **5 Tool MCP Nativi Esposti all'Agente:**
+  1. `magma_get_network_status` — legge salute della Trust Network, peer P2P online, stake collateralizzato e profilo attivo.
+  2. `magma_list_models` — espone catalogo modelli, moltiplicatori CU, VRAM richiesta ed eligibilità hardware live (Anti-Downgrade).
+  3. `magma_run_inference` — delega inferenze private, analisi batch o sottotask GPU alla Trust Network con controllo `Fast / Deep Thinking` e accounting CU pro-rata.
+  4. `magma_check_balances_and_vault` — ispeziona saldi on-chain USDt, `subscriptionPool` e `Worker Vault` tramite Tether WDK.
+  5. `magma_run_spot_check` — esegue verifica deterministica Anti-Downgrade / Anti-Sybil sullo stato dei worker della rete.
+
+L'agente Google Antigravity orchestra così il ragionamento architetturale ad alto livello e delega in autonomia inferenze private, elaborazioni batch, verifiche Anti-Sybil e job GPU su una Magma Trust Network, regolando il consumo pro-rata in USDt tramite Tether WDK.
 
 ### 6.2 Track B — `Magma Kaizen Harness` Nativo (Auto-Evolving Open-Source Compute)
 
@@ -343,20 +357,20 @@ In questo modo l'**Ecosystem Bounty Vault** non genera mai lavoro inutile: trasf
 
 ---
 
-## 7. Stato di Esecuzione Verificato (`v0.4.1-l2-pilot`, Zero Vaporware)
+## 7. Stato di Esecuzione Verificato (`v0.5.0-harness`, Zero Vaporware)
 
-Magma rifiuta la cultura dei whitepaper puramente speculativi. Ogni componente core descritto in questo documento è già costruito, versionato su Git, certificato dal gate automatico `scripts/qa-regression.ps1` e verificabile pubblicamente su due testnet EVM live.
+Magma rifiuta la cultura dei whitepaper puramente speculativi. Ogni componente core descritto in questo documento — inclusi il Gateway OpenAI `/v1/*`, il Dual-Transport MCP Server e il Plugin nativo Google Antigravity — è costruito, versionato su Git, certificato dal gate automatico `scripts/qa-regression.ps1` e supportato dai contratti live `v0.4.1-l2-pilot` verificabili pubblicamente su due testnet EVM.
 
-### 7.1 Metriche di Qualità & Governance Certificate (`v0.4.1-l2-pilot`)
+### 7.1 Metriche di Qualità & Governance Certificate (`v0.5.0-harness`)
 
-| Indicatore Verificato | Valore Reale (`v0.4.1-l2-pilot`) | Sorgente di Verifica |
+| Indicatore Verificato | Valore Reale (`v0.5.0-harness`) | Sorgente di Verifica |
 | :--- | :---: | :--- |
 | **Suite Unit Test Rust (pure-`std`, 0 dep esterne)** | **`35 / 35` PASS** | `cargo test --workspace` (`magma-core`, `telemetry`, `ledger`, `qvac`, `trust-node`) |
 | **Suite Smart Contract Foundry (`solc 0.8.24`)** | **`8 / 8` PASS** | `forge test` (`contracts/test/MagmaComputeEscrow.t.sol`) |
-| **Suite Runtime Node.js (WDK, ERC-4337, P2P, Updater)** | **`10 / 10` PASS** | `scripts/qa-regression.ps1` |
+| **Suite Runtime Node.js (WDK, ERC-4337, P2P, Updater, MCP & OpenAI Gateway)** | **`12 / 12` PASS** | `scripts/qa-regression.ps1` + unit suite MCP & OpenAI `/v1/*` |
 | **Localizzazione Bilingue `IT` / `EN`** | **`187 / 187` chiavi simmetriche** | `web/locales/it.json` & `web/locales/en.json` |
-| **Kaizen Card Completate (PDCA)** | **`12 / 12` (`KZ-001` → `KZ-012`)** | `workspace/LIVING_ROADMAP.md` & `workspace/KAIZEN_BOARD.md` |
-| **Release Tag Certificate su `main`** | **`8` tag** (`v0.1.0-mvp` → `v0.4.1-l2-pilot`) | `git tag -l` |
+| **Kaizen Card Completate (PDCA)** | **`13 / 13` (`KZ-001` → `KZ-013`)** | `workspace/LIVING_ROADMAP.md` & `workspace/KAIZEN_BOARD.md` |
+| **Release Tag Certificate su `main`** | **`9` tag** (`v0.1.0-mvp` → `v0.5.0-harness`) | `git tag -l` |
 | **Segreti / Chiavi Private Hardcoded nel Runtime** | **`0` (Secret Scanner PASS)** | `scripts/qa-regression.ps1` + `.env` fail-fast |
 | **Onboarding Guidato Worker Pilota** | **`< 3 minuti`** | `scripts/onboard-worker.ps1`, `scripts/onboard-worker.sh` |
 
@@ -380,9 +394,10 @@ Magma rifiuta la cultura dei whitepaper puramente speculativi. Ogni componente c
 
 | Fase | Milestone | Obiettivi Chiave & Soglie di Uscita |
 | :--- | :--- | :--- |
-| **Completato ✅** | **`v0.1.0-mvp` → `v0.4.1-l2-pilot`** (`RM-01` → `RM-05` + Deploy L2) | Core Rust pure-`std` (`35/35`), Escrow SafeERC20 (`8/8`), 4 Superfici isolate, Tether WDK BIP-39 + ERC-4337 Safe Accounts, P2P EIP-191 + Anti-Sybil + Spot-Check, CI/CD & Auto-Updater atomico, live su Ethereum Sepolia & Arbitrum Sepolia. |
-| **NOW** | **`RM-06` — External Pilot Execution** | Attivazione Paymaster Gasless sponsorizzato `0 ETH` su Arbitrum Sepolia, onboarding dei primi **5–10 Worker/Client/Staker indipendenti** (`< 3 min`), validazione sul campo della North Star Metric (`>= 1.000.000 CU/settimana` target pilot), certificato EV/OV Authenticode produzione e prima versione del **Drop-In OpenAI/MCP Agent Gateway**. |
-| **NEXT** | **`RM-07` — Security Audit & Mainnet L2 (`USDt / USDT0`)** | Audit indipendente di `MagmaComputeEscrow.sol` (multisig/timelock governance + challenge window slashing), migrazione del ledger Rust a RPC nativo `alloy`, deploy Mainnet L2 (Arbitrum / USDT0) con **Ecosystem Bounty Vault** attivo in auto-tapering e apertura della Directory pubblica delle Trust Networks. |
+| **Completato ✅** | **`v0.1.0-mvp` → `v0.4.1-l2-pilot`** (`RM-01` → `RM-05` + Deploy L2) | Core Rust pure-`std` (`35/35`), Escrow SafeERC20 (`8/8`), 4 Superfici isolate, Tether WDK BIP-39 + ERC-4337 Safe Accounts, P2P EIP-191 + Anti-Sybil + Spot-Check, CI/CD & Auto-Updater atomico, contratti live su Ethereum Sepolia (`11155111`) & Arbitrum Sepolia (`421614`). |
+| **Implementato / In Release (`v0.5.0-harness`) ✅** | **`RM-07` (`KZ-013`) — OpenAI `/v1/*` Gateway, Dual-Transport MCP Server & Google Antigravity Plugin** | Gateway OpenAI-Compatible (`/v1/models`, `/v1/chat/completions` SSE/JSON, `reasoning_effort`, header `X-Magma-*`), Dual-Transport MCP Server (`POST /mcp` Streamable HTTP `2025-03-26` + Stdio `magma-mcp-server.mjs`, 5 tool nativi) e Plugin nativo Google Antigravity `plugins/magma-compute/` (`.agents/plugins.json`). |
+| **NOW** | **`RM-06` — External Pilot Execution** | Attivazione Paymaster Gasless sponsorizzato `0 ETH` su Arbitrum Sepolia, onboarding dei primi **5–10 Worker/Client/Staker indipendenti** (`< 3 min`), validazione sul campo della North Star Metric (`>= 1.000.000 CU/settimana` target pilot) e certificato EV/OV Authenticode produzione. |
+| **NEXT** | **`RM-08` — Security Audit & Mainnet L2 (`USDt / USDT0`)** | Audit indipendente di `MagmaComputeEscrow.sol` (multisig/timelock governance + challenge window slashing), migrazione del ledger Rust a RPC nativo `alloy`, deploy Mainnet L2 (Arbitrum / USDT0) con **Ecosystem Bounty Vault** attivo in auto-tapering e apertura della Directory pubblica delle Trust Networks. |
 | **LATER** | **Class L/XL, `Magma Kaizen Harness` & Privacy Pools TEE** | Modelli Workstation/Cluster (`31B–304B`, `12x–30x CU`), **`Magma Kaizen Harness`** nativo per Coding Bounties auto-sostenibili, e **Privacy Pool Tier 2** con Trusted Execution Environments (NVIDIA Confidential Computing / Intel TDX) e verifica crittografica privacy-preserving. |
 
 ### 8.2 Call for Open-Source Builders & Founding Network Operators (`Apache-2.0`)
@@ -397,7 +412,7 @@ Magma è costruito per diventare un'infrastruttura pubblica, neutrale e di propr
 ### 8.3 Quickstart Tecnico per Contribuire (Giorno 1)
 
 ```powershell
-# 1. Clona il repository e verifica l'intera suite QA (Rust 35/35 + Foundry 8/8 + Node 10/10 + i18n 187/187)
+# 1. Clona il repository e verifica l'intera suite QA (Rust 35/35 + Foundry 8/8 + Node 12/12 + i18n 187/187)
 git clone <magma-repo-url> magma && cd magma
 powershell -ExecutionPolicy Bypass -File scripts/qa-regression.ps1
 

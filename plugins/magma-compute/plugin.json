@@ -1,0 +1,16 @@
+{
+  "name": "magma-compute",
+  "displayName": "Magma Compute",
+  "version": "0.5.0",
+  "description": "Decentralized Tether QVAC GPU inference, Anti-Model-Downgrade verification, P2P Spot-Checks, and WDK USDt/ERC-4337 ledger tools via Magma Trust Networks.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Check Magma Trust Network health, active GPU workers, and Tether WDK settlement mode",
+    "List available open-weight QVAC models and run a fast coding inference with CU & USDt receipt",
+    "Inspect my WDK USDt balances, Worker Vault earnings, and run an Anti-Sybil P2P spot-check"
+  ],
+  "author": {
+    "name": "Magma Protocol Contributors"
+  },
+  "homepage": "https://magma.crypto"
+}

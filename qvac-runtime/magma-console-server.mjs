@@ -49,6 +49,19 @@ import {
   compareSemver,
   verifyReleaseManifest,
 } from './release-updater.mjs';
+import {
+  OPENAI_SSE_DONE,
+  buildMagmaTransparencyHeaders,
+  buildOpenAiChatCompletion,
+  buildOpenAiModelsResponse,
+  buildOpenAiSseChunk,
+  parseOpenAiChatRequest,
+} from './openai-bridge.mjs';
+import {
+  MCP_PROTOCOL_VERSION,
+  MCP_SERVER_INFO,
+  handleMcpRequest,
+} from './magma-mcp-server.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -65,6 +78,7 @@ const wdkEnabled = clientConfig.isFeatureEnabled('ff_real_wdk_wallet');
 const gaslessEnabled = wdkEnabled && clientConfig.isFeatureEnabled('ff_wdk_gasless_usdt');
 const p2pEnabled = clientConfig.isFeatureEnabled('ff_multi_worker_p2p');
 const updaterEnabled = clientConfig.isFeatureEnabled('ff_signed_release_updater');
+const harnessGatewayEnabled = clientConfig.isFeatureEnabled('ff_agent_harness_gateway');
 const ACCOUNTS = loadRuntimeAccounts(process.env, { wdkEnabled, gaslessEnabled });
 
 const ROLE_ADDRESSES = wdkEnabled
@@ -479,11 +493,12 @@ function readBody(req) {
   });
 }
 
-function sendJson(res, status, obj) {
+function sendJson(res, status, obj, extraHeaders = {}) {
   const body = JSON.stringify(obj);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body, 'utf8'),
+    ...extraHeaders,
   });
   res.end(body);
 }
@@ -638,6 +653,287 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (req.method === 'GET' && pathname === '/v1/models') {
+      if (!harnessGatewayEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_agent_harness_gateway' });
+      }
+      if (clientConfig.isFeatureEnabled('ff_role_separated_surfaces')) {
+        const guard = checkSurfaceAccess(req.headers['x-magma-surface'], pathname);
+        if (!guard.allowed) {
+          return sendJson(res, 403, { ok: false, error: guard.reason });
+        }
+      }
+      const w = readGpuPassport();
+      const annotatedCatalog = CATALOG.map((m) => ({
+        ...m,
+        available: w.eligible_models.includes(m.id),
+      }));
+      return sendJson(res, 200, buildOpenAiModelsResponse(annotatedCatalog), {
+        'X-Magma-Profile': clientConfig.profileName,
+        'X-Magma-Anti-Downgrade': 'enforced',
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/v1/chat/completions') {
+      if (!harnessGatewayEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_agent_harness_gateway' });
+      }
+      const reqBody = JSON.parse((await readBody(req)) || '{}');
+      const w = readGpuPassport();
+      const antiDowngradeEnabled = clientConfig.isFeatureEnabled('ff_anti_model_downgrade');
+      const parsed = parseOpenAiChatRequest(reqBody, CATALOG, {
+        eligibleModels: antiDowngradeEnabled ? w.eligible_models : null,
+        activeModelId: currentModelKey || 'QWEN3_8B_INST_Q4_K_M',
+      });
+
+      if (!parsed.ok) {
+        return sendJson(
+          res,
+          parsed.status || 400,
+          { error: parsed.error },
+          {
+            'X-Magma-Anti-Downgrade': 'enforced',
+            'X-Magma-Profile': clientConfig.profileName,
+          }
+        );
+      }
+
+      if (!QVAC_PRESETS[parsed.model]) {
+        return sendJson(
+          res,
+          503,
+          {
+            error: {
+              message: `Model '${parsed.model}' is not loadable on this worker node (Anti-Model-Downgrade enforced).`,
+              type: 'magma_anti_downgrade_error',
+              code: 'model_not_available_no_downgrade',
+            },
+          },
+          {
+            'X-Magma-Anti-Downgrade': 'enforced',
+            'X-Magma-Profile': clientConfig.profileName,
+          }
+        );
+      }
+
+      try {
+        await ensureModelLoaded(parsed.model);
+      } catch (loadErr) {
+        return sendJson(
+          res,
+          503,
+          {
+            error: {
+              message: `Requested QVAC model '${parsed.model}' is not currently loaded (${sanitizeSecretText(loadErr?.message || 'unavailable')}). Silent downgrade prohibited.`,
+              type: 'magma_anti_downgrade_error',
+              code: 'model_not_available_no_downgrade',
+            },
+          },
+          {
+            'X-Magma-Anti-Downgrade': 'enforced',
+            'X-Magma-Profile': clientConfig.profileName,
+          }
+        );
+      }
+
+      if (!modelId) {
+        return sendJson(
+          res,
+          503,
+          {
+            error: {
+              message: `QVAC runtime model '${parsed.model}' is not ready (Anti-Model-Downgrade enforced).`,
+              type: 'magma_anti_downgrade_error',
+              code: 'model_not_available_no_downgrade',
+            },
+          },
+          {
+            'X-Magma-Anti-Downgrade': 'enforced',
+            'X-Magma-Profile': clientConfig.profileName,
+          }
+        );
+      }
+
+      const thinkingFlagEnabled = clientConfig.isFeatureEnabled('ff_qwen3_thinking_sublevel');
+      const effectiveThinking = thinkingFlagEnabled ? Boolean(parsed.thinking) : false;
+      const effectiveThinkingMode = effectiveThinking ? 'deep' : 'fast';
+      const meta = CATALOG.find((m) => m.id === parsed.model) || CATALOG.find((m) => m.id === currentModelKey);
+      const supportsThinking = Boolean(meta?.supportsThinking);
+      const effectivePrompt = supportsThinking
+        ? `${parsed.userPrompt} ${effectiveThinking ? '/think' : '/no_think'}`
+        : parsed.userPrompt;
+
+      const created = Math.floor(Date.now() / 1000);
+      const completionId = `chatcmpl-magma-${Date.now()}`;
+
+      const run = completion({
+        modelId,
+        history: [
+          { role: 'system', content: parsed.systemPrompt },
+          { role: 'user', content: effectivePrompt },
+        ],
+        stream: true,
+        captureThinking: true,
+      });
+
+      if (parsed.stream) {
+        const prePromptTokens = await countTokensSafe(`${parsed.systemPrompt}\n${parsed.userPrompt}`);
+        const preCu = computeAuthoritativeCu({
+          totalTokens: prePromptTokens,
+          workload: parsed.workload,
+          modelMult: meta?.mult || 1,
+        });
+        const sseHeaders = buildMagmaTransparencyHeaders({
+          modelId: parsed.model,
+          modelClass: meta?.cls || w.max_class,
+          thinkingMode: effectiveThinkingMode,
+          cuUsed: preCu,
+          usdtMicroCost: preCu * 1000,
+          workerId: w.worker,
+          profileName: clientConfig.profileName,
+        });
+
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+          ...sseHeaders,
+        });
+
+        res.write(
+          buildOpenAiSseChunk({
+            id: completionId,
+            model: parsed.model,
+            delta: { role: 'assistant', content: '' },
+            finishReason: null,
+            created,
+          })
+        );
+
+        for await (const ev of run.events) {
+          if (ev.type === 'contentDelta' && ev.text) {
+            res.write(
+              buildOpenAiSseChunk({
+                id: completionId,
+                model: parsed.model,
+                delta: { content: ev.text },
+                finishReason: null,
+                created,
+              })
+            );
+          }
+        }
+        await run.final;
+
+        res.write(
+          buildOpenAiSseChunk({
+            id: completionId,
+            model: parsed.model,
+            delta: {},
+            finishReason: 'stop',
+            created,
+          })
+        );
+        res.write(OPENAI_SSE_DONE);
+        res.end();
+        return;
+      }
+
+      for await (const _ev of run.events) {
+        // Consume stream events until run.final resolves
+      }
+      const final = await run.final;
+      const content = (final?.contentText || final?.raw?.fullText || '').trim();
+      const thinkingText = (final?.thinkingText || '').trim();
+      const pt = await countTokensSafe(`${parsed.systemPrompt}\n${parsed.userPrompt}`);
+      const ct = await countTokensSafe(content + (effectiveThinking ? thinkingText : ''));
+      const totalTokens = pt + ct;
+      const cuUsed = computeAuthoritativeCu({
+        totalTokens,
+        workload: parsed.workload,
+        modelMult: meta?.mult || 1,
+      });
+      const usdtMicroCost = cuUsed * 1000;
+      const magmaHeaders = buildMagmaTransparencyHeaders({
+        modelId: parsed.model,
+        modelClass: meta?.cls || w.max_class,
+        thinkingMode: effectiveThinkingMode,
+        cuUsed,
+        usdtMicroCost,
+        workerId: w.worker,
+        profileName: clientConfig.profileName,
+      });
+
+      return sendJson(
+        res,
+        200,
+        buildOpenAiChatCompletion({
+          id: completionId,
+          model: parsed.model,
+          content,
+          promptTokens: pt,
+          completionTokens: ct,
+          created,
+          magmaHeaders,
+        }),
+        magmaHeaders
+      );
+    }
+
+    if (req.method === 'GET' && pathname === '/mcp') {
+      if (!harnessGatewayEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_agent_harness_gateway' });
+      }
+      return sendJson(
+        res,
+        405,
+        {
+          ok: false,
+          error: 'Method Not Allowed: use POST /mcp for MCP Streamable HTTP JSON-RPC 2.0 requests.',
+          protocolVersion: MCP_PROTOCOL_VERSION,
+          serverInfo: MCP_SERVER_INFO,
+        },
+        {
+          Allow: 'POST',
+          'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
+        }
+      );
+    }
+
+    if (req.method === 'POST' && pathname === '/mcp') {
+      if (!harnessGatewayEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_agent_harness_gateway' });
+      }
+      const rawBody = await readBody(req);
+      let rpcBody;
+      try {
+        rpcBody = rawBody ? JSON.parse(rawBody) : {};
+      } catch (parseErr) {
+        return sendJson(res, 400, {
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32700, message: `Parse error: ${parseErr?.message || 'invalid JSON'}` },
+        });
+      }
+
+      const rpcResp = await handleMcpRequest(rpcBody, {
+        consoleUrl: `http://127.0.0.1:${PORT}`,
+        fetchImpl: globalThis.fetch,
+      });
+
+      // MCP 2025-03-26 Streamable HTTP: notifications return 202 Accepted with empty body
+      if (rpcResp === null || rpcResp === undefined) {
+        res.writeHead(202, { 'MCP-Protocol-Version': MCP_PROTOCOL_VERSION });
+        res.end();
+        return;
+      }
+
+      return sendJson(res, 200, rpcResp, {
+        'MCP-Protocol-Version': MCP_PROTOCOL_VERSION,
+        'X-Magma-Profile': clientConfig.profileName,
+      });
+    }
+
     if (req.method === 'GET' && pathname === '/health') {
       await syncLocalWorkerIntoPool();
       const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
@@ -656,6 +952,7 @@ const server = http.createServer(async (req, res) => {
         gasless_enabled: gaslessEnabled,
         multi_worker_p2p: p2pEnabled,
         signed_release_updater: updaterEnabled,
+        agent_harness_gateway: harnessGatewayEnabled,
         peers_healthy: peersHealthy,
         explorer_url: EXPLORER_URL,
         role_separated_surfaces: clientConfig.isFeatureEnabled('ff_role_separated_surfaces'),
