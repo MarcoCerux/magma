@@ -1,5 +1,7 @@
 # MAGMA (`magma.crypto`) — Official Open-Source Whitepaper
 
+> English edition: [WHITEPAPER-magma-protocol.en.md](./WHITEPAPER-magma-protocol.en.md)
+
 **Decentralized Compute, Trust & Autonomous Agent Execution Layer for Tether QVAC + WDK**
 
 - **Versione Whitepaper:** `v1.0`
