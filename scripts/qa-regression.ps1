@@ -61,6 +61,7 @@ try {
         "qvac-runtime\config-loader.mjs",
         "qvac-runtime\wdk-wallet.mjs",
         "qvac-runtime\wdk-gasless.mjs",
+        "qvac-runtime\p2p-mesh.mjs",
         "qvac-runtime\wdk-keygen.mjs",
         "qvac-runtime\sepolia-e2e-smoke.mjs",
         "qvac-runtime\magma-console-server.mjs",

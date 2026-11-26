@@ -5,6 +5,7 @@
 
 pub mod models;
 pub mod net_http;
+pub mod p2p;
 pub mod policy;
 pub mod subscription;
 pub mod task;

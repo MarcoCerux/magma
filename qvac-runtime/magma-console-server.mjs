@@ -41,6 +41,10 @@ import {
   deriveGaslessSmartAddresses,
   wdkGaslessSendContractTx,
 } from './wdk-gasless.mjs';
+import {
+  P2PWorkerPool,
+  signWorkerHeartbeat,
+} from './p2p-mesh.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -55,6 +59,7 @@ const clientConfig = loadClientConfig({
 });
 const wdkEnabled = clientConfig.isFeatureEnabled('ff_real_wdk_wallet');
 const gaslessEnabled = wdkEnabled && clientConfig.isFeatureEnabled('ff_wdk_gasless_usdt');
+const p2pEnabled = clientConfig.isFeatureEnabled('ff_multi_worker_p2p');
 const ACCOUNTS = loadRuntimeAccounts(process.env, { wdkEnabled, gaslessEnabled });
 
 const ROLE_ADDRESSES = wdkEnabled
@@ -172,6 +177,49 @@ let currentModelKey = null;
 let totalEpochCuWorked = 0;
 const transcripts = new Map();
 const sessionCuUsage = new Map();
+const p2pPool = new P2PWorkerPool();
+let localHeartbeatNonce = 0;
+
+async function syncLocalWorkerIntoPool() {
+  const w = readGpuPassport();
+  localHeartbeatNonce += 1;
+  const nowSecs = Math.floor(Date.now() / 1000);
+  const rawPayload = {
+    worker: w.worker,
+    endpoint: w.endpoint,
+    gpu: w.gpu,
+    vram_total_mib: Number(w.vram_total_mib || 8192),
+    vram_free_mib: Number(w.vram_free_mib || 6000),
+    temp_c: Number(w.temp_c || 55),
+    ac_power: true,
+    max_class: w.max_class,
+    tok_per_sec: Number(w.tok_per_sec || 45),
+    active_model: w.active_model,
+    eligible_models: w.eligible_models || [],
+    hardware_fingerprint: `local-primary:${w.gpu}:${w.vram_total_mib || 8192}`,
+    timestamp_secs: nowSecs,
+    nonce: localHeartbeatNonce,
+    transport_mode: process.env.MAGMA_P2P_TRANSPORT || 'direct-http',
+    relay_url: process.env.MAGMA_HOLEPUNCH_RELAY_URL || '',
+    peer_id: process.env.MAGMA_P2P_PEER_ID || 'local-primary',
+    is_local: true,
+  };
+
+  let signature = null;
+  if (wdkEnabled && ACCOUNTS.WDK_SEED_PHRASE) {
+    try {
+      const signed = await signWorkerHeartbeat({
+        seedPhrase: ACCOUNTS.WDK_SEED_PHRASE,
+        index: ACCOUNTS.ROLE_INDICES.worker ?? 3,
+        payload: rawPayload,
+      });
+      signature = signed.signature;
+    } catch {}
+  }
+
+  p2pPool.registerHeartbeat(rawPayload, signature, { requireSignature: false, nowSecs });
+  return w;
+}
 
 function sanitizeSecretText(msg) {
   let out = String(msg || '');
@@ -586,21 +634,80 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && pathname === '/health') {
+      await syncLocalWorkerIntoPool();
+      const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
+      const peersHealthy = p2pPool.listPeers({ maxTempC }).filter((p) => p.healthy).length;
       return sendJson(res, 200, {
         status: 'ok',
         network: 'Magma Verified Alpha',
         tier: 'Verified',
         stake_usdt: 100000,
-        workers_online: 1,
+        workers_online: Math.max(1, peersHealthy),
         active_model: currentModelKey,
         client_profile: clientConfig.profileName,
         deployed_version: clientConfig.deployedVersion,
         active_feature_flags: clientConfig.activeFlags,
         wdk_enabled: wdkEnabled,
         gasless_enabled: gaslessEnabled,
+        multi_worker_p2p: p2pEnabled,
+        peers_healthy: peersHealthy,
         explorer_url: EXPLORER_URL,
         role_separated_surfaces: clientConfig.isFeatureEnabled('ff_role_separated_surfaces'),
       });
+    }
+
+    if (req.method === 'GET' && pathname === '/p2p/peers') {
+      await syncLocalWorkerIntoPool();
+      const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
+      const peers = p2pPool.listPeers({ maxTempC });
+      return sendJson(res, 200, {
+        ok: true,
+        p2p_enabled: p2pEnabled,
+        peers_total: peers.length,
+        peers_healthy: peers.filter((p) => p.healthy).length,
+        peers,
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/p2p/heartbeat') {
+      if (!p2pEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_multi_worker_p2p' });
+      }
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const hbPayload = body.payload && typeof body.payload === 'object' ? body.payload : body;
+      const signature = body.signature || '';
+      const result = p2pPool.registerHeartbeat(hbPayload, signature, { requireSignature: true });
+      return sendJson(res, result.status || (result.ok ? 200 : 400), result);
+    }
+
+    if (req.method === 'POST' && pathname === '/p2p/spot-check') {
+      if (!p2pEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_multi_worker_p2p' });
+      }
+      await syncLocalWorkerIntoPool();
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const targetWorker = body.worker || ROLE_ADDRESSES.worker;
+      const peers = p2pPool.listPeers();
+      const found = peers.find((p) => p.worker.toLowerCase() === String(targetWorker).toLowerCase());
+      const requestedModel = body.requested_model || currentModelKey || 'QWEN3_8B_INST_Q4_K_M';
+      const expectedClass = body.expected_class || found?.max_class || 'LaptopGpu';
+      const observedClass = body.observed_class || found?.max_class || 'LaptopGpu';
+      const observedLatencyMs =
+        body.observed_latency_ms !== undefined ? Number(body.observed_latency_ms) : 420;
+      const maxExpectedLatencyMs =
+        body.max_expected_latency_ms !== undefined ? Number(body.max_expected_latency_ms) : 5000;
+      const deterministicTokenMatch =
+        body.deterministic_token_match !== undefined ? Boolean(body.deterministic_token_match) : true;
+
+      const result = p2pPool.evaluateSpotCheck(targetWorker, {
+        requestedModel,
+        expectedClass,
+        observedClass,
+        observedLatencyMs,
+        maxExpectedLatencyMs,
+        deterministicTokenMatch,
+      });
+      return sendJson(res, result.status || (result.ok ? 200 : 400), result);
     }
 
     if (req.method === 'GET' && pathname === '/wallet/wdk') {
@@ -683,9 +790,23 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && pathname === '/route') {
-      const { model = '' } = JSON.parse((await readBody(req)) || '{}');
-      const w = readGpuPassport();
+      const { model = '', exclude_workers = [] } = JSON.parse((await readBody(req)) || '{}');
       const antiDowngradeEnabled = clientConfig.isFeatureEnabled('ff_anti_model_downgrade');
+      const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
+
+      if (p2pEnabled && antiDowngradeEnabled) {
+        await syncLocalWorkerIntoPool();
+        const meta = CATALOG.find((m) => m.id === model);
+        const requiredVramMib = meta ? Math.ceil(meta.vram * 1.15) : 0;
+        const routeRes = p2pPool.routeModel(model, {
+          requiredVramMib,
+          maxTempC,
+          excludeWorkers: Array.isArray(exclude_workers) ? exclude_workers : [],
+        });
+        return sendJson(res, routeRes.status || (routeRes.routed ? 200 : 503), routeRes);
+      }
+
+      const w = readGpuPassport();
       if (!antiDowngradeEnabled || w.eligible_models.includes(model)) {
         return sendJson(res, 200, { routed: true, model, worker: w.worker, gpu: w.gpu, temp_c: w.temp_c });
       }
@@ -1056,6 +1177,7 @@ process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 await initQvac();
+await syncLocalWorkerIntoPool();
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`==================================================================`);
   console.log(`  MAGMA CONSOLE ONLINE -> http://127.0.0.1:${PORT}`);

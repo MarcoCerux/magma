@@ -16,28 +16,25 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — pronto per `RM-04` / `KZ-010`)*
+*(Nessun task in corso — pronto per `RM-05` / `KZ-011`)*
 
 ---
 
 ## READY FOR DEV
 
-- **ID:** KZ-010
-- **Collegato a Roadmap:** RM-04
-- **Titolo:** Multi-Worker P2P Discovery, Heartbeat firmati WDK & Spot-Check Anti-Downgrade su `magma-trust-node`
-- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.3-gasless` → target `v0.3.0-p2p`
+- **ID:** KZ-011
+- **Collegato a Roadmap:** RM-05
+- **Titolo:** Packaging Produzione Cross-Platform, Checksum/Code Signing Pipeline & Worker Auto-Updater/Onboarding (`< 3 min`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.3.0-p2p` → target `v0.4.0-pilot`
 - **Tracciamento Temporale:** In attesa di avvio | Durata: —
-- **Ipotesi PDCA (Plan):** Se abilitiamo su `magma-trust-node` e `magma-worker` la registrazione multi-worker con heartbeat firmati crittograficamente (chiave BIP-39 WDK), routing model-aware con failover automatico tra `>= 2` nodi e spot-check deterministico anti-downgrade (su seed/output/telemetria anti-Sybil), potremo orchestrare più GPU indipendenti garantendo `0%` Model-Downgrade e SLA continuo entro `v0.3.0-p2p`.
-- **Scope Tecnico:** Full-Stack Rust & Node (`crates/magma-trust-node`, `crates/magma-worker`, `crates/magma-core`, `crates/magma-telemetry`, `qvac-runtime/`) | **Feature Flag:** `ff_multi_worker_p2p`
+- **Ipotesi PDCA (Plan):** Se introduciamo una pipeline di packaging riproducibile Windows/Linux con manifest `SHA-256` firmato + supporto Code Signing Authenticode, un flusso di onboarding guidato Worker (`< 3 min` con pre-flight GPU/HITL) e un modulo Auto-Updater con verifica crittografica prima della sostituzione del binario, porteremo a `0` i blocchi di installazione/AV nei pilot e ridurremo a `< 3 min` il *Time-to-First-Heartbeat* dei nuovi Worker entro `v0.4.0-pilot`.
+- **Scope Tecnico:** DevOps / Rust / Packaging (`scripts/`, `.github/workflows/` o pipeline release, `crates/magma-worker`, `workspace/CLIENT_CONFIG_MATRIX.yaml`, `docs/`) | **Feature Flag:** `ff_signed_release_updater`
 - **Criteri di Accettazione (Do & Check):**
-  - [ ] Discovery & Heartbeat firmati WDK (protetti da `ff_multi_worker_p2p`): ogni `magma-worker` firma periodicamente il proprio `CapabilityProfile` (GPU, VRAM libera, `T_GPU`, `ModelClass`, nonce/timestamp anti-replay) e `magma-trust-node` verifica firma crittografica e TTL escludendo automaticamente nodi stale o non verificati
-  - [ ] Routing multi-worker model-aware + failover automatico: con `>= 2` worker registrati (`Class S`/`M`/`L`), `magma-trust-node` instrada esclusivamente su worker idonei (downgrade vietato) ed esegue failover trasparente se un nodo supera la soglia termica (`T_GPU > 78°C`) o perde l'heartbeat
-  - [ ] Spot-Check deterministico Anti-Downgrade & Anti-Sybil Telemetry: challenge periodica / random su prompt deterministico + controlli coerenza telemetria hardware, con marcatura/quarantena automatica dei worker anomali e hook pronto per `slashForFraud()`
-  - [ ] Integrazione P2P/Relay compatibile NAT (Holepunch / Blind Relay o transport astratto) e retrocompatibilità preservata con `ff_multi_worker_p2p` disabilitato
-  - [ ] Test unitari/integrazione multi-worker + suite completa di regressione (`Rust`, `Foundry`, Node syntax, `0 hardcoded secrets`, i18n) certificata con **QA Gate: PASS** su `QA Agent`
+  - [ ] Pipeline/script di packaging cross-platform (`windows-x64`, `linux-x64`) per `magma-worker` e `magma-trust-node` genera archivi release versionati, file `SHA256SUMS` e manifest JSON firmato (`version`, `channel`, `sha256`, `signature`), con hook Authenticode (`signtool` / certificato esterno via `.env`/CI secrets, zero chiavi o certificati nel repo)
+  - [ ] Modulo Auto-Updater protetto da feature flag `ff_signed_release_updater`: controlla nuovi rilasci dal canale configurato nella CM Matrix, verifica obbligatoriamente `SHA-256` e firma del manifest prima di applicare l'aggiornamento e garantisce rollback atomico in caso di errore/corruzione
+  - [ ] Flusso di Pilot Onboarding guidato (`< 3 min`, Windows PowerShell + Linux shell / UI wizard) che esegue auto-discovery GPU/VRAM (`nvidia-smi`), genera/importa wallet WDK BIP-39, imposta policy HITL termica (`max_gpu_temp_celsius`, `auto_accept_max_minutes`) e verifica il primo heartbeat firmato verso `magma-trust-node`
+  - [ ] Compatibilità retroattiva preservata con `ff_signed_release_updater` disabilitato e test di regressione completo (`29+ Rust`, `8+ Foundry`, Node syntax, `0 hardcoded secrets`, i18n) certificato con **QA Gate: PASS** su `QA Agent`
 - **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
-
-*(Prossimo candidato in backlog discovery: `KZ-011` su `RM-05` — Packaging Produzione & Code Signing Windows/Linux + Auto-Updater)*
 
 ---
 
@@ -55,8 +52,9 @@
 | **KZ-008** | RM-03.6 | `v0.2.0-beta` → **`v0.2.2-surfaces`** (`main`) | `v0.2.2-surfaces` | `2026-11-25 09:44` | `2026-11-25 09:56` | `~8 min` *(parallelo 12 min)* | ✅ PASS (`9/9`) |
 | **KZ-009** | RM-03.6 | `v0.2.0-beta` → **`v0.2.2-surfaces`** (`main`) | `v0.2.2-surfaces` | `2026-11-25 09:44` | `2026-11-25 09:56` | `~4 min` *(parallelo 12 min)* | ✅ PASS (`9/9`) |
 | **KZ-007** | RM-03.5 | `v0.2.2-surfaces` → **`v0.2.3-gasless`** (`main`) | `v0.2.3-gasless` | `2026-11-25 10:01` | `2026-11-25 10:12` | `~11 min` | ✅ PASS (`11/11`) |
+| **KZ-010** | RM-04 | `v0.2.3-gasless` → **`v0.3.0-p2p`** (`main`) | `v0.3.0-p2p` | `2026-11-26 09:57` | `2026-11-26 10:11` | `~14 min` | ✅ PASS (`10/10`) |
 
-*Totale Cicli `RM-01` + `RM-02` + `RM-03` + `RM-03.6` + `RM-03.5` (**9 Kaizen Card**): **~76 min** di esecuzione attiva complessiva su 5 rilasci certificati (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless`).*
+*Totale Cicli `RM-01`..`RM-04` (**10 Kaizen Card**): **~90 min** di esecuzione attiva complessiva su 6 rilasci certificati (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p`).*
 
 ---
 
@@ -189,3 +187,18 @@
   - [x] Compatibilità retroattiva preservata con `ff_wdk_gasless_usdt` disabilitato sui profili esistenti (`internal-staging` Anvil e `sepolia-alpha` EOA)
   - [x] Test di regressione completo (`20/20 Rust`, `8/8 Foundry`, check sintassi Node, `0 hardcoded secrets`, parità i18n `IT`/`EN`) superato con **QA Gate: PASS (`11/11`)** su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS (`11/11`)** (`v0.2.3-gasless` — `@tetherto/wdk-wallet-evm-erc-4337@1.0.0-beta.26`, Safe Smart Accounts Zero-ETH, Paymaster sponsored + USDt ERC-20, Arbitrum Sepolia `421614`; deploy live pronto via `wdk-keygen --network arbitrum-sepolia` + `scripts/deploy-arbitrum-sepolia.ps1`).
+
+- **ID:** KZ-010
+- **Collegato a Roadmap:** RM-04
+- **Titolo:** Multi-Worker P2P Discovery, Heartbeat firmati WDK & Spot-Check Anti-Downgrade su `magma-trust-node`
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.2.3-gasless` → **`v0.3.0-p2p`** (`main`, tag `v0.3.0-p2p`)
+- **Tracciamento Temporale:** Avvio: `2026-11-26 09:57` | Fine: `2026-11-26 10:11` | Durata Attiva: `~14 min`
+- **Ipotesi PDCA (Plan):** Se abilitiamo su `magma-trust-node` e `magma-worker` la registrazione multi-worker con heartbeat firmati crittograficamente (chiave BIP-39 WDK), routing model-aware con failover automatico tra `>= 2` nodi e spot-check deterministico anti-downgrade (su seed/output/telemetria anti-Sybil), potremo orchestrare più GPU indipendenti garantendo `0%` Model-Downgrade e SLA continuo entro `v0.3.0-p2p`.
+- **Scope Tecnico:** Full-Stack Rust & Node (`crates/magma-trust-node`, `crates/magma-worker`, `crates/magma-core`, `crates/magma-telemetry`, `qvac-runtime/`, `web/`) | **Feature Flag:** `ff_multi_worker_p2p`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Discovery & Heartbeat firmati WDK (EIP-191, protetti da `ff_multi_worker_p2p`): ogni `magma-worker` firma periodicamente il proprio `CapabilityProfile` (GPU, VRAM libera, `T_GPU`, `ModelClass`, nonce/timestamp anti-replay) e `magma-trust-node` verifica firma crittografica e TTL escludendo automaticamente nodi stale o non verificati
+  - [x] Routing multi-worker model-aware + failover automatico termico/TTL: con `>= 2` worker registrati (`Class S`/`M`/`L`), `magma-trust-node` instrada esclusivamente su worker idonei (downgrade vietato) ed esegue failover trasparente se un nodo supera la soglia termica (`T_GPU > 78°C`) o perde l'heartbeat
+  - [x] Spot-Check deterministico Anti-Downgrade & Anti-Sybil Telemetry: challenge periodica / random su prompt deterministico + controlli coerenza telemetria hardware, con marcatura/quarantena automatica (`slash_candidate`) dei worker anomali e hook pronto per `slashForFraud()`
+  - [x] Integrazione P2P/Relay compatibile NAT (`HolepunchRelay`) + Operator P2P Mesh UI e retrocompatibilità preservata con `ff_multi_worker_p2p` disabilitato
+  - [x] Test unitari/integrazione multi-worker + suite completa di regressione (`29/29` Rust pure-`std`, `8/8` Foundry, Node syntax, `0 hardcoded secrets`, i18n) certificata con **QA Gate: PASS (`10/10`)** su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS (`10/10`)** (`v0.3.0-p2p` — `29/29` Rust pure-`std`, `8/8` Foundry, EIP-191 WDK Signed Heartbeats, Failover Multi-Worker termico/TTL, Anti-Sybil Telemetry, Spot-Check Anti-Downgrade + Quarantine/`slash_candidate`, `HolepunchRelay`, Operator P2P Mesh UI).

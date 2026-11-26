@@ -324,6 +324,7 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
     p === '/workers' ||
     p === '/balances' ||
     p === '/wallet/wdk' ||
+    p === '/p2p/peers' ||
     p.startsWith('/locales/')
   ) {
     return { allowed: true };
@@ -334,9 +335,9 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
     expectedSurface = 'app';
   } else if (p.startsWith('/stake/')) {
     expectedSurface = 'stake';
-  } else if (p.startsWith('/worker/')) {
+  } else if (p.startsWith('/worker/') || p === '/p2p/heartbeat') {
     expectedSurface = 'worker';
-  } else if (p === '/epoch/breakage') {
+  } else if (p === '/epoch/breakage' || p === '/p2p/spot-check') {
     expectedSurface = 'operator';
   }
 

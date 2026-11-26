@@ -165,5 +165,17 @@
   "alert_stake_claim_ok": "💰 Real Yield incassato sul tuo wallet Staker!",
   "alert_stake_unbond_ok": "⏳ Richiesta di Unbonding per {amount} mUSDt inviata on-chain (sblocco in 7 giorni).",
   "alert_stake_withdraw_ok": "🏦 Prelievo Unbonded completato sul tuo wallet Staker!",
-  "badge_gasless_erc4337": "⚡ Zero-ETH Gasless (ERC-4337)"
+  "badge_gasless_erc4337": "⚡ Zero-ETH Gasless (ERC-4337)",
+  "p2p_mesh_title": "🌐 P2P Worker Mesh & Anti-Sybil Spot-Check",
+  "p2p_th_worker": "Worker Peer",
+  "p2p_th_gpu": "GPU & Telemetria",
+  "p2p_th_transport": "Transport",
+  "p2p_th_sig": "Firma EIP-191",
+  "p2p_th_status": "Stato",
+  "p2p_th_action": "Azione",
+  "p2p_btn_spot_check": "🛡️ Run Spot-Check",
+  "p2p_loading": "Caricamento peer P2P...",
+  "p2p_empty": "Nessun worker peer registrato.",
+  "p2p_spot_pass": "✅ Spot-Check superato per {worker}! Punteggio: {score}/100.",
+  "p2p_spot_fail": "🚨 Spot-Check FALLITO per {worker}! Peer messo in QUARANTENA (slash_candidate=true): {reason}"
 }

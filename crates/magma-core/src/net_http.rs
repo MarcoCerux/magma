@@ -181,19 +181,30 @@ pub fn json_unescape(input: &str) -> String {
 }
 
 pub fn extract_json_string(json: &str, key: &str) -> Option<String> {
-    let needle = format!("\"{key}\":\"");
-    let start = json.find(&needle)? + needle.len();
-    let bytes = json.as_bytes();
-    let mut i = start;
-    while i < bytes.len() {
-        if bytes[i] == b'\\' {
-            i += 2;
-            continue;
+    let needle = format!("\"{key}\":");
+    let mut search_from = 0;
+    while let Some(pos) = json[search_from..].find(&needle) {
+        let after_colon = search_from + pos + needle.len();
+        let rest = &json[after_colon..];
+        let trimmed_offset = rest.len() - rest.trim_start().len();
+        let value_start = after_colon + trimmed_offset;
+        let bytes = json.as_bytes();
+        if bytes.get(value_start) == Some(&b'"') {
+            let start = value_start + 1;
+            let mut i = start;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' {
+                    i += 2;
+                    continue;
+                }
+                if bytes[i] == b'"' {
+                    return Some(json_unescape(&json[start..i]));
+                }
+                i += 1;
+            }
+            return None;
         }
-        if bytes[i] == b'"' {
-            return Some(json_unescape(&json[start..i]));
-        }
-        i += 1;
+        search_from = after_colon;
     }
     None
 }
@@ -226,15 +237,18 @@ pub fn extract_json_bool(json: &str, key: &str) -> Option<bool> {
 }
 
 pub fn extract_json_string_array(json: &str, key: &str) -> Vec<String> {
-    let needle = format!("\"{key}\":[");
+    let needle = format!("\"{key}\":");
     let Some(start) = json.find(&needle) else {
         return Vec::new();
     };
-    let rest = &json[start + needle.len()..];
-    let Some(end) = rest.find(']') else {
+    let rest = json[start + needle.len()..].trim_start();
+    let Some(after_bracket) = rest.strip_prefix('[') else {
         return Vec::new();
     };
-    rest[..end]
+    let Some(end) = after_bracket.find(']') else {
+        return Vec::new();
+    };
+    after_bracket[..end]
         .split(',')
         .map(|s| s.trim().trim_matches('"').to_string())
         .filter(|s| !s.is_empty())

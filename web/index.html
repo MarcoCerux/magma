@@ -494,6 +494,28 @@
           </tbody>
         </table>
       </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title" data-i18n="p2p_mesh_title">🌐 P2P Worker Mesh &amp; Anti-Sybil Spot-Check</span>
+          <button class="btn btn-ghost" onclick="refreshP2PPeers()" data-i18n="btn_refresh">↻ Aggiorna Saldi</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="p2p_th_worker">Worker Peer</th>
+              <th data-i18n="p2p_th_gpu">GPU &amp; Telemetria</th>
+              <th data-i18n="p2p_th_transport">Transport</th>
+              <th data-i18n="p2p_th_sig">Firma EIP-191</th>
+              <th data-i18n="p2p_th_status">Stato</th>
+              <th data-i18n="p2p_th_action">Azione</th>
+            </tr>
+          </thead>
+          <tbody id="p2pPeersBody">
+            <tr><td colspan="6" style="color:var(--text-muted)" data-i18n="p2p_loading">Caricamento peer P2P...</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <!-- TAB STAKE (Magma Staking Portal) -->
@@ -744,7 +766,7 @@
         network: t('title_network'),
       };
       document.getElementById('topbarTitle').textContent = titles[id] || t('title_chat');
-      if (id === 'network') refreshBalances();
+      if (id === 'network') { refreshBalances(); refreshP2PPeers(); }
       if (id === 'stake') refreshStakeInfo();
     }
 
@@ -1333,6 +1355,66 @@
       alert(tf('alert_breakage_ok', { amount: fmtUsdt(d.breakage_settled) }));
     }
 
+    async function refreshP2PPeers() {
+      const body = document.getElementById('p2pPeersBody');
+      if (!body) return;
+      try {
+        const res = await apiFetch('/p2p/peers');
+        const data = await res.json();
+        if (!res.ok || !data.ok) return;
+        const peers = data.peers || [];
+        if (peers.length === 0) {
+          body.innerHTML = `<tr><td colspan="6" style="color:var(--text-muted)">${t('p2p_empty')}</td></tr>`;
+          return;
+        }
+        body.innerHTML = peers.map(p => {
+          const shortAddr = p.worker ? `${p.worker.slice(0, 10)}...${p.worker.slice(-4)}` : '—';
+          const transportBadge = p.transport_mode === 'holepunch-relay'
+            ? '<span class="pill teal" style="font-size:11px;">🕳️ Holepunch Relay</span>'
+            : '<span class="pill" style="font-size:11px;">Direct HTTP</span>';
+          const sigBadge = p.signature_verified
+            ? '<span class="pill teal" style="font-size:11px;">✅ EIP-191</span>'
+            : '<span class="pill" style="font-size:11px;">Local</span>';
+          const statusBadge = p.quarantined
+            ? `<span class="pill magma" style="font-size:11px;">🚨 Quarantined${p.slash_candidate ? ' (Slash)' : ''}</span>`
+            : p.healthy
+              ? `<span class="pill teal" style="font-size:11px;">● Healthy (${p.spot_check_score})</span>`
+              : '<span class="pill" style="font-size:11px;">Stale / Hot</span>';
+          return `<tr>
+            <td class="mono" style="font-size:11.5px;">${shortAddr}</td>
+            <td><strong>${p.gpu}</strong><br/><span class="mono" style="font-size:11px;color:var(--text-muted)">${p.vram_free_mib} MiB • ${p.temp_c}°C • ${p.tok_per_sec} tok/s</span></td>
+            <td>${transportBadge}</td>
+            <td>${sigBadge}</td>
+            <td>${statusBadge}</td>
+            <td><button class="btn btn-ghost" style="padding:5px 10px;font-size:11.5px;" onclick="runPeerSpotCheck('${p.worker}')">${t('p2p_btn_spot_check')}</button></td>
+          </tr>`;
+        }).join('');
+      } catch {}
+    }
+
+    async function runPeerSpotCheck(workerAddr) {
+      try {
+        const res = await apiFetch('/p2p/spot-check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ worker: workerAddr })
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) {
+          alert(d.error || d.reason || 'Spot-Check error');
+          return;
+        }
+        await refreshP2PPeers();
+        if (d.passed) {
+          alert(tf('p2p_spot_pass', { worker: d.worker, score: d.spot_check_score }));
+        } else {
+          alert(tf('p2p_spot_fail', { worker: d.worker, reason: d.reason || 'mismatch' }));
+        }
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
     function openHitlModal() { document.getElementById('hitlModal').classList.add('open'); }
     function resolveHitl(accepted) {
       document.getElementById('hitlModal').classList.remove('open');
@@ -1348,6 +1430,7 @@
       applySurfaceLayout();
       pollTelemetry();
       refreshBalances();
+      refreshP2PPeers();
       if (SURFACE === 'stake') refreshStakeInfo();
       setInterval(pollTelemetry, 4000);
     })();

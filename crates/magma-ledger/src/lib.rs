@@ -149,6 +149,62 @@ impl CastLedger {
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
     }
 
+    /// Firma un messaggio heartbeat canonico in formato EIP-191 (`cast wallet sign`),
+    /// senza mai loggare né esporre la chiave privata in caso di errore.
+    pub fn sign_heartbeat_payload(
+        &self,
+        private_key: &str,
+        message: &str,
+    ) -> Result<String, LedgerError> {
+        let pk = private_key.trim();
+        if pk.is_empty() {
+            return Err(LedgerError::ParseError(
+                "Chiave privata vuota per firma heartbeat".to_string(),
+            ));
+        }
+        if message.is_empty() {
+            return Err(LedgerError::ParseError(
+                "Messaggio heartbeat vuoto".to_string(),
+            ));
+        }
+        let output = Command::new(&self.cast_bin)
+            .args(["wallet", "sign", "--private-key", pk, message])
+            .output()
+            .map_err(|e| LedgerError::CommandFailed(format!("Impossibile avviare cast: {e}")))?;
+        if !output.status.success() {
+            return Err(LedgerError::CommandFailed(
+                "cast wallet sign fallito (verifica chiave privata o installazione cast)"
+                    .to_string(),
+            ));
+        }
+        let sig = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if !sig.starts_with("0x") || sig.len() < 130 {
+            return Err(LedgerError::ParseError(
+                "Firma EIP-191 restituita da cast non valida".to_string(),
+            ));
+        }
+        Ok(sig)
+    }
+
+    /// Verifica crittograficamente una firma EIP-191 tramite `cast wallet verify`.
+    pub fn verify_heartbeat_signature(
+        &self,
+        expected_addr: &str,
+        message: &str,
+        signature: &str,
+    ) -> Result<bool, LedgerError> {
+        let addr = expected_addr.trim();
+        let sig = signature.trim();
+        if addr.is_empty() || message.is_empty() || sig.is_empty() {
+            return Ok(false);
+        }
+        let output = Command::new(&self.cast_bin)
+            .args(["wallet", "verify", "--address", addr, message, sig])
+            .output()
+            .map_err(|e| LedgerError::CommandFailed(format!("Impossibile avviare cast: {e}")))?;
+        Ok(output.status.success())
+    }
+
     /// Il Cliente approva e sottoscrive il piano di abbonamento (es. Starter 10 USDt/mese).
     pub fn subscribe_plan(
         &self,
@@ -363,5 +419,63 @@ mod tests {
                 "Mismatch BIP-39/WDK sull'indice {index}"
             );
         }
+    }
+
+    #[test]
+    fn signs_and_verifies_eip191_heartbeat_payload_and_rejects_tampering() {
+        let cast_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join(".tools")
+            .join("foundry")
+            .join("cast.exe");
+        let cast_bin = if cast_path.exists() {
+            cast_path
+        } else {
+            PathBuf::from("cast")
+        };
+
+        let ledger = CastLedger::new(cast_bin, "http://127.0.0.1:8545", "0x0", "0x0");
+        let hb = magma_core::p2p::SignedHeartbeat {
+            worker: LocalDevAccounts::WORKER_ADDR.to_string(),
+            endpoint: "http://127.0.0.1:7800".to_string(),
+            gpu: "NVIDIA GeForce RTX 3070 Laptop GPU".to_string(),
+            vram_total_mib: 8192,
+            vram_free_mib: 7486,
+            temp_c: 61,
+            ac_power: true,
+            tok_per_sec: 50.0,
+            eligible_models: vec![
+                "QWEN3_600M_INST_Q4".to_string(),
+                "QWEN3_8B_INST_Q4_K_M".to_string(),
+            ],
+            hardware_fingerprint: "hwfp-dev-rtx3070".to_string(),
+            timestamp_secs: 1_700_000_123,
+            nonce: 1,
+            transport: magma_core::p2p::TransportKind::DirectHttp,
+            signature: String::new(),
+        };
+
+        let canonical = hb.canonical_message();
+        let signature = ledger
+            .sign_heartbeat_payload(LocalDevAccounts::WORKER_PK, &canonical)
+            .unwrap();
+        assert!(signature.starts_with("0x"));
+
+        // Verifica valida con stesso messaggio e indirizzo Worker atteso
+        assert!(ledger
+            .verify_heartbeat_signature(LocalDevAccounts::WORKER_ADDR, &canonical, &signature)
+            .unwrap());
+
+        // Messaggio manomesso (es. temperatura o tok/s alterati) -> rifiutato
+        let tampered = canonical.replace("|50|", "|500|");
+        assert!(!ledger
+            .verify_heartbeat_signature(LocalDevAccounts::WORKER_ADDR, &tampered, &signature)
+            .unwrap());
+
+        // Indirizzo wallet diverso -> rifiutato
+        assert!(!ledger
+            .verify_heartbeat_signature(LocalDevAccounts::CLIENT_ADDR, &canonical, &signature)
+            .unwrap());
     }
 }

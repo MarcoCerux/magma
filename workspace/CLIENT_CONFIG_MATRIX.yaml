@@ -8,7 +8,7 @@
 metadata:
   schema_version: "2.0.0"
   project: "Magma (magma.crypto)"
-  last_updated: "2026-11-25"
+  last_updated: "2026-11-26"
   owner: "Configuration Management Agent"
   git_initialized: true
   git_branch: "main"
@@ -192,6 +192,14 @@ product_versions:
     notes: "RM-03.5 (KZ-007): L2 Arbitrum Sepolia profile + Tether WDK ERC-4337 Safe Smart Account Gasless (Zero-ETH Paymaster) adapter, scripts and UI badge."
     qa_gate: "PASS (20/20 Rust, 8/8 Foundry, 7/7 Node, 167/167 i18n, 5/5 Safe ERC-4337 deterministic, 0 secrets)"
 
+  v0.3.0-p2p:
+    branch: "main"
+    status: "active-p2p-mesh"
+    release_date: "2026-11-26"
+    test_baseline: "29/29 Rust + 8/8 Foundry"
+    notes: "RM-04 (KZ-010): Multi-Worker P2P Discovery, EIP-191 WDK signed heartbeats, automatic thermal/TTL failover, Anti-Sybil telemetry & deterministic anti-downgrade spot-check with quarantine/slash hook, Holepunch Blind Relay transport abstraction."
+    qa_gate: "PASS (29/29 Rust, 8/8 Foundry, 8/8 Node, 179/179 i18n, EIP-191/Failover/Anti-Sybil/Spot-Check verified, 0 secrets)"
+
 distribution_artifacts:
   magma-app-web:
     role: "Client AI Mobile/Laptop"
@@ -372,15 +380,19 @@ feature_flag_registry:
       - "web/index.html"
 
   ff_multi_worker_p2p:
-    status: "planned"
-    default_enabled: false
-    introduced_in: "unreleased"
-    target_release: "v0.2.0"
+    status: "active"
+    default_enabled: true
+    introduced_in: "v0.3.0-p2p"
     layer: "trust-node + worker-daemon"
     description: "Multi-worker distributed P2P registration, liveness heartbeats, and cross-host compute routing across heterogeneous GPU pools."
     code_refs:
+      - "crates/magma-core/src/p2p.rs"
+      - "crates/magma-ledger/src/lib.rs"
       - "crates/magma-trust-node/src/main.rs"
       - "crates/magma-worker/src/main.rs"
+      - "qvac-runtime/p2p-mesh.mjs"
+      - "qvac-runtime/magma-console-server.mjs"
+      - "web/index.html"
 
   ff_wdk_gasless_usdt:
     status: "active"
@@ -411,7 +423,7 @@ clients:
   internal-staging:
     client_name: "Magma Internal Staging (Local Workstation)"
     environment: "local-dev-staging"
-    deployed_version: "v0.2.2-surfaces"
+    deployed_version: "v0.3.0-p2p"
     branch: "main"
     sla_tier: "internal"
     trust_network:
@@ -443,9 +455,9 @@ clients:
       - "ff_dynamic_client_config"
       - "ff_externalized_env_secrets"
       - "ff_role_separated_surfaces"
+      - "ff_multi_worker_p2p"
     disabled_feature_flags:
       - "ff_real_wdk_wallet"
-      - "ff_multi_worker_p2p"
     custom_overrides:
       default_model: "QWEN3_8B_INST_Q4_K_M"
       default_locale_fallback: "en"
@@ -456,7 +468,7 @@ clients:
   sepolia-alpha:
     client_name: "Magma Sepolia Alpha (Public Testnet)"
     environment: "public-testnet-sepolia"
-    deployed_version: "v0.2.2-surfaces"
+    deployed_version: "v0.3.0-p2p"
     branch: "main"
     sla_tier: "testnet-alpha"
     trust_network:
@@ -488,8 +500,8 @@ clients:
       - "ff_real_wdk_wallet"
       - "ff_sepolia_testnet_settlement"
       - "ff_role_separated_surfaces"
-    disabled_feature_flags:
       - "ff_multi_worker_p2p"
+    disabled_feature_flags: []
     custom_overrides:
       default_model: "QWEN3_8B_INST_Q4_K_M"
       default_locale_fallback: "en"
@@ -500,7 +512,7 @@ clients:
   arbitrum-sepolia-gasless:
     client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.2.3-gasless"
+    deployed_version: "v0.3.0-p2p"
     branch: "main"
     sla_tier: "testnet-l2-gasless"
     trust_network:
@@ -532,8 +544,8 @@ clients:
       - "ff_sepolia_testnet_settlement"
       - "ff_role_separated_surfaces"
       - "ff_wdk_gasless_usdt"
-    disabled_feature_flags:
       - "ff_multi_worker_p2p"
+    disabled_feature_flags: []
     custom_overrides:
       default_model: "QWEN3_8B_INST_Q4_K_M"
       default_locale_fallback: "en"
