@@ -43,8 +43,9 @@
 | **KZ-011** | RM-05 | `v0.3.0-p2p` → **`v0.4.0-pilot`** (`main`) | `v0.4.0-pilot` | `2026-11-26 11:17` | `2026-11-26 11:29` | `~12 min` | ✅ PASS *(post P1 fix)* |
 | **KZ-012** | RM-06 | `v0.4.0-pilot` → **`v0.4.1-l2-pilot`** (`main`) | `v0.4.1-l2-pilot` | `2026-11-26 11:35` | `2026-11-26 11:55` | `~8 min` *(esclusi ~10 min bridge L1→L2)* | ✅ PASS *(6/6 E2E L2)* |
 | **KZ-013** | RM-07 | `v0.4.1-l2-pilot` → **`v0.5.0-harness`** (`main`) | `v0.5.0-harness` | `2026-11-26 12:45` | `2026-11-26 13:02` | `17 min` | ✅ PASS (`0 P0, 0 P1`) |
+| **KZ-014** | RM-06 | `v0.5.0-harness` → **`v0.5.1-prod-wallet`** (`main`) | `v0.5.1-prod-wallet` | `2026-11-26 13:59` | `2026-11-26 14:04` | `5 min` | ✅ PASS *(4/4 CMDB)* |
 
-*Totale Cicli `RM-01`..`RM-07` (**13 Kaizen Card**): **~127 min** di esecuzione attiva complessiva su **9 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness`).*
+*Totale Cicli `RM-01`..`RM-07` (**14 Kaizen Card**): **~132 min** di esecuzione attiva complessiva su **10 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet`).*
 
 ---
 
@@ -236,3 +237,17 @@
   - [x] Aggiornamento sincronizzato di entrambi i Whitepaper ufficiali (`docs/WHITEPAPER-magma-protocol.md` IT e `docs/WHITEPAPER-magma-protocol.en.md` EN — `44/44` sezioni) + `workspace/ARCHITECTURE.md` alla baseline `v0.5.0-harness`
   - [x] Retrocompatibilità preservata con `ff_agent_harness_gateway` disabilitato e suite completa di regressione (`35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `0` secret) certificata con **QA Gate: PASS** su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.5.0-harness` — `0 P0`, `0 P1`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, unit test OpenAI Bridge + Anti-Model-Downgrade `HTTP 503` + Stdio/HTTP MCP `2025-03-26` `5/5` tool, Antigravity Plugin schema OK, Whitepaper IT/EN `44/44` OK, `0` secret).
+
+- **ID:** KZ-014
+- **Collegato a Roadmap:** RM-06 *(FAST-TRACK / RELIABILITY)*
+- **Titolo:** Production Role-Deterministic Wallet Routing (Zero Silent Fallback) + Server Crash Guard
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.5.0-harness` → **`v0.5.1-prod-wallet`** (`main`, tag `v0.5.1-prod-wallet`)
+- **Tracciamento Temporale:** Avvio: `2026-11-26 13:59` | Fine: `2026-11-26 14:04` | Durata Attiva: `5 min`
+- **Ipotesi PDCA (Plan):** Se instradiamo in modo deterministico i ruoli infrastrutturali (`gov`, `operator`) sempre su Tether WDK EOA e i ruoli gasless dichiarati in CMDB (`gasless_roles`) esclusivamente su ERC-4337 Safe Smart Account con fail-loud `HTTP 502` e crash guard `unhandledRejection`, elimineremo sia il routing improprio su bundler Candide sia i crash del processo Node (mantenendo Qwen 3 carico in VRAM) entro `v0.5.1-prod-wallet`.
+- **Scope Tecnico:** Backend / Reliability & CMDB (`qvac-runtime/magma-console-server.mjs`, `workspace/CLIENT_CONFIG_MATRIX.yaml`, `scripts/start-arbitrum-sepolia.ps1`) | **Feature Flag:** `ff_wdk_gasless_usdt` + `gasless_roles` (CMDB override)
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Separazione deterministica per ruolo in `chainSend()` e `ROLE_ADDRESSES`: ruoli infrastrutturali (`gov`, `operator`) sempre su **Tether WDK EOA**; ruoli gasless dichiarati in CMDB (`gasless_roles`, es. `["client"]`) esclusivamente su **ERC-4337 Safe Smart Account fail-loud** (**zero silent fallback a EOA**)
+  - [x] Errore esplicito `HTTP 502` JSON in caso di bundler/paymaster ERC-4337 non disponibile o non autorizzato + `process.on('unhandledRejection')` crash guard (il server non si spegne mai e Qwen 3 resta carico in VRAM)
+  - [x] Nuovo profilo CMDB esplicito `arbitrum-sepolia-eoa` (accanto a `arbitrum-sepolia-gasless`) + switch `-Mode eoa|gasless` in `scripts/start-arbitrum-sepolia.ps1`
+  - [x] QA Gate PASS (`35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `4/4` profili CMDB, zero silent fallback, 1:1 `ROLE_ADDRESSES` <-> `chainSend`, crash guard `unhandledRejection`, `0` secret) su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.5.1-prod-wallet` — `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `4/4` profili CMDB, zero silent fallback, 1:1 `ROLE_ADDRESSES` <-> `chainSend`, crash guard `unhandledRejection`, `0` secret).

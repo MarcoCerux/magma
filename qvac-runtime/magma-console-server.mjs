@@ -76,6 +76,10 @@ const clientConfig = loadClientConfig({
 });
 const wdkEnabled = clientConfig.isFeatureEnabled('ff_real_wdk_wallet');
 const gaslessEnabled = wdkEnabled && clientConfig.isFeatureEnabled('ff_wdk_gasless_usdt');
+const configuredGaslessRoles = Array.isArray(clientConfig.customOverrides?.gasless_roles)
+  ? clientConfig.customOverrides.gasless_roles
+  : ['client'];
+const GASLESS_ROLES = new Set(gaslessEnabled ? configuredGaslessRoles : []);
 const p2pEnabled = clientConfig.isFeatureEnabled('ff_multi_worker_p2p');
 const updaterEnabled = clientConfig.isFeatureEnabled('ff_signed_release_updater');
 const harnessGatewayEnabled = clientConfig.isFeatureEnabled('ff_agent_harness_gateway');
@@ -93,14 +97,21 @@ const ROLE_ADDRESSES = wdkEnabled
 
 if (wdkEnabled) {
   const count = ACCOUNTS.WDK_SINGLE_ACCOUNT ? 1 : 5;
-  const derived = gaslessEnabled
-    ? await deriveGaslessSmartAddresses(ACCOUNTS.WDK_SEED_PHRASE, ACCOUNTS.GASLESS_CONFIG, count)
-    : await deriveWdkAddresses(ACCOUNTS.WDK_SEED_PHRASE, count);
-  ROLE_ADDRESSES.governance = derived[ACCOUNTS.ROLE_INDICES.gov];
-  ROLE_ADDRESSES.operator = derived[ACCOUNTS.ROLE_INDICES.operator];
-  ROLE_ADDRESSES.staker = derived[ACCOUNTS.ROLE_INDICES.staker];
-  ROLE_ADDRESSES.worker = derived[ACCOUNTS.ROLE_INDICES.worker];
-  ROLE_ADDRESSES.client = derived[ACCOUNTS.ROLE_INDICES.client];
+  const eoaDerived = await deriveWdkAddresses(ACCOUNTS.WDK_SEED_PHRASE, count);
+  const smartDerived =
+    gaslessEnabled && GASLESS_ROLES.size > 0
+      ? await deriveGaslessSmartAddresses(ACCOUNTS.WDK_SEED_PHRASE, ACCOUNTS.GASLESS_CONFIG, count)
+      : null;
+  const addrForRole = (role) =>
+    GASLESS_ROLES.has(role) && smartDerived
+      ? smartDerived[ACCOUNTS.ROLE_INDICES[role]]
+      : eoaDerived[ACCOUNTS.ROLE_INDICES[role]];
+
+  ROLE_ADDRESSES.governance = addrForRole('gov');
+  ROLE_ADDRESSES.operator = addrForRole('operator');
+  ROLE_ADDRESSES.staker = addrForRole('staker');
+  ROLE_ADDRESSES.worker = addrForRole('worker');
+  ROLE_ADDRESSES.client = addrForRole('client');
 }
 
 const PORT = Number(process.env.MAGMA_CONSOLE_PORT || 7710);
@@ -339,15 +350,26 @@ function formatCastArg(arg) {
 }
 
 async function chainSend(role, target, abiSignature, args = []) {
-  if (gaslessEnabled) {
-    return await wdkGaslessSendContractTx({
-      seedPhrase: ACCOUNTS.WDK_SEED_PHRASE,
-      gaslessConfig: ACCOUNTS.GASLESS_CONFIG,
-      index: ACCOUNTS.ROLE_INDICES[role] ?? 0,
-      to: target,
-      abiSignature,
-      args,
-    });
+  if (gaslessEnabled && GASLESS_ROLES.has(role)) {
+    try {
+      return await wdkGaslessSendContractTx({
+        seedPhrase: ACCOUNTS.WDK_SEED_PHRASE,
+        gaslessConfig: ACCOUNTS.GASLESS_CONFIG,
+        index: ACCOUNTS.ROLE_INDICES[role] ?? 0,
+        to: target,
+        abiSignature,
+        args,
+      });
+    } catch (err) {
+      const detail = sanitizeSecretText(err?.message || String(err));
+      const failLoudErr = new Error(
+        `ERC-4337 Gasless TX failed for role '${role}' (fail-loud: silent EOA fallback disabled in production). ` +
+          `Check MAGMA_CANDIDE_POLICY_ID / Token Paymaster or switch explicitly to profile 'arbitrum-sepolia-eoa'. ` +
+          `Detail: ${detail}`
+      );
+      failLoudErr.httpStatus = 502;
+      throw failLoudErr;
+    }
   }
   if (wdkEnabled) {
     return await wdkSendContractTx({
@@ -950,6 +972,8 @@ const server = http.createServer(async (req, res) => {
         active_feature_flags: clientConfig.activeFlags,
         wdk_enabled: wdkEnabled,
         gasless_enabled: gaslessEnabled,
+        gasless_roles: Array.from(GASLESS_ROLES),
+        gasless_fail_loud: true,
         multi_worker_p2p: p2pEnabled,
         signed_release_updater: updaterEnabled,
         agent_harness_gateway: harnessGatewayEnabled,
@@ -1057,6 +1081,8 @@ const server = http.createServer(async (req, res) => {
             : 'anvil-local-cast',
         wdk_enabled: wdkEnabled,
         gasless_enabled: gaslessEnabled,
+        gasless_roles: Array.from(GASLESS_ROLES),
+        gasless_fail_loud: true,
         zero_eth_required: gaslessEnabled,
         paymaster_mode: gaslessEnabled
           ? ACCOUNTS.GASLESS_CONFIG?.isSponsored
@@ -1494,9 +1520,10 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, 404, { error: 'Not found' });
   } catch (err) {
     const safeErrMsg = sanitizeSecretText(err?.message || String(err));
+    const httpStatus = Number.isInteger(err?.httpStatus) ? err.httpStatus : 500;
     console.error('[MAGMA-CONSOLE] Errore:', safeErrMsg);
     if (!res.headersSent) {
-      sendJson(res, 500, { ok: false, error: safeErrMsg });
+      sendJson(res, httpStatus, { ok: false, error: safeErrMsg });
     } else {
       res.write(JSON.stringify({ type: 'error', error: safeErrMsg }) + '\n');
       res.end();
@@ -1512,6 +1539,11 @@ async function shutdown() {
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+
+process.on('unhandledRejection', (reason) => {
+  const msg = sanitizeSecretText(reason?.message || String(reason));
+  console.error('[MAGMA-CONSOLE] UnhandledRejection intercettata (server mantenuto attivo):', msg);
+});
 
 await initQvac();
 await syncLocalWorkerIntoPool();

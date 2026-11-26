@@ -1,4 +1,9 @@
-﻿$ErrorActionPreference = "Stop"
+﻿param(
+    [ValidateSet("gasless", "eoa")]
+    [string]$Mode = "gasless"
+)
+
+$ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $NodeDir = Join-Path $Root ".tools\node\node-v22.23.5-win-x64"
 $NodeExe = Join-Path $NodeDir "node.exe"
@@ -21,7 +26,13 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyCon
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 500
 
-$env:MAGMA_CLIENT_PROFILE = "arbitrum-sepolia-gasless"
+if ($Mode -eq "eoa") {
+    $env:MAGMA_CLIENT_PROFILE = "arbitrum-sepolia-eoa"
+    $ModeLabel = "Tether WDK EOA L2 (Explicit — Zero Silent Fallback)"
+} else {
+    $env:MAGMA_CLIENT_PROFILE = "arbitrum-sepolia-gasless"
+    $ModeLabel = "ERC-4337 Gasless Fail-Loud (client=Safe Smart Account, operator/gov=WDK EOA)"
+}
 $env:MAGMA_ENV_FILE = ".env.arbitrum-sepolia"
 if ([string]::IsNullOrWhiteSpace($env:MAGMA_CAST_BIN) -and (Test-Path $CastExe)) {
     $env:MAGMA_CAST_BIN = $CastExe
@@ -31,8 +42,8 @@ if ([string]::IsNullOrWhiteSpace($env:MAGMA_CONSOLE_PORT)) {
 }
 
 Write-Host "==================================================================" -ForegroundColor Cyan
-Write-Host "  MAGMA CONSOLE — ARBITRUM SEPOLIA L2 + TETHER WDK ERC-4337" -ForegroundColor Cyan
-Write-Host "  Modalita     : Zero-ETH Gasless (Safe Smart Account + Paymaster)" -ForegroundColor Cyan
+Write-Host "  MAGMA CONSOLE — ARBITRUM SEPOLIA L2 + TETHER WDK" -ForegroundColor Cyan
+Write-Host "  Modalita     : $ModeLabel" -ForegroundColor Cyan
 Write-Host "  Profilo CMDB : $($env:MAGMA_CLIENT_PROFILE)" -ForegroundColor Cyan
 Write-Host "  Env File     : $($env:MAGMA_ENV_FILE)" -ForegroundColor Cyan
 Write-Host "  URL Console  : http://127.0.0.1:$($env:MAGMA_CONSOLE_PORT)" -ForegroundColor Cyan

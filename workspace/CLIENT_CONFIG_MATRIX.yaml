@@ -226,6 +226,15 @@ product_versions:
     notes: "RM-07 (KZ-013): Agent Harness Ecosystem — OpenAI-Compatible Gateway (/v1/models, /v1/chat/completions), Dual-Transport MCP Server (Streamable HTTP /mcp + stdio), and Google Antigravity Plugin (magma-compute)."
     qa_gate: "PASS (KZ-013 Agent Harness Ecosystem verified; QA P2-1 CMDB promoted before tag)"
 
+  v0.5.1-prod-wallet:
+    branch: "main"
+    status: "active-prod-wallet-routing"
+    release_date: "2026-11-26"
+    kaizen_cards:
+      - "KZ-014"
+    summary: "Production Role-Deterministic Wallet Routing (Zero Silent Fallback ERC-4337/EOA), Explicit arbitrum-sepolia-eoa profile & Server Crash Guard"
+    qa_gate: "PASS"
+
 distribution_artifacts:
   magma-app-web:
     role: "Client AI Mobile/Laptop"
@@ -587,7 +596,7 @@ clients:
   arbitrum-sepolia-gasless:
     client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.5.0-harness"
+    deployed_version: "v0.5.1-prod-wallet"
     branch: "main"
     sla_tier: "testnet-l2-gasless"
     trust_network:
@@ -634,6 +643,60 @@ clients:
       hitl_max_start_temp_c: 74
       context_size: 4096
       update_channel: "pilot"
+      gasless_roles:
+        - "client"
+      gasless_fail_loud: true
+
+  arbitrum-sepolia-eoa:
+    client_name: "Magma Arbitrum Sepolia EOA (L2 Explicit Tether WDK EOA)"
+    environment: "public-l2-testnet-arbitrum-sepolia"
+    deployed_version: "v0.5.1-prod-wallet"
+    branch: "main"
+    sla_tier: "testnet-l2-eoa"
+    trust_network:
+      id: 1
+      name: "Magma Arbitrum Sepolia EOA"
+      tier: "Verified"
+      chain_id: 421614
+      settlement_token: "MockUSDT (6 decimals, Arbitrum Sepolia)"
+      usdt_address: "0xDD0e2ccD94a2CF799A6cf7bc7AcFFab4b7f5D4e1"
+      escrow_address: "0x8be5B00a06C5B90361D26eC86ba287D52d25e74a"
+      first_e2e_settle_tx: "0x53fb24583638b4cae9ce0a2e087e8628e8f9e88b37cb6ea67cb43fa674c7ce7d"
+      arbiscan_escrow_url: "https://sepolia.arbiscan.io/address/0x8be5B00a06C5B90361D26eC86ba287D52d25e74a"
+    infrastructure:
+      evm_rpc_url: "https://sepolia-rollup.arbitrum.io/rpc"
+      explorer_url: "https://sepolia.arbiscan.io"
+      wallet_mode: "Tether WDK EOA (All 5 Roles Explicit — Zero Bundler/Paymaster Dependency)"
+      zero_eth_onboarding: false
+      console_url: "http://127.0.0.1:7710"
+    active_feature_flags:
+      - "ff_pro_rata_cu_settlement"
+      - "ff_worker_vault_autostake"
+      - "ff_epoch_breakage_40_30_27_3"
+      - "ff_qwen3_thinking_sublevel"
+      - "ff_i18n_auto_and_url"
+      - "ff_anti_model_downgrade"
+      - "ff_hitl_thermal_guard"
+      - "ff_bounty_auto_tapering"
+      - "ff_dynamic_client_config"
+      - "ff_externalized_env_secrets"
+      - "ff_real_wdk_wallet"
+      - "ff_sepolia_testnet_settlement"
+      - "ff_role_separated_surfaces"
+      - "ff_multi_worker_p2p"
+      - "ff_signed_release_updater"
+      - "ff_agent_harness_gateway"
+    disabled_feature_flags:
+      - "ff_wdk_gasless_usdt"
+    custom_overrides:
+      default_model: "QWEN3_8B_INST_Q4_K_M"
+      default_locale_fallback: "en"
+      console_max_temp_c: 78
+      hitl_max_start_temp_c: 74
+      context_size: 4096
+      update_channel: "pilot"
+      gasless_roles: []
+      gasless_fail_loud: true
 
   # ============================================================================
   # TEMPLATE PROFILI CLIENTI ESTERNI (Da attivare previa promozione release)
