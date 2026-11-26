@@ -29,22 +29,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Run Rust workspace tests
-        run: cargo test --locked
-
       - name: Install Foundry toolchain
         uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Run Rust workspace tests
+        run: cargo test --locked
 
       - name: Run Solidity Foundry tests
         run: forge test
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: "npm"
@@ -106,7 +106,7 @@ jobs:
             archive_ext: tar.gz
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Resolve release version and channel
         id: meta
@@ -132,7 +132,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: "npm"
