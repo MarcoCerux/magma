@@ -45,6 +45,9 @@ contract MagmaComputeEscrow {
     /// @notice Unbonding delay for delegated stakers and operators (prevents escaping slashing)
     uint256 public constant UNBONDING_PERIOD = 7 days;
 
+    /// @notice Granularity of subscription expiry breakage buckets (1-day epochs)
+    uint64 public constant SUBSCRIPTION_EPOCH_SECS = 1 days;
+
     IERC20 public immutable usdt;
     address public governance;
     address public pendingGovernance;
@@ -204,6 +207,13 @@ contract MagmaComputeEscrow {
     mapping(uint256 => SubscriptionPlan) public subscriptionPlans;
     mapping(uint256 => UserSubscription) public subscriptions;
     mapping(address => WorkerStats) public workerStats;
+
+    /// @notice Remaining subscriptionPool USDt expiring at end of `expiryEpoch` (breakage-eligible only once block.timestamp >= expiryEpoch * SUBSCRIPTION_EPOCH_SECS)
+    mapping(uint256 => mapping(uint64 => uint256)) public epochSubscriptionPool;
+    mapping(uint256 => uint64[]) private _networkExpiryEpochs;
+    mapping(uint256 => mapping(uint64 => bool)) private _epochEnqueued;
+    mapping(uint256 => uint256) private _epochHeadIndex;
+    mapping(uint256 => uint64) private _taskReturnEpoch;
 
     // -------------------------------------------------------------------------
     // Custom Errors
@@ -451,6 +461,18 @@ contract MagmaComputeEscrow {
         StakerPosition storage pos = stakers[networkId][msg.sender];
         require(shares > 0 && shares <= pos.shares, "Invalid shares");
 
+        // Ensure remaining active (non-unbonding) collateral still covers 2:1 of all active liabilities
+        uint256 remainingActiveShares = net.activeDelegatedShares - shares;
+        uint256 remainingActiveDelegated = net.totalDelegatedShares > 0
+            ? (net.delegatedStake * remainingActiveShares) / net.totalDelegatedShares
+            : 0;
+        uint256 remainingActiveCapacity = ((net.selfBond + remainingActiveDelegated) * MAX_ACTIVE_CAPACITY_BPS) /
+            BPS_DENOMINATOR;
+        require(
+            remainingActiveCapacity >= net.activeEscrowVolume + net.subscriptionPool,
+            "Network capacity locked by active liabilities"
+        );
+
         _harvestStakerToPending(net, pos);
 
         pos.shares -= shares;
@@ -481,8 +503,8 @@ contract MagmaComputeEscrow {
         uint256 amount = (req.shares * net.delegatedStake) / net.totalDelegatedShares;
         require(
             ((net.selfBond + net.delegatedStake - amount) * MAX_ACTIVE_CAPACITY_BPS) / BPS_DENOMINATOR >=
-                net.activeEscrowVolume,
-            "Network capacity locked by active tasks"
+                net.activeEscrowVolume + net.subscriptionPool,
+            "Network capacity locked by active liabilities"
         );
 
         req.claimed = true;
@@ -558,6 +580,7 @@ contract MagmaComputeEscrow {
             bountyVaultBalance += t.rewardAmount;
         } else if (t.fundingSource == FundingSource.SubscriptionPool) {
             networks[t.networkId].subscriptionPool += t.rewardAmount;
+            _creditEpochBucket(t.networkId, _taskReturnEpoch[taskId], t.rewardAmount);
         } else {
             _safeTransfer(t.requester, t.rewardAmount);
         }
@@ -651,6 +674,7 @@ contract MagmaComputeEscrow {
         net.activeEscrowVolume -= t.rewardAmount;
         if (unusedEscrow > 0 && t.fundingSource == FundingSource.SubscriptionPool) {
             net.subscriptionPool += unusedEscrow;
+            _creditEpochBucket(t.networkId, _taskReturnEpoch[taskId], unusedEscrow);
         }
         net.completedTasks += 1;
         workerStats[t.worker].completedTasks += 1;
@@ -746,6 +770,9 @@ contract MagmaComputeEscrow {
         require(breakageAmount > 0 && breakageAmount <= net.subscriptionPool, "Invalid breakage amount");
         require(activeWorkers.length == cuWeights.length, "Array mismatch");
 
+        uint256 expiredAvailable = expiredSubscriptionPool(networkId);
+        require(breakageAmount <= expiredAvailable, "Exceeds expired subscription breakage");
+
         if (minBreakageInterval > 0 && lastBreakageAt[networkId] > 0) {
             if (block.timestamp < uint256(lastBreakageAt[networkId]) + uint256(minBreakageInterval)) {
                 revert BreakageIntervalNotElapsed();
@@ -753,6 +780,7 @@ contract MagmaComputeEscrow {
         }
         lastBreakageAt[networkId] = uint64(block.timestamp);
 
+        _debitExpiredBuckets(networkId, breakageAmount);
         net.subscriptionPool -= breakageAmount;
 
         uint256 workerBonusPool = (breakageAmount * BREAKAGE_WORKER_BONUS_BPS) / BPS_DENOMINATOR;
@@ -832,6 +860,12 @@ contract MagmaComputeEscrow {
                 bountyVaultBalance += totalCompensation;
             } else if (t.fundingSource == FundingSource.SubscriptionPool) {
                 net.subscriptionPool += totalCompensation;
+                uint64 compEpoch = _taskReturnEpoch[taskId];
+                uint64 minSafeEpoch = _expiryEpochFor(uint64(block.timestamp) + 30 days);
+                if (compEpoch < minSafeEpoch) {
+                    compEpoch = minSafeEpoch;
+                }
+                _creditEpochBucket(t.networkId, compEpoch, totalCompensation);
             } else {
                 _safeTransfer(t.requester, totalCompensation);
             }
@@ -974,6 +1008,10 @@ contract MagmaComputeEscrow {
 
         TrustNetwork storage net = networks[plan.networkId];
         require(net.active, "Network inactive");
+        require(
+            net.subscriptionPool + net.activeEscrowVolume + plan.priceUsdt <= maxEscrowCapacity(plan.networkId),
+            "Exceeds Trust Network collateral capacity"
+        );
 
         _safeTransferFrom(msg.sender, address(this), plan.priceUsdt);
         net.subscriptionPool += plan.priceUsdt;
@@ -981,6 +1019,8 @@ contract MagmaComputeEscrow {
         subscriptionId = nextSubscriptionId++;
         uint64 startTs = uint64(block.timestamp);
         uint64 expiryTs = startTs + plan.billingPeriodSecs;
+
+        _creditEpochBucket(plan.networkId, _expiryEpochFor(expiryTs), plan.priceUsdt);
 
         subscriptions[subscriptionId] = UserSubscription({
             id: subscriptionId,
@@ -1011,9 +1051,16 @@ contract MagmaComputeEscrow {
         require(plan.topUpPricePer1kCu > 0, "Top-up disabled on this plan");
 
         uint256 costUsdt = (uint256(extraComputeUnits) * plan.topUpPricePer1kCu + 999) / 1_000;
+        TrustNetwork storage net = networks[sub.networkId];
+        require(
+            net.subscriptionPool + net.activeEscrowVolume + costUsdt <= maxEscrowCapacity(sub.networkId),
+            "Exceeds Trust Network collateral capacity"
+        );
+
         _safeTransferFrom(msg.sender, address(this), costUsdt);
 
-        networks[sub.networkId].subscriptionPool += costUsdt;
+        net.subscriptionPool += costUsdt;
+        _creditEpochBucket(sub.networkId, _expiryEpochFor(sub.expiresAt), costUsdt);
         sub.topUpComputeUnits += extraComputeUnits;
         sub.totalPaidUsdt += costUsdt;
 
@@ -1032,10 +1079,43 @@ contract MagmaComputeEscrow {
         uint64 leaseDuration
     ) external nonReentrant onlyOperator(networkId) returns (uint256 taskId) {
         TrustNetwork storage net = networks[networkId];
+        require(rewardAmount > 0, "Zero reward");
         require(net.subscriptionPool >= rewardAmount, "Insufficient subscription pool");
 
+        uint64 returnEpoch = _debitEpochBucketsFifo(networkId, rewardAmount);
         net.subscriptionPool -= rewardAmount;
         taskId = _createTaskInternal(networkId, address(this), specHash, rewardAmount, leaseDuration, FundingSource.SubscriptionPool);
+        _taskReturnEpoch[taskId] = returnEpoch;
+    }
+
+    /**
+     * @notice Returns the total subscriptionPool USDt belonging to already-expired subscription epochs
+     *         (i.e. the strict upper bound eligible for `settleEpochBreakage`).
+     */
+    function expiredSubscriptionPool(uint256 networkId) public view returns (uint256 expired) {
+        uint64[] storage epochs = _networkExpiryEpochs[networkId];
+        uint256 head = _epochHeadIndex[networkId];
+        uint256 len = epochs.length;
+        for (uint256 i = head; i < len; i++) {
+            uint64 ep = epochs[i];
+            if (block.timestamp < uint256(ep) * SUBSCRIPTION_EPOCH_SECS) {
+                break;
+            }
+            expired += epochSubscriptionPool[networkId][ep];
+        }
+        uint256 totalPool = networks[networkId].subscriptionPool;
+        if (expired > totalPool) {
+            expired = totalPool;
+        }
+    }
+
+    /**
+     * @notice Returns the total subscriptionPool USDt still locked for active (unexpired) subscriptions.
+     */
+    function unexpiredSubscriptionPool(uint256 networkId) external view returns (uint256) {
+        uint256 totalPool = networks[networkId].subscriptionPool;
+        uint256 expired = expiredSubscriptionPool(networkId);
+        return totalPool - expired;
     }
 
     // -------------------------------------------------------------------------
@@ -1085,7 +1165,7 @@ contract MagmaComputeEscrow {
         require(rewardAmount > 0, "Zero reward");
         require(leaseDuration >= 5 minutes && leaseDuration <= 24 hours, "Invalid lease duration");
         require(
-            net.activeEscrowVolume + rewardAmount <= maxEscrowCapacity(networkId),
+            net.subscriptionPool + net.activeEscrowVolume + rewardAmount <= maxEscrowCapacity(networkId),
             "Exceeds Trust Network collateral capacity"
         );
 
@@ -1173,6 +1253,82 @@ contract MagmaComputeEscrow {
         if (accumulated > pos.rewardDebt) {
             pos.pendingRewards += (accumulated - pos.rewardDebt);
         }
+    }
+
+    function _expiryEpochFor(uint64 expiryTs) internal pure returns (uint64) {
+        return uint64((uint256(expiryTs) + SUBSCRIPTION_EPOCH_SECS - 1) / SUBSCRIPTION_EPOCH_SECS);
+    }
+
+    function _creditEpochBucket(uint256 networkId, uint64 expiryEpoch, uint256 amount) internal {
+        if (amount == 0) return;
+        if (!_epochEnqueued[networkId][expiryEpoch]) {
+            _epochEnqueued[networkId][expiryEpoch] = true;
+            uint64[] storage epochs = _networkExpiryEpochs[networkId];
+            uint256 head = _epochHeadIndex[networkId];
+            epochs.push(expiryEpoch);
+            uint256 idx = epochs.length - 1;
+            while (idx > head && epochs[idx - 1] > expiryEpoch) {
+                epochs[idx] = epochs[idx - 1];
+                idx--;
+            }
+            epochs[idx] = expiryEpoch;
+        }
+        epochSubscriptionPool[networkId][expiryEpoch] += amount;
+    }
+
+    function _debitEpochBucketsFifo(uint256 networkId, uint256 amount) internal returns (uint64 lastTouchedEpoch) {
+        uint64[] storage epochs = _networkExpiryEpochs[networkId];
+        uint256 head = _epochHeadIndex[networkId];
+        uint256 len = epochs.length;
+        uint256 remaining = amount;
+
+        for (uint256 i = head; i < len && remaining > 0; i++) {
+            uint64 ep = epochs[i];
+            uint256 bal = epochSubscriptionPool[networkId][ep];
+            if (bal == 0) continue;
+            uint256 take = remaining <= bal ? remaining : bal;
+            epochSubscriptionPool[networkId][ep] = bal - take;
+            remaining -= take;
+            lastTouchedEpoch = ep;
+        }
+        require(remaining == 0, "Epoch bucket underflow");
+        _pruneEmptyHeadEpochs(networkId);
+    }
+
+    function _debitExpiredBuckets(uint256 networkId, uint256 amount) internal {
+        uint64[] storage epochs = _networkExpiryEpochs[networkId];
+        uint256 head = _epochHeadIndex[networkId];
+        uint256 len = epochs.length;
+        uint256 remaining = amount;
+
+        for (uint256 i = head; i < len && remaining > 0; i++) {
+            uint64 ep = epochs[i];
+            if (block.timestamp < uint256(ep) * SUBSCRIPTION_EPOCH_SECS) {
+                break;
+            }
+            uint256 bal = epochSubscriptionPool[networkId][ep];
+            if (bal == 0) continue;
+            uint256 take = remaining <= bal ? remaining : bal;
+            epochSubscriptionPool[networkId][ep] = bal - take;
+            remaining -= take;
+        }
+        require(remaining == 0, "Exceeds expired subscription breakage");
+        _pruneEmptyHeadEpochs(networkId);
+    }
+
+    function _pruneEmptyHeadEpochs(uint256 networkId) internal {
+        uint64[] storage epochs = _networkExpiryEpochs[networkId];
+        uint256 head = _epochHeadIndex[networkId];
+        uint256 len = epochs.length;
+        while (head < len) {
+            uint64 ep = epochs[head];
+            if (epochSubscriptionPool[networkId][ep] != 0) {
+                break;
+            }
+            _epochEnqueued[networkId][ep] = false;
+            head++;
+        }
+        _epochHeadIndex[networkId] = head;
     }
 
     function _safeTransfer(address to, uint256 amount) internal {

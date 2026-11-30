@@ -16,29 +16,17 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — pronto per External Pilot Onboarding & Mainnet Audit su `RM-06` / `RM-08`)*
+*(Nessun task in corso — pronto per External Pilot Onboarding `RM-06`, External Security Audit & Mainnet L2 `RM-08`)*
 
 ---
 
 ## READY FOR DEV
-*(Nessun task in coda immediata — prossimo ciclo Solidity pre-audit pianificato in `BACKLOG / NEXT`)*
+*(Nessun task in coda immediata — pronto per i prossimi Kaizen generati da VoC, Pilot Execution `RM-06` & External Security Audit `RM-08`)*
 
 ---
 
 ## BACKLOG / NEXT
-
-- **ID:** KZ-019
-- **Collegato a Roadmap:** RM-08 *(Priorità: `P0 — Pre-Mainnet Blocker`)*
-- **Titolo:** Mainnet Solvency Hardening (`contracts/MagmaComputeEscrow.sol` — Pre-Audit `RM-08`)
-- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.7.1-plan-studio` → target `v0.8.0-audit-ready`
-- **Tracciamento Temporale:** In attesa di avvio *(pianificato per prossimo ciclo Solidity pre-audit)* | Durata: —
-- **Ipotesi PDCA (Plan):** Se applichiamo il vincolo on-chain di Collateral Cap `2:1` su `subscribe()`/`topUpSubscription()` e separiamo matematicamente i fondi degli abbonamenti attivi da quelli scaduti tramite bucket per-epoca (`epochSubscriptionPool[networkId][epochId]`), elimineremo a livello smart contract sia l'overselling non collateralizzato sia il rischio di drenaggio anticipato del breakage prima dell'audit esterno di sicurezza entro `v0.8.0-audit-ready`.
-- **Scope Tecnico:** Smart Contracts / Security (`contracts/MagmaComputeEscrow.sol`, `contracts/test/MagmaComputeEscrow.t.sol`) | **Feature Flag:** `N/A (On-Chain Solvency Invariant — Pre-Audit)`
-- **Criteri di Accettazione (Do & Check):**
-  - [ ] **Collateral Cap 2:1 su `subscribe()` e `topUpSubscription()`:** aggiungere `require(net.subscriptionPool + net.activeEscrowVolume + amount <= maxEscrowCapacity(networkId), "Exceeds Trust Network collateral capacity")` impedendo a qualsiasi Operator di vendere abbonamenti oltre la capacità garantita dal proprio collaterale USDt (Self-Bond + Delegated Stake)
-  - [ ] **Per-Epoch Expiry Breakage Buckets (`epochSubscriptionPool[networkId][epochId]`):** separazione matematica on-chain tra fondi di abbonamenti ancora in corso (`block.timestamp <= epochEnd`) e fondi scaduti, rendendo impossibile a `settleEpochBreakage()` liquidare fondi appartenenti ad abbonamenti non ancora scaduti
-  - [ ] **Suite Foundry estesa:** aggiunta dei nuovi test di sicurezza (`test_SubscribeRevertsWhenExceeding2to1CollateralCap`, `test_BreakageCannotDrainActiveUnexpiredSubscriptions`, fuzzing solvency invariant) + piena regressione Rust (`35/35`), Node (`12/12`), i18n (`228/228`) certificata con **QA Gate: PASS** su `QA Agent`
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
+*(Nessun task in backlog immediato — prerequisiti pre-audit `KZ-019` completati in `v0.8.0-audit-ready`)*
 
 ---
 
@@ -65,8 +53,9 @@
 | **KZ-016** | RM-07.6 | `v0.6.0-oss-launch` → **`v0.6.1-qvac-psy`** (`main`) | `v0.6.1-qvac-psy` | `2026-11-26 17:14` | `2026-11-26 17:51` | `37 min` | ✅ PASS *(15 Slide IT+EN)* |
 | **KZ-017** | RM-07.7 | `v0.6.1-qvac-psy` → **`v0.7.0-landing-pages`** (`main`) | `v0.7.0-landing-pages` | `2026-11-30 10:32` | `2026-11-30 10:43` | `11 min` | ✅ PASS *(85/85 EN/IT, IPFS OK)* |
 | **KZ-018** | RM-07.8 | `v0.7.0-landing-pages` → **`v0.7.1-plan-studio`** (`main`) | `v0.7.1-plan-studio` | `2026-11-30 11:36` | `2026-11-30 11:47` | `11 min` | ✅ PASS *(6/6 ABI, 228/228 i18n)* |
+| **KZ-019** | RM-08 | `v0.7.1-plan-studio` → **`v0.8.0-audit-ready`** (`main`) | `v0.8.0-audit-ready` | `2026-11-30 12:00` | `2026-11-30 12:11` | `11 min` | ✅ PASS *(14/14 Forge + 256 fuzz)* |
 
-*Totale Cicli `RM-01`..`RM-07.8` (**18 Kaizen Card**): **~209 min** di esecuzione attiva complessiva su **14 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio`).*
+*Totale Cicli `RM-01`..`RM-08` (**19 Kaizen Card**): **~220 min** di esecuzione attiva complessiva su **15 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio` → `v0.8.0-audit-ready`).*
 
 ---
 
@@ -328,3 +317,16 @@
   - [x] UI completa in `/operator` (*Operator Plan Studio*: form creazione listino con calcolatore live `USDt/1k CU` + tabella piani live con toggle Attivo/Pausa) e in `/app` (selettore dinamico piani live + quota CU dinamica), 100% bilingue `IT`/`EN` (`228/228` chiavi), `0` XSS
   - [x] QA Gate PASS (`0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `228/228` IT/EN i18n, `6/6` ABI selector verified, `4/4` CMDB, `0` XSS, `0` secret/PII) su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.7.1-plan-studio` — `0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `228/228` IT/EN i18n, `6/6` firme ABI verificate bit-per-bit contro `MagmaComputeEscrow.json`, `0` XSS, `4/4` profili CMDB con `ff_operator_plan_studio` + `tokens_per_cu: 1000`, `0` secret/PII).
+
+- **ID:** KZ-019
+- **Collegato a Roadmap:** RM-08 *(Priorità: `P0 — Pre-Mainnet Blocker`)*
+- **Titolo:** Mainnet Solvency Hardening (`contracts/MagmaComputeEscrow.sol` — Pre-Audit `RM-08`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.7.1-plan-studio` → **`v0.8.0-audit-ready`** (`main`, tag `v0.8.0-audit-ready`)
+- **Tracciamento Temporale:** Avvio: `2026-11-30 12:00` | Fine: `2026-11-30 12:11` | Durata Attiva: `11 min`
+- **Ipotesi PDCA (Plan):** Se applichiamo il vincolo on-chain di Collateral Cap `2:1` su `subscribe()`/`topUpSubscription()` e separiamo matematicamente i fondi degli abbonamenti attivi da quelli scaduti tramite bucket per-epoca (`epochSubscriptionPool[networkId][epochId]`), elimineremo a livello smart contract sia l'overselling non collateralizzato sia il rischio di drenaggio anticipato del breakage prima dell'audit esterno di sicurezza entro `v0.8.0-audit-ready`.
+- **Scope Tecnico:** Smart Contracts / Security (`contracts/MagmaComputeEscrow.sol`, `contracts/test/MagmaComputeEscrow.t.sol`) | **Feature Flag:** `ff_solvency_epoch_breakage_lock`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] **Collateral Cap 2:1 su `subscribe()` e `topUpSubscription()`:** `require(net.subscriptionPool + net.activeEscrowVolume + amount <= maxEscrowCapacity(networkId), "Exceeds Trust Network collateral capacity")` applicato e verificato su tutti i `7/7` write-site di `subscriptionPool`
+  - [x] **Per-Epoch Expiry Breakage Buckets (`epochSubscriptionPool[networkId][epochId]`):** separazione matematica on-chain tra fondi di abbonamenti ancora in corso (`block.timestamp <= epochEnd`) e fondi scaduti, rendendo impossibile a `settleEpochBreakage()` liquidare fondi appartenenti ad abbonamenti non ancora scaduti
+  - [x] **Suite Foundry estesa & Solvency Audit:** `14/14` Foundry inclusi `256` fuzz runs + `0` Solc warnings, `0` regressioni ABI, `35/35` Rust, `12/12` Node, `228/228` i18n, `0` secret/PII certificata con **QA Gate: PASS** su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.8.0-audit-ready` — `0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `14/14` Foundry inclusi `256` fuzz runs + `0` Solc warnings, `12/12` Node, `228/228` i18n, `7/7` write-site `subscriptionPool` verificati, `0` regressioni ABI, `0` secret/PII).

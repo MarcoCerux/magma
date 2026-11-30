@@ -272,7 +272,9 @@ contract MagmaComputeEscrowTest {
         assertEq(escrow.workerVaultBalance(1, worker), 0);
         assertEq(escrow.totalNetworkStake(1), 100_000 * USDT + 800_000);
 
-        // End of Month: settle 9.00 USDt Breakage (40% Worker / 30% Staker / 27% Operator / 3% Protocol)
+        // End of Month (after 30-day billing period expires): settle 9.00 USDt Breakage (40% Worker / 30% Staker / 27% Operator / 3% Protocol)
+        vm.warp(block.timestamp + 31 days);
+
         address[] memory workers = new address[](1);
         workers[0] = worker;
         uint256[] memory weights = new uint256[](1);
@@ -477,8 +479,305 @@ contract MagmaComputeEscrowTest {
         assertEq(escrow.minBreakageInterval(), 7 days);
     }
 
+    function test_SubscribeRevertsWhenExceeding2to1CollateralCap() public {
+        // Total stake = 100,000 USDt -> maxEscrowCapacity = 50,000 USDt (2:1 collateral)
+        vm.prank(operator);
+        uint256 planId = escrow.createSubscriptionPlan(1, "Enterprise 30k", 30_000 * USDT, 30 days, 1_000_000, 1_000_000, 31, 1, 3);
+
+        usdt.mint(client, 100_000 * USDT);
+        vm.startPrank(client);
+        usdt.approve(address(escrow), type(uint256).max);
+
+        // First 30,000 USDt subscription fits within 50,000 USDt cap
+        escrow.subscribe(planId);
+
+        // Second 30,000 USDt subscription pushes liabilities to 60,000 > 50,000 -> MUST REVERT
+        vm.expectRevert(bytes("Exceeds Trust Network collateral capacity"));
+        escrow.subscribe(planId);
+
+        // Direct task of 20,000 USDt hits exact 50,000 USDt global cap (30k sub + 20k escrow) -> PASS
+        escrow.createTask(1, keccak256("cap-exact"), 20_000 * USDT, 1 hours);
+
+        // Any 1 additional wei of direct task exceeds global 2:1 cap -> MUST REVERT
+        vm.expectRevert(bytes("Exceeds Trust Network collateral capacity"));
+        escrow.createTask(1, keccak256("cap-overflow"), 1, 1 hours);
+        vm.stopPrank();
+    }
+
+    function test_TopUpRevertsWhenExceeding2to1CollateralCap() public {
+        // Total stake = 100,000 USDt -> maxEscrowCapacity = 50,000 USDt
+        // Plan price 49,000 USDt, topUpPricePer1kCu = 1,000 USDt
+        vm.prank(operator);
+        uint256 planId = escrow.createSubscriptionPlan(1, "Heavy 49k", 49_000 * USDT, 30 days, 1_000_000, 1_000 * USDT, 31, 1, 3);
+
+        usdt.mint(client, 60_000 * USDT);
+        vm.startPrank(client);
+        usdt.approve(address(escrow), type(uint256).max);
+
+        uint256 subId = escrow.subscribe(planId);
+
+        // Top-up of 1,001 CU costs 1,001 USDt -> 49,000 + 1,001 = 50,001 > 50,000 -> MUST REVERT
+        vm.expectRevert(bytes("Exceeds Trust Network collateral capacity"));
+        escrow.topUpSubscription(subId, 1_001);
+
+        // Top-up of 1,000 CU costs exactly 1,000 USDt -> 50,000 == 50,000 -> PASS
+        escrow.topUpSubscription(subId, 1_000);
+        vm.stopPrank();
+
+        (uint256 subPool, uint256 activeEscrow) = _getPoolAndEscrow(1);
+        assertEq(subPool, 50_000 * USDT);
+        assertEq(activeEscrow, 0);
+    }
+
+    function test_UnbondingRevertsIfBreachingActiveSubscriptionCollateral() public {
+        // Total stake = 100,000 USDt (20,000 self-bond + 80,000 delegated)
+        vm.prank(operator);
+        uint256 planId = escrow.createSubscriptionPlan(1, "Enterprise 30k", 30_000 * USDT, 30 days, 1_000_000, 0, 31, 1, 3);
+
+        usdt.mint(client, 30_000 * USDT);
+        vm.startPrank(client);
+        usdt.approve(address(escrow), 30_000 * USDT);
+        escrow.subscribe(planId);
+        vm.stopPrank();
+
+        // 30,000 USDt active subscriptionPool requires >= 60,000 USDt active stake (20k self-bond + 40k active delegated).
+        // Unbonding 40,001 USDt leaves only 59,999 USDt active stake -> capacity 29,999.5 < 30,000 -> MUST REVERT
+        vm.prank(staker);
+        vm.expectRevert(bytes("Network capacity locked by active liabilities"));
+        escrow.requestUnbonding(1, 40_001 * USDT);
+
+        // Unbonding exactly 40,000 USDt leaves 60,000 USDt active stake -> capacity 30,000 >= 30,000 -> PASS
+        vm.prank(staker);
+        escrow.requestUnbonding(1, 40_000 * USDT);
+
+        // Any further unbonding while subscriptionPool is 30,000 USDt -> MUST REVERT
+        vm.prank(staker);
+        vm.expectRevert(bytes("Network capacity locked by active liabilities"));
+        escrow.requestUnbonding(1, 1);
+
+        // After 7-day unbonding period, withdrawing the approved 40,000 USDt succeeds
+        vm.warp(block.timestamp + 7 days);
+        vm.prank(staker);
+        escrow.withdrawUnbonded(1, 0);
+        assertEq(usdt.balanceOf(staker), 40_000 * USDT);
+        assertEq(escrow.totalNetworkStake(1), 60_000 * USDT);
+    }
+
+    function test_BreakageRevertsBeforeSubscriptionExpiry() public {
+        // Even with minBreakageInterval == 0, operator CANNOT liquidate unexpired subscriptions
+        assertEq(escrow.minBreakageInterval(), 0);
+
+        uint256 t0 = 1_700_000_000;
+        vm.warp(t0);
+
+        vm.prank(operator);
+        uint256 planId = escrow.createSubscriptionPlan(1, "Starter", 10 * USDT, 30 days, 10_000, 1_200_000, 3, 1, 1);
+
+        vm.startPrank(client);
+        usdt.approve(address(escrow), 10 * USDT);
+        escrow.subscribe(planId);
+        vm.stopPrank();
+
+        address[] memory workers = new address[](1);
+        workers[0] = worker;
+        uint256[] memory weights = new uint256[](1);
+        weights[0] = 1_000;
+
+        // Day 15: subscription is still active -> expired == 0, unexpired == 10 USDt -> MUST REVERT
+        vm.warp(t0 + 15 days);
+        assertEq(escrow.expiredSubscriptionPool(1), 0);
+        assertEq(escrow.unexpiredSubscriptionPool(1), 10 * USDT);
+
+        vm.prank(operator);
+        vm.expectRevert(bytes("Exceeds expired subscription breakage"));
+        escrow.settleEpochBreakage(1, 1 * USDT, workers, weights);
+
+        // Day 31 (past expiry epoch): all 10 USDt become eligible for breakage -> PASS
+        vm.warp(t0 + 31 days);
+        assertEq(escrow.expiredSubscriptionPool(1), 10 * USDT);
+        assertEq(escrow.unexpiredSubscriptionPool(1), 0);
+
+        vm.prank(operator);
+        escrow.settleEpochBreakage(1, 10 * USDT, workers, weights);
+        assertEq(escrow.expiredSubscriptionPool(1), 0);
+        assertEq(escrow.unexpiredSubscriptionPool(1), 0);
+    }
+
+    function test_BreakageSettlesOnlyExpiredBucketProtectingActiveSubscriber() public {
+        uint256 t0 = 1_700_000_000;
+        vm.warp(t0);
+
+        address alice = client;
+        address bob = address(0x8008);
+        usdt.mint(bob, 100 * USDT);
+
+        vm.prank(operator);
+        uint256 planId = escrow.createSubscriptionPlan(1, "Starter", 10 * USDT, 30 days, 10_000, 1_200_000, 3, 1, 1);
+
+        // Day 0: Alice subscribes for 10 USDt (expires Day 30) and consumes 2 USDt -> 8 USDt left in Alice's bucket
+        vm.startPrank(alice);
+        usdt.approve(address(escrow), 10 * USDT);
+        escrow.subscribe(planId);
+        vm.stopPrank();
+
+        vm.prank(operator);
+        uint256 taskId = escrow.dispatchSubscriptionTask(1, keccak256("alice-usage"), 10 * USDT, 1 hours);
+        vm.prank(worker);
+        escrow.claimTask(taskId);
+        vm.prank(worker);
+        escrow.submitResult(taskId, keccak256("alice-output"));
+        vm.prank(operator);
+        escrow.verifyAndSettleProRata(taskId, 2 * USDT);
+
+        // Day 20: Bob subscribes for 10 USDt (expires Day 50)
+        vm.warp(t0 + 20 days);
+        vm.startPrank(bob);
+        usdt.approve(address(escrow), 10 * USDT);
+        escrow.subscribe(planId);
+        vm.stopPrank();
+
+        // Day 31: Alice's 8 USDt expired; Bob's 10 USDt are still active and 100% protected!
+        vm.warp(t0 + 31 days);
+        assertEq(escrow.expiredSubscriptionPool(1), 8 * USDT);
+        assertEq(escrow.unexpiredSubscriptionPool(1), 10 * USDT);
+
+        address[] memory workers = new address[](1);
+        workers[0] = worker;
+        uint256[] memory weights = new uint256[](1);
+        weights[0] = 1_000;
+
+        // Trying to liquidate even 1 wei above Alice's 8 USDt -> MUST REVERT
+        vm.prank(operator);
+        vm.expectRevert(bytes("Exceeds expired subscription breakage"));
+        escrow.settleEpochBreakage(1, 8 * USDT + 1, workers, weights);
+
+        // Liquidating Alice's exact 8 USDt succeeds while leaving Bob's 10 USDt untouched
+        vm.prank(operator);
+        escrow.settleEpochBreakage(1, 8 * USDT, workers, weights);
+
+        (uint256 subPoolAfter, ) = _getPoolAndEscrow(1);
+        assertEq(subPoolAfter, 10 * USDT);
+        assertEq(escrow.expiredSubscriptionPool(1), 0);
+        assertEq(escrow.unexpiredSubscriptionPool(1), 10 * USDT);
+
+        // Day 51: Bob's 10 USDt are now expired and eligible
+        vm.warp(t0 + 51 days);
+        assertEq(escrow.expiredSubscriptionPool(1), 10 * USDT);
+        assertEq(escrow.unexpiredSubscriptionPool(1), 0);
+    }
+
+    function testFuzz_GlobalSolvencyAndBucketConservationInvariant(
+        uint96 priceA,
+        uint96 priceB,
+        uint16 usedBps
+    ) public {
+        uint256 aPrice = (uint256(priceA) % (24_999 * USDT)) + 1 * USDT;
+        uint256 bPrice = (uint256(priceB) % (24_999 * USDT)) + 1 * USDT;
+        uint256 bps = (uint256(usedBps) % 10_000) + 1;
+
+        uint256 t0 = 1_700_000_000;
+        vm.warp(t0);
+
+        address alice = client;
+        address bob = address(0x8008);
+        usdt.mint(alice, aPrice);
+        usdt.mint(bob, bPrice);
+
+        vm.startPrank(operator);
+        uint256 planA = escrow.createSubscriptionPlan(1, "Plan A", aPrice, 30 days, 10_000, 0, 3, 1, 1);
+        uint256 planB = escrow.createSubscriptionPlan(1, "Plan B", bPrice, 30 days, 10_000, 0, 3, 1, 1);
+        vm.stopPrank();
+
+        // Day 0: Alice subscribes to Plan A
+        vm.startPrank(alice);
+        usdt.approve(address(escrow), aPrice);
+        escrow.subscribe(planA);
+        vm.stopPrank();
+        _assertGlobalInvariants(1);
+
+        // Day 10: Alice uses `usedAmount` pro-rata from Plan A
+        vm.warp(t0 + 10 days);
+        uint256 usedAmount = (aPrice * bps) / 10_000;
+        if (usedAmount == 0) usedAmount = 1;
+
+        vm.prank(operator);
+        uint256 taskId = escrow.dispatchSubscriptionTask(1, keccak256("fuzz-session"), aPrice, 1 hours);
+        _assertGlobalInvariants(1);
+
+        vm.prank(worker);
+        escrow.claimTask(taskId);
+        vm.prank(worker);
+        escrow.submitResult(taskId, keccak256("fuzz-result"));
+        vm.prank(operator);
+        escrow.verifyAndSettleProRata(taskId, usedAmount);
+        _assertGlobalInvariants(1);
+
+        // Day 20: Bob subscribes to Plan B (expires Day 50)
+        vm.warp(t0 + 20 days);
+        vm.startPrank(bob);
+        usdt.approve(address(escrow), bPrice);
+        escrow.subscribe(planB);
+        vm.stopPrank();
+        _assertGlobalInvariants(1);
+
+        // Day 31: Only Alice's unused balance is expired; Bob's full bPrice remains protected
+        vm.warp(t0 + 31 days);
+        uint256 remainingA = aPrice - usedAmount;
+        assertEq(escrow.expiredSubscriptionPool(1), remainingA);
+        assertEq(escrow.unexpiredSubscriptionPool(1), bPrice);
+        _assertGlobalInvariants(1);
+
+        if (remainingA > 0) {
+            address[] memory workers = new address[](1);
+            workers[0] = worker;
+            uint256[] memory weights = new uint256[](1);
+            weights[0] = 1_000;
+
+            vm.prank(operator);
+            escrow.settleEpochBreakage(1, remainingA, workers, weights);
+
+            assertEq(escrow.expiredSubscriptionPool(1), 0);
+            assertEq(escrow.unexpiredSubscriptionPool(1), bPrice);
+            _assertGlobalInvariants(1);
+        }
+    }
+
+    function _getPoolAndEscrow(uint256 networkId) internal view returns (uint256 subPool, uint256 activeEscrow) {
+        (
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            activeEscrow,
+            subPool,
+            ,
+            ,
+            ,
+        ) = escrow.networks(networkId);
+    }
+
+    function _assertGlobalInvariants(uint256 networkId) internal view {
+        (uint256 subPool, uint256 activeEscrow) = _getPoolAndEscrow(networkId);
+        assertLe(subPool + activeEscrow, escrow.maxEscrowCapacity(networkId));
+        assertEq(escrow.expiredSubscriptionPool(networkId) + escrow.unexpiredSubscriptionPool(networkId), subPool);
+    }
+
     function assertEq(uint256 a, uint256 b) internal pure {
         require(a == b, "Assertion failed: values not equal");
+    }
+
+    function assertLe(uint256 a, uint256 b) internal pure {
+        require(a <= b, "Assertion failed: a > b");
     }
 
     function assertEq(address a, address b) internal pure {

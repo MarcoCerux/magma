@@ -1,5 +1,5 @@
 # LIVING ROADMAP — Magma (`magma.crypto`)
-*Ultimo aggiornamento: 2026-11-30 | Versione Core: `v0.7.1-plan-studio` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
+*Ultimo aggiornamento: 2026-11-30 | Versione Core: `v0.8.0-audit-ready` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
 
 ---
 
@@ -8,7 +8,7 @@
 - **Metriche di Guardrail (Qualità & Economia):**
   - *Task Completion & Verification Rate:* $\ge 98\%$ dei cottimi presi in carico (*claimed*) chiusi entro la deadline senza slashing.
   - *Thermal & Hardware Safety Compliance:* $100\%$ di rispetto soglie pre-flight (`VRAM libera >= 1.15x`, `T_GPU <= 78°C`, blocco Anti-Model-Downgrade attivo + spot-check/quarantine).
-  - *Zero-ETH Onboarding & Regression Pass Rate:* `0 ETH` richiesti agli utenti finali (Paymaster USDt/sponsored su L2 EVM `ERC-4337`) e $100\%$ suite QA (`35/35 Rust + 8/8 Foundry + 12/12 Node + 228/228 i18n`) verde prima di ogni rilascio.
+  - *Zero-ETH Onboarding & Regression Pass Rate:* `0 ETH` richiesti agli utenti finali (Paymaster USDt/sponsored su L2 EVM `ERC-4337`) e $100\%$ suite QA (`35/35 Rust + 14/14 Foundry + 256 fuzz runs + 12/12 Node + 228/228 i18n`) verde prima di ogni rilascio.
 - **Target Progressivi:**
   - **Baseline MVP (`v0.1.1` — Locale Anvil, Stabilizzata ✅):** `10.000 CU/settimana` su singolo nodo RTX 3070 (`internal-staging`), 100% flusso E2E QVAC + Escrow verificato, 0 segreti hardcoded.
   - **Target Beta Testnet (`v0.3.0-p2p` — Multi-Worker P2P, Sepolia, 4 Superfici & Gasless Ready ✅):** `>= 250.000 CU/settimana` su Testnet EVM pubblica (Sepolia / Arbitrum Sepolia `421614`) con onboarding `0 ETH`, `>= 5 Worker indipendenti` non-custodial WDK e `>= 2 Trust Network` attivi.
@@ -34,7 +34,7 @@
 
 | ID | Obiettivo / Outcome | Ipotesi di Valore (JTBD) | Kaizen Collegati | Rischio / Dipendenze |
 |---|---|---|---|---|
-| **RM-08** *(Post-Pilot — Audit & Mainnet L2)* | **Mainnet L2 Rollout, Pre-Audit Solvency Hardening & Ecosystem Bounty Vault Auto-Tapering:** completamento prerequisiti obbligatori pre-audit esterno su `MagmaComputeEscrow.sol` (`KZ-019`: Collateral Cap `2:1` su `subscribe()`/`topUpSubscription()` + Per-Epoch Expiry Breakage Buckets `epochSubscriptionPool[networkId][epochId]` con fuzzing invariant Foundry), audit esterno, deploy su L2 Mainnet con USDt/USDT0 reali, Ecosystem Bounty Vault auto-tapering e apertura pubblica della Directory Trust Networks. | *Come utente AI o Staker USDt, voglio operare su un mercato aperto in USDt reali con garanzie matematiche on-chain di solvibilità (zero overselling oltre 2:1 e zero drenaggio di abbonamenti attivi), rendimento reale da calcolo utile e SLA garantiti da Self-Bond.* | **`KZ-019`** *(P0 Pre-Audit Blocker)* | **Alto** — Prerequisito obbligatorio pre-audit esterno: chiusura `KZ-019` (`v0.8.0-audit-ready`), superamento audit di sicurezza e raggiungimento soglie North Star nel Pilot `RM-06`. |
+| **RM-08** *(Post-Pilot — Audit & Mainnet L2)* | **Mainnet L2 Rollout, Pre-Audit Solvency Hardening & Ecosystem Bounty Vault Auto-Tapering:** *Pre-Audit Solvency Hardening* (`KZ-019`: Collateral Cap `2:1` su `subscribe()`/`topUpSubscription()` + Per-Epoch Expiry Breakage Buckets `epochSubscriptionPool[networkId][epochId]` con fuzzing invariant Foundry) **DONE ✅ (`v0.8.0-audit-ready`, `14/14` Foundry + `256` fuzz runs)**. Aperti esclusivamente: External Security Audit su `MagmaComputeEscrow.sol`, deploy su L2 Mainnet con USDt/USDT0 reali, Ecosystem Bounty Vault auto-tapering e apertura pubblica della Directory Trust Networks. | *Come utente AI o Staker USDt, voglio operare su un mercato aperto in USDt reali con garanzie matematiche on-chain di solvibilità (zero overselling oltre 2:1 e zero drenaggio di abbonamenti attivi), rendimento reale da calcolo utile e SLA garantiti da Self-Bond.* | **`KZ-019` ✅ DONE (`v0.8.0-audit-ready`)** | **Alto** — Prerequisito tecnico pre-audit (`KZ-019`) **chiuso ✅**; restano aperti solo External Security Audit & Mainnet L2 deploy (subordinati alle soglie North Star del Pilot `RM-06`). |
 
 ---
 
