@@ -195,6 +195,17 @@ pub struct SpotCheckResult {
     pub slash_candidate: bool,
 }
 
+/// Calcola il boost sub-lineare (logaritmico) da stake del Worker, cappato a `2.0x`
+/// per premiare il capitale in stake senza mai mandare in starvation i Worker a 0 capitale.
+pub fn sublinear_stake_boost(worker_staked_usdt: f64) -> f64 {
+    let safe_stake = if worker_staked_usdt.is_finite() {
+        worker_staked_usdt.max(0.0)
+    } else {
+        0.0
+    };
+    (1.0 + 0.25 * (1.0 + safe_stake / 100.0).ln()).min(2.0)
+}
+
 /// Stato persistito di un Worker peer nel `PeerRegistry`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PeerRecord {
@@ -216,12 +227,45 @@ pub struct PeerRecord {
     pub spot_checks_passed: u32,
     pub spot_checks_failed: u32,
     pub spot_check_bonus: f64,
+    pub active_model: String,
+    pub active_jobs: u32,
+    pub max_concurrent_jobs: u32,
+    pub worker_staked_usdt: f64,
+    swrr_current_weight: f64,
 }
 
 impl PeerRecord {
-    /// Calcola lo score deterministico di routing (`tok_per_sec - temp_c * 0.2 + spot_check_bonus`).
+    /// Calcola lo score deterministico di routing legacy (`tok_per_sec - temp_c * 0.2 + spot_check_bonus`).
     pub fn routing_score(&self) -> f64 {
         (self.tok_per_sec as f64) - (self.temp_c as f64 * 0.2) + self.spot_check_bonus
+    }
+
+    /// Calcola il peso effettivo di routing KZ-020 (parità 1:1 con Node `p2p-mesh.mjs`):
+    /// `reliability * speed_factor * warm_vram * stake_boost`.
+    pub fn effective_routing_weight(&self, requested_model: &str) -> f64 {
+        let reliability = (1.0
+            + (self.spot_checks_passed as f64) * 0.05
+            - (self.spot_checks_failed as f64) * 0.25)
+            .clamp(0.5, 2.0);
+        let thermal_penalty = ((self.temp_c as f64) - 60.0).max(0.0) * 0.01;
+        let tok = if self.tok_per_sec.is_finite() {
+            self.tok_per_sec as f64
+        } else {
+            1.0
+        };
+        let speed_factor = ((tok.max(1.0) / 40.0) - thermal_penalty).clamp(0.5, 2.5);
+        let warm_vram = if !requested_model.is_empty() && self.active_model == requested_model {
+            1.5
+        } else {
+            1.0
+        };
+        let stake_boost = sublinear_stake_boost(self.worker_staked_usdt);
+        reliability * speed_factor * warm_vram * stake_boost
+    }
+
+    /// Restituisce `true` se il Worker ha almeno uno slot di esecuzione libero.
+    pub fn has_free_slot(&self) -> bool {
+        self.active_jobs < self.max_concurrent_jobs.max(1)
     }
 }
 
@@ -339,9 +383,29 @@ impl PeerRegistry {
             WorkerQuarantineState::Healthy
         };
 
-        let (spot_checks_passed, spot_checks_failed, spot_check_bonus) = prev
-            .map(|p| (p.spot_checks_passed, p.spot_checks_failed, p.spot_check_bonus))
-            .unwrap_or((0, 0, 0.0));
+        let (
+            spot_checks_passed,
+            spot_checks_failed,
+            spot_check_bonus,
+            active_model,
+            active_jobs,
+            max_concurrent_jobs,
+            worker_staked_usdt,
+            swrr_current_weight,
+        ) = prev
+            .map(|p| {
+                (
+                    p.spot_checks_passed,
+                    p.spot_checks_failed,
+                    p.spot_check_bonus,
+                    p.active_model.clone(),
+                    p.active_jobs,
+                    p.max_concurrent_jobs,
+                    p.worker_staked_usdt,
+                    p.swrr_current_weight,
+                )
+            })
+            .unwrap_or((0, 0, 0.0, String::new(), 0, 1, 0.0, 0.0));
 
         let record = PeerRecord {
             worker: worker_trimmed.to_string(),
@@ -362,10 +426,59 @@ impl PeerRegistry {
             spot_checks_passed,
             spot_checks_failed,
             spot_check_bonus,
+            active_model,
+            active_jobs,
+            max_concurrent_jobs,
+            worker_staked_usdt,
+            swrr_current_weight,
         };
 
         self.peers.insert(key, record);
         Ok(quarantine)
+    }
+
+    /// Imposta lo stake USDt del Worker per il boost sub-lineare (`KZ-020`).
+    pub fn set_worker_stake_usdt(&mut self, worker: &str, staked_usdt: f64) -> bool {
+        let key = worker.trim().to_lowercase();
+        let Some(peer) = self.peers.get_mut(&key) else {
+            return false;
+        };
+        peer.worker_staked_usdt = if staked_usdt.is_finite() {
+            staked_usdt.max(0.0)
+        } else {
+            0.0
+        };
+        true
+    }
+
+    /// Imposta il carico corrente (`active_jobs`) e la capacità massima (`max_concurrent_jobs`) del Worker.
+    pub fn set_worker_load(
+        &mut self,
+        worker: &str,
+        active_jobs: u32,
+        max_concurrent_jobs: u32,
+    ) -> bool {
+        let key = worker.trim().to_lowercase();
+        let Some(peer) = self.peers.get_mut(&key) else {
+            return false;
+        };
+        peer.active_jobs = active_jobs;
+        peer.max_concurrent_jobs = max_concurrent_jobs.max(1);
+        true
+    }
+
+    /// Imposta il modello attualmente caldo in VRAM sul Worker (Warm-VRAM Affinity).
+    pub fn set_worker_active_model(
+        &mut self,
+        worker: &str,
+        active_model: impl Into<String>,
+    ) -> bool {
+        let key = worker.trim().to_lowercase();
+        let Some(peer) = self.peers.get_mut(&key) else {
+            return false;
+        };
+        peer.active_model = active_model.into();
+        true
     }
 
     /// Seleziona e ordina i candidati Worker idonei per un modello (primario + lista failover).
@@ -395,6 +508,101 @@ impl PeerRegistry {
         });
 
         candidates
+    }
+
+    /// Routing equo KZ-020: Smooth Weighted Round-Robin (Nginx SWRR) + Load-Aware +
+    /// Warm-VRAM Affinity + Sub-Linear Stake Boost, con lista failover completa.
+    pub fn select_fair_worker_with_failover(
+        &mut self,
+        model_id: &str,
+        max_temp_c: u8,
+        now_secs: u64,
+        ttl_secs: u64,
+    ) -> Vec<PeerRecord> {
+        let mut eligible_keys: Vec<String> = self
+            .peers
+            .iter()
+            .filter(|(_, p)| p.quarantine.is_healthy())
+            .filter(|(_, p)| now_secs.saturating_sub(p.last_seen_secs) <= ttl_secs)
+            .filter(|(_, p)| p.ac_power && p.temp_c <= max_temp_c)
+            .filter(|(_, p)| p.eligible_models.iter().any(|m| m == model_id))
+            .map(|(k, _)| k.clone())
+            .collect();
+
+        if eligible_keys.is_empty() {
+            return Vec::new();
+        }
+        eligible_keys.sort();
+
+        // 1. Load-Aware: preferisci solo peer con slot libero; se tutti saturi, scegli quelli con meno active_jobs.
+        let free_keys: Vec<String> = eligible_keys
+            .iter()
+            .filter(|k| self.peers[*k].has_free_slot())
+            .cloned()
+            .collect();
+
+        let pool_keys: Vec<String> = if !free_keys.is_empty() {
+            free_keys
+        } else {
+            let min_jobs = eligible_keys
+                .iter()
+                .map(|k| self.peers[k].active_jobs)
+                .min()
+                .unwrap_or(0);
+            eligible_keys
+                .iter()
+                .filter(|k| self.peers[*k].active_jobs == min_jobs)
+                .cloned()
+                .collect()
+        };
+
+        // 2. Nginx Smooth Weighted Round-Robin (SWRR) sul pool selezionato.
+        let mut total_w = 0.0_f64;
+        for k in &pool_keys {
+            let peer = self.peers.get_mut(k).unwrap();
+            let w = peer.effective_routing_weight(model_id);
+            total_w += w;
+            peer.swrr_current_weight += w;
+        }
+
+        let mut winner_key = pool_keys[0].clone();
+        let mut best_cw = self.peers[&winner_key].swrr_current_weight;
+        for k in pool_keys.iter().skip(1) {
+            let cw = self.peers[k].swrr_current_weight;
+            // pool_keys è già ordinato per worker.to_lowercase(): `>` preserva tie-break deterministico.
+            if cw > best_cw {
+                best_cw = cw;
+                winner_key = k.clone();
+            }
+        }
+
+        if let Some(winner) = self.peers.get_mut(&winner_key) {
+            winner.swrr_current_weight -= total_w;
+        }
+
+        // 3. Costruisci [winner, ...failover candidati ordinati per free/load/weight decrescente].
+        let mut result = Vec::with_capacity(eligible_keys.len());
+        result.push(self.peers[&winner_key].clone());
+
+        let mut others: Vec<PeerRecord> = eligible_keys
+            .into_iter()
+            .filter(|k| k != &winner_key)
+            .map(|k| self.peers[&k].clone())
+            .collect();
+
+        others.sort_by(|a, b| {
+            b.has_free_slot()
+                .cmp(&a.has_free_slot())
+                .then_with(|| a.active_jobs.cmp(&b.active_jobs))
+                .then_with(|| {
+                    b.effective_routing_weight(model_id)
+                        .total_cmp(&a.effective_routing_weight(model_id))
+                })
+                .then_with(|| a.worker.to_lowercase().cmp(&b.worker.to_lowercase()))
+        });
+
+        result.extend(others);
+        result
     }
 
     /// Registra l'esito di uno spot-check anti-downgrade su un Worker.
@@ -919,5 +1127,313 @@ mod tests {
             TransportKind::from_wire(None, None, None),
             TransportKind::DirectHttp
         );
+    }
+
+    #[test]
+    fn swrr_distributes_equally_across_four_identical_workers() {
+        let mut reg = PeerRegistry::new();
+        let now = 20_000;
+        let workers = ["0xWorker1", "0xWorker2", "0xWorker3", "0xWorker4"];
+
+        for (idx, w) in workers.iter().enumerate() {
+            let hb = sample_hb(
+                w,
+                &format!("http://10.0.10.{}:7800", idx + 1),
+                "RTX 3070",
+                8192,
+                7400,
+                60,
+                50.0,
+                vec!["QWEN3_8B_INST_Q4_K_M"],
+                &format!("hwfp-eq-{idx}"),
+                now,
+                1,
+            );
+            reg.register_heartbeat(hb, true, true, now).unwrap();
+        }
+
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for _ in 0..100 {
+            let picked =
+                reg.select_fair_worker_with_failover("QWEN3_8B_INST_Q4_K_M", 78, now + 5, 180);
+            assert_eq!(picked.len(), 4);
+            *counts.entry(picked[0].worker.clone()).or_insert(0) += 1;
+        }
+
+        for w in workers {
+            assert_eq!(
+                counts.get(w).copied().unwrap_or(0),
+                25,
+                "Distribuzione SWRR non equa su {w}: {counts:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn sublinear_stake_and_reliability_boost_rewards_trust_without_starving_zero_capital_workers() {
+        // Verifica formula sub-lineare e cap assoluto a 2.0x
+        assert!((sublinear_stake_boost(0.0) - 1.0).abs() < 1e-9);
+        assert!(sublinear_stake_boost(100.0) > 1.15 && sublinear_stake_boost(100.0) < 1.20);
+        assert!((sublinear_stake_boost(10_000.0) - 2.0).abs() < 1e-9);
+        assert!((sublinear_stake_boost(1_000_000.0) - 2.0).abs() < 1e-9);
+
+        let mut reg = PeerRegistry::new();
+        let now = 21_000;
+
+        // 1 worker con stake alto (cap 2.0x) + spot-check passati, e 3 worker a 0 capitale
+        let specs = [
+            ("0xTrustedStaker", "hwfp-trust"),
+            ("0xZeroCap1", "hwfp-zero1"),
+            ("0xZeroCap2", "hwfp-zero2"),
+            ("0xZeroCap3", "hwfp-zero3"),
+        ];
+        for (idx, (w, fp)) in specs.iter().enumerate() {
+            let hb = sample_hb(
+                w,
+                &format!("http://10.0.11.{}:7800", idx + 1),
+                "RTX 3070",
+                8192,
+                7400,
+                60,
+                50.0,
+                vec!["QWEN3_8B_INST_Q4_K_M"],
+                fp,
+                now,
+                1,
+            );
+            reg.register_heartbeat(hb, true, true, now).unwrap();
+        }
+
+        assert!(reg.set_worker_stake_usdt("0xTrustedStaker", 50_000.0));
+        for _ in 0..8 {
+            reg.record_spot_check("0xTrustedStaker", "LaptopGpu", "LaptopGpu", true)
+                .unwrap();
+        }
+
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for _ in 0..100 {
+            let picked =
+                reg.select_fair_worker_with_failover("QWEN3_8B_INST_Q4_K_M", 78, now + 5, 180);
+            *counts.entry(picked[0].worker.clone()).or_insert(0) += 1;
+        }
+
+        let trusted_hits = counts.get("0xTrustedStaker").copied().unwrap_or(0);
+        let z1 = counts.get("0xZeroCap1").copied().unwrap_or(0);
+        let z2 = counts.get("0xZeroCap2").copied().unwrap_or(0);
+        let z3 = counts.get("0xZeroCap3").copied().unwrap_or(0);
+
+        assert!(
+            trusted_hits > z1 * 2,
+            "TrustedStaker dovrebbe vincere significativamente di più: {counts:?}"
+        );
+        assert!(z1 >= 10, "ZeroCap1 in starvation: {counts:?}");
+        assert!(z2 >= 10, "ZeroCap2 in starvation: {counts:?}");
+        assert!(z3 >= 10, "ZeroCap3 in starvation: {counts:?}");
+    }
+
+    #[test]
+    fn load_aware_routing_skips_busy_worker_for_free_peers() {
+        let mut reg = PeerRegistry::new();
+        let now = 22_000;
+
+        // Primario molto veloce ma occupato (1/1 job attivo)
+        let busy_fast = sample_hb(
+            "0xBusy4090",
+            "http://10.0.12.1:7800",
+            "RTX 4090",
+            24576,
+            22000,
+            55,
+            120.0,
+            vec!["QWEN3_8B_INST_Q4_K_M"],
+            "hwfp-busy-4090",
+            now,
+            1,
+        );
+        let free_a = sample_hb(
+            "0xFree3070A",
+            "http://10.0.12.2:7800",
+            "RTX 3070",
+            8192,
+            7400,
+            60,
+            50.0,
+            vec!["QWEN3_8B_INST_Q4_K_M"],
+            "hwfp-free-a",
+            now,
+            1,
+        );
+        let free_b = sample_hb(
+            "0xFree3070B",
+            "http://10.0.12.3:7800",
+            "RTX 3070",
+            8192,
+            7400,
+            60,
+            50.0,
+            vec!["QWEN3_8B_INST_Q4_K_M"],
+            "hwfp-free-b",
+            now,
+            1,
+        );
+
+        reg.register_heartbeat(busy_fast, true, true, now).unwrap();
+        reg.register_heartbeat(free_a, true, true, now).unwrap();
+        reg.register_heartbeat(free_b, true, true, now).unwrap();
+        assert!(reg.set_worker_load("0xBusy4090", 1, 1));
+        assert!(reg.set_worker_stake_usdt("0xBusy4090", 50_000.0));
+
+        // 1. Con peer liberi disponibili, 0xBusy4090 non viene mai scelto come primario ed è in coda failover
+        for _ in 0..10 {
+            let picked =
+                reg.select_fair_worker_with_failover("QWEN3_8B_INST_Q4_K_M", 78, now + 5, 180);
+            assert_eq!(picked.len(), 3);
+            assert_ne!(picked[0].worker, "0xBusy4090");
+            assert_eq!(picked[2].worker, "0xBusy4090");
+        }
+
+        // 2. Se TUTTI sono saturi, sceglie quelli col minor active_jobs
+        assert!(reg.set_worker_load("0xBusy4090", 1, 1));
+        assert!(reg.set_worker_load("0xFree3070A", 3, 1));
+        assert!(reg.set_worker_load("0xFree3070B", 2, 1));
+        let all_busy =
+            reg.select_fair_worker_with_failover("QWEN3_8B_INST_Q4_K_M", 78, now + 5, 180);
+        assert_eq!(all_busy[0].worker, "0xBusy4090");
+    }
+
+    #[test]
+    fn warm_vram_affinity_boosts_worker_with_model_already_loaded() {
+        let mut reg = PeerRegistry::new();
+        let now = 23_000;
+
+        let warm = sample_hb(
+            "0xWarmWorker",
+            "http://10.0.13.1:7800",
+            "RTX 3070",
+            8192,
+            7400,
+            60,
+            50.0,
+            vec!["QWEN3_8B_INST_Q4_K_M"],
+            "hwfp-warm",
+            now,
+            1,
+        );
+        let cold = sample_hb(
+            "0xColdWorker",
+            "http://10.0.13.2:7800",
+            "RTX 3070",
+            8192,
+            7400,
+            60,
+            50.0,
+            vec!["QWEN3_8B_INST_Q4_K_M"],
+            "hwfp-cold",
+            now,
+            1,
+        );
+
+        reg.register_heartbeat(warm, true, true, now).unwrap();
+        reg.register_heartbeat(cold, true, true, now).unwrap();
+        assert!(reg.set_worker_active_model("0xWarmWorker", "QWEN3_8B_INST_Q4_K_M"));
+
+        let warm_w = reg
+            .get("0xWarmWorker")
+            .unwrap()
+            .effective_routing_weight("QWEN3_8B_INST_Q4_K_M");
+        let cold_w = reg
+            .get("0xColdWorker")
+            .unwrap()
+            .effective_routing_weight("QWEN3_8B_INST_Q4_K_M");
+        assert!((warm_w / cold_w - 1.5).abs() < 1e-9);
+
+        let mut warm_hits = 0usize;
+        let mut cold_hits = 0usize;
+        for _ in 0..100 {
+            let picked =
+                reg.select_fair_worker_with_failover("QWEN3_8B_INST_Q4_K_M", 78, now + 5, 180);
+            if picked[0].worker == "0xWarmWorker" {
+                warm_hits += 1;
+            } else {
+                cold_hits += 1;
+            }
+        }
+        // Ratio 1.5 : 1.0 -> 60% vs 40%
+        assert_eq!(warm_hits, 60);
+        assert_eq!(cold_hits, 40);
+    }
+
+    #[test]
+    fn quarantined_or_uneligible_worker_never_selected_even_with_high_stake() {
+        let mut reg = PeerRegistry::new();
+        let now = 24_000;
+
+        // 1. Worker con stake altissimo ma messo in quarantena da spot-check fallito
+        let quarantined = sample_hb(
+            "0xQuarantinedWhale",
+            "http://10.0.14.1:7800",
+            "RTX 4090",
+            24576,
+            22000,
+            55,
+            120.0,
+            vec!["GEMMA4_31B_MULTIMODAL_Q4_K_M"],
+            "hwfp-q-whale",
+            now,
+            1,
+        );
+        // 2. Worker con stake altissimo ma NON eligibile per il modello Class L
+        let uneligible = sample_hb(
+            "0xSmallWhale",
+            "http://10.0.14.2:7800",
+            "RTX 3070",
+            8192,
+            7400,
+            55,
+            60.0,
+            vec!["QWEN3_600M_INST_Q4"],
+            "hwfp-s-whale",
+            now,
+            1,
+        );
+        // 3. Unico worker sano ed eligibile, con 0 stake
+        let honest = sample_hb(
+            "0xHonestZeroStake",
+            "http://10.0.14.3:7800",
+            "RTX 4090",
+            24576,
+            22000,
+            62,
+            95.0,
+            vec!["GEMMA4_31B_MULTIMODAL_Q4_K_M"],
+            "hwfp-honest-0",
+            now,
+            1,
+        );
+
+        reg.register_heartbeat(quarantined, true, true, now)
+            .unwrap();
+        reg.register_heartbeat(uneligible, true, true, now).unwrap();
+        reg.register_heartbeat(honest, true, true, now).unwrap();
+
+        assert!(reg.set_worker_stake_usdt("0xQuarantinedWhale", 1_000_000.0));
+        assert!(reg.set_worker_stake_usdt("0xSmallWhale", 1_000_000.0));
+        assert!(reg.set_worker_active_model(
+            "0xQuarantinedWhale",
+            "GEMMA4_31B_MULTIMODAL_Q4_K_M"
+        ));
+        reg.record_spot_check("0xQuarantinedWhale", "Workstation", "EdgeFast", false)
+            .unwrap();
+
+        for _ in 0..20 {
+            let picked = reg.select_fair_worker_with_failover(
+                "GEMMA4_31B_MULTIMODAL_Q4_K_M",
+                78,
+                now + 5,
+                180,
+            );
+            assert_eq!(picked.len(), 1);
+            assert_eq!(picked[0].worker, "0xHonestZeroStake");
+        }
     }
 }

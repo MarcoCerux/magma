@@ -54,8 +54,9 @@
 | **KZ-017** | RM-07.7 | `v0.6.1-qvac-psy` → **`v0.7.0-landing-pages`** (`main`) | `v0.7.0-landing-pages` | `2026-11-30 10:32` | `2026-11-30 10:43` | `11 min` | ✅ PASS *(85/85 EN/IT, IPFS OK)* |
 | **KZ-018** | RM-07.8 | `v0.7.0-landing-pages` → **`v0.7.1-plan-studio`** (`main`) | `v0.7.1-plan-studio` | `2026-11-30 11:36` | `2026-11-30 11:47` | `11 min` | ✅ PASS *(6/6 ABI, 228/228 i18n)* |
 | **KZ-019** | RM-08 | `v0.7.1-plan-studio` → **`v0.8.0-audit-ready`** (`main`) | `v0.8.0-audit-ready` | `2026-11-30 12:00` | `2026-11-30 12:11` | `11 min` | ✅ PASS *(14/14 Forge + 256 fuzz)* |
+| **KZ-020** | RM-07.9 | `v0.8.0-audit-ready` → **`v0.8.1-fair-routing`** (`main`) | `v0.8.1-fair-routing` | `2026-11-30 13:51` | `2026-11-30 13:59` | `8 min` | ✅ PASS *(40/40 Rust, <1e-9 parity)* |
 
-*Totale Cicli `RM-01`..`RM-08` (**19 Kaizen Card**): **~220 min** di esecuzione attiva complessiva su **15 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio` → `v0.8.0-audit-ready`).*
+*Totale Cicli `RM-01`..`RM-08` (**20 Kaizen Card**): **~228 min** di esecuzione attiva complessiva su **16 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio` → `v0.8.0-audit-ready` → `v0.8.1-fair-routing`).*
 
 ---
 
@@ -330,3 +331,16 @@
   - [x] **Per-Epoch Expiry Breakage Buckets (`epochSubscriptionPool[networkId][epochId]`):** separazione matematica on-chain tra fondi di abbonamenti ancora in corso (`block.timestamp <= epochEnd`) e fondi scaduti, rendendo impossibile a `settleEpochBreakage()` liquidare fondi appartenenti ad abbonamenti non ancora scaduti
   - [x] **Suite Foundry estesa & Solvency Audit:** `14/14` Foundry inclusi `256` fuzz runs + `0` Solc warnings, `0` regressioni ABI, `35/35` Rust, `12/12` Node, `228/228` i18n, `0` secret/PII certificata con **QA Gate: PASS** su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.8.0-audit-ready` — `0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `14/14` Foundry inclusi `256` fuzz runs + `0` Solc warnings, `12/12` Node, `228/228` i18n, `7/7` write-site `subscriptionPool` verificati, `0` regressioni ABI, `0` secret/PII).
+
+- **ID:** KZ-020
+- **Collegato a Roadmap:** RM-07.9
+- **Titolo:** Weighted Fair Routing: Smooth Weighted Round-Robin + Load-Aware + Warm-VRAM Affinity + Sub-Linear Stake Boost (`v0.8.1-fair-routing`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.8.0-audit-ready` → **`v0.8.1-fair-routing`** (`main`, tag `v0.8.1-fair-routing`)
+- **Tracciamento Temporale:** Avvio: `2026-11-30 13:51` | Fine: `2026-11-30 13:59` | Durata Attiva: `8 min`
+- **Ipotesi PDCA (Plan):** Se sostituiamo il routing greedy con un algoritmo deterministico **Smooth Weighted Round-Robin (SWRR)** + **Load-Aware** + **Warm-VRAM Affinity (`1.5×`)** + **Sub-Linear Stake Boost** (cap `2.0×`) con parità `1:1` tra Rust e Node protetto da `ff_weighted_fair_routing`, garantiremo equità `25/25/25/25` su 4 PC identici, zero starvation per Worker a `0` stake, minore latenza da cold-load VRAM e piena sicurezza quarantena entro `v0.8.1-fair-routing`.
+- **Scope Tecnico:** Full-Stack Rust & Node (`crates/magma-core/src/p2p.rs`, `crates/magma-trust-node/`, `qvac-runtime/p2p-mesh.mjs`, `qvac-runtime/magma-console-server.mjs`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_weighted_fair_routing`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Algoritmo **Smooth Weighted Round-Robin (SWRR)** + **Load-Aware** (`active_jobs < max_concurrent_jobs`, con `finally` slot-leak guard) + **Warm-VRAM Affinity (`1.5×`)** + **Sub-Linear Stake Boost** (`min(2.0, 1 + 0.25 * ln(1 + stake_usdt/100))`) implementato con parità matematica `< 1e-9` in Rust (`crates/magma-core/src/p2p.rs`, `magma-trust-node`) e Node (`qvac-runtime/p2p-mesh.mjs`, `magma-console-server.mjs`) dietro `ff_weighted_fair_routing`
+  - [x] `5` nuovi unit test Rust (`40/40` Rust totali, `0` warning) + unit test Node verificando equità `25/25/25/25` su 4 PC identici, zero starvation (`30/90` vs `60/90` contro `100,000 USDt`), skip Worker occupati, Warm-VRAM boost e quarantena invariata anche con alto stake
+  - [x] QA, Security, Rust↔Node Parity & Regression Gate PASS (`0 P0`, `0 P1`, `0 P2`, `40/40` Rust `0` warning, `14/14` Foundry + `256` fuzz runs, `12/12` Node, `228/228` i18n, parità Rust↔Node `< 1e-9`, `0` secret/PII) su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.8.1-fair-routing` — `0 P0`, `0 P1`, `0 P2`, `40/40` Rust `0` warning, `14/14` Foundry + `256` fuzz runs, `12/12` Node, `228/228` i18n, parità matematica Rust↔Node `< 1e-9`, equità `25/25/25/25` SWRR, zero starvation `30/90` vs `60/90` contro `100,000 USDt`, `finally` slot-leak guard, `0` secret/PII).

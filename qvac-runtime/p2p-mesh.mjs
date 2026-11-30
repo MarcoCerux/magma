@@ -12,6 +12,48 @@ export const DEFAULT_MAX_CLOCK_SKEW_SECS = 120;
 export const MAX_CONSUMER_TOK_PER_SEC = 2000;
 
 /**
+ * Sub-linear stake boost (exact 1:1 mathematical parity with Rust KZ-020):
+ *   min(2.0, 1.0 + 0.25 * ln(1.0 + max(0, workerStakedUsdt) / 100.0))
+ */
+export function sublinearStakeBoost(workerStakedUsdt) {
+  const parsed = Number(workerStakedUsdt || 0);
+  const safeStake = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+  return Math.min(2.0, 1.0 + 0.25 * Math.log(1.0 + safeStake / 100.0));
+}
+
+/**
+ * Composite Weighted Fair Routing weight (exact 1:1 mathematical parity with Rust KZ-020):
+ * - reliability  = clamp(1.0 + spot_checks_passed * 0.05 - spot_checks_failed * 0.25, 0.5, 2.0)
+ * - thermalPen   = max(0, (temp_c - 60.0) * 0.01)
+ * - speedFactor  = clamp(max(1.0, tok_per_sec) / 40.0 - thermalPen, 0.5, 2.5)
+ * - warmVram     = (requestedModel && active_model === requestedModel) ? 1.5 : 1.0
+ * - stakeBoost   = sublinearStakeBoost(worker_staked_usdt)
+ */
+export function computeFairRoutingWeight(peer = {}, requestedModel = '') {
+  const passed = Math.max(0, Number(peer.spot_checks_passed || 0));
+  const failed = Math.max(0, Number(peer.spot_checks_failed || 0));
+  const reliability = Math.max(0.5, Math.min(2.0, 1.0 + passed * 0.05 - failed * 0.25));
+
+  const tempC = Number(peer.temp_c || 0);
+  const thermalPenalty = Math.max(0, (Number.isFinite(tempC) ? tempC - 60.0 : 0) * 0.01);
+
+  const rawTok = Number(peer.tok_per_sec || 1);
+  const safeTok = Number.isFinite(rawTok) ? Math.max(1.0, rawTok) : 1.0;
+  const speedFactor = Math.max(0.5, Math.min(2.5, safeTok / 40.0 - thermalPenalty));
+
+  const warmVram = requestedModel && peer.active_model === requestedModel ? 1.5 : 1.0;
+  const stakeBoost = sublinearStakeBoost(peer.worker_staked_usdt || 0);
+
+  return {
+    weight: reliability * speedFactor * warmVram * stakeBoost,
+    reliability,
+    speed_factor: speedFactor,
+    warm_vram: warmVram,
+    stake_boost: stakeBoost,
+  };
+}
+
+/**
  * Generates the deterministic canonical EIP-191 payload string signed by every worker heartbeat.
  */
 export function canonicalHeartbeatMessage(hb = {}) {
@@ -221,6 +263,32 @@ export class P2PWorkerPool {
       }
     }
 
+    const incomingActiveJobs =
+      payload.active_jobs !== undefined && Number.isFinite(Number(payload.active_jobs))
+        ? Math.max(0, Math.floor(Number(payload.active_jobs)))
+        : existing
+          ? Number(existing.active_jobs || 0)
+          : 0;
+    const incomingMaxConcurrent =
+      payload.max_concurrent_jobs !== undefined && Number.isFinite(Number(payload.max_concurrent_jobs))
+        ? Math.max(1, Math.floor(Number(payload.max_concurrent_jobs)))
+        : existing
+          ? Math.max(1, Number(existing.max_concurrent_jobs || 1))
+          : 1;
+    const incomingStakedUsdt =
+      payload.worker_staked_usdt !== undefined && Number.isFinite(Number(payload.worker_staked_usdt))
+        ? Math.max(0, Number(payload.worker_staked_usdt))
+        : existing
+          ? Number(existing.worker_staked_usdt || 0)
+          : 0;
+    const incomingPassed = existing
+      ? Number(existing.spot_checks_passed || 0)
+      : Math.max(0, Math.floor(Number(payload.spot_checks_passed || 0)));
+    const incomingFailed = existing
+      ? Number(existing.spot_checks_failed || 0)
+      : Math.max(0, Math.floor(Number(payload.spot_checks_failed || 0)));
+    const preservedSwrrWeight = existing ? Number(existing.swrr_current_weight || 0) : 0;
+
     const peer = {
       worker: String(payload.worker).trim(),
       endpoint: String(payload.endpoint || '').trim(),
@@ -246,6 +314,12 @@ export class P2PWorkerPool {
       quarantine_reason: quarantineReason,
       spot_check_passed: existing ? Boolean(existing.spot_check_passed) : false,
       spot_check_score: existing ? Number(existing.spot_check_score) : 50,
+      spot_checks_passed: incomingPassed,
+      spot_checks_failed: incomingFailed,
+      active_jobs: incomingActiveJobs,
+      max_concurrent_jobs: incomingMaxConcurrent,
+      worker_staked_usdt: incomingStakedUsdt,
+      swrr_current_weight: preservedSwrrWeight,
       is_local: Boolean(payload.is_local),
     };
 
@@ -258,11 +332,47 @@ export class P2PWorkerPool {
     };
   }
 
+  setWorkerStake(worker, stakedUsdt) {
+    const key = String(worker || '').trim().toLowerCase();
+    const peer = this.peers.get(key);
+    if (!peer) return false;
+    const val = Number(stakedUsdt);
+    peer.worker_staked_usdt = Number.isFinite(val) ? Math.max(0, val) : 0;
+    return true;
+  }
+
+  setWorkerLoad(worker, activeJobs, maxConcurrentJobs) {
+    const key = String(worker || '').trim().toLowerCase();
+    const peer = this.peers.get(key);
+    if (!peer) return false;
+    if (activeJobs !== undefined && activeJobs !== null) {
+      const a = Math.floor(Number(activeJobs));
+      peer.active_jobs = Number.isFinite(a) ? Math.max(0, a) : 0;
+    }
+    if (maxConcurrentJobs !== undefined && maxConcurrentJobs !== null) {
+      const m = Math.floor(Number(maxConcurrentJobs));
+      peer.max_concurrent_jobs = Number.isFinite(m) ? Math.max(1, m) : 1;
+    }
+    return true;
+  }
+
+  incrementWorkerLoad(worker, delta = 0) {
+    const key = String(worker || '').trim().toLowerCase();
+    const peer = this.peers.get(key);
+    if (!peer) return 0;
+    const d = Math.trunc(Number(delta || 0));
+    const next = Math.max(0, Number(peer.active_jobs || 0) + (Number.isFinite(d) ? d : 0));
+    peer.active_jobs = next;
+    return next;
+  }
+
   _formatPeer(peer, nowSecs, ttlSecs, maxTempC) {
     const ageSecs = Math.max(0, Number(nowSecs) - Number(peer.lastSeenSecs));
     const stale = ageSecs > ttlSecs;
     const overheated = peer.temp_c > maxTempC;
     const healthy = !stale && !overheated && !peer.quarantined && peer.ac_power !== false;
+    const activeForWeight = peer.active_model && peer.active_model !== 'nessuno' ? peer.active_model : '';
+    const wb = computeFairRoutingWeight(peer, activeForWeight);
 
     return {
       worker: peer.worker,
@@ -292,6 +402,13 @@ export class P2PWorkerPool {
       signature_verified: peer.signature_verified,
       spot_check_passed: peer.spot_check_passed,
       spot_check_score: peer.spot_check_score,
+      spot_checks_passed: Number(peer.spot_checks_passed || 0),
+      spot_checks_failed: Number(peer.spot_checks_failed || 0),
+      active_jobs: Number(peer.active_jobs || 0),
+      max_concurrent_jobs: Math.max(1, Number(peer.max_concurrent_jobs || 1)),
+      worker_staked_usdt: Number(peer.worker_staked_usdt || 0),
+      stake_boost: Number(wb.stake_boost.toFixed(4)),
+      routing_weight: Number(wb.weight.toFixed(4)),
       is_local: peer.is_local,
     };
   }
@@ -306,6 +423,124 @@ export class P2PWorkerPool {
       list.push(this._formatPeer(peer, nowSecs, ttlSecs, maxTempC));
     }
     return list;
+  }
+
+  /**
+   * Weighted Fair Routing (KZ-020):
+   * 1. 4 hard filters (TTL freshness, non-quarantined & AC power, thermal guard, model + VRAM eligibility)
+   * 2. Load-Aware slot preference (`active_jobs < max_concurrent_jobs`, falling back to saturated peers only if none free)
+   * 3. Nginx Smooth Weighted Round-Robin (SWRR) using `computeFairRoutingWeight(peer, modelId)`
+   * Returns ordered array `[winner, ...failover]` (empty array if no eligible workers -> HTTP 503).
+   */
+  selectFairWorkerWithFailover(
+    modelId,
+    {
+      requiredVramMib = 0,
+      maxTempC = 78,
+      nowSecs = Math.floor(Date.now() / 1000),
+      ttlSecs = DEFAULT_HEARTBEAT_TTL_SECS,
+      excludeWorkers = [],
+    } = {}
+  ) {
+    const excludeSet = new Set((excludeWorkers || []).map((w) => String(w).trim().toLowerCase()));
+    const eligible = [];
+
+    for (const [key, peer] of this.peers.entries()) {
+      if (excludeSet.has(key)) continue;
+      // Filter 1: Fresh heartbeat
+      const ageSecs = Number(nowSecs) - Number(peer.lastSeenSecs);
+      if (ageSecs > ttlSecs) continue;
+      // Filter 2: Not quarantined & AC power
+      if (peer.quarantined) continue;
+      if (peer.ac_power === false) continue;
+      // Filter 3: Thermal safety
+      if (peer.temp_c > maxTempC) continue;
+      // Filter 4: Exact model & VRAM anti-downgrade guard
+      if (!peer.eligible_models.includes(modelId)) continue;
+      const effectiveVram =
+        peer.vram_total_mib > 0
+          ? Math.max(peer.vram_free_mib, peer.vram_total_mib - 1200)
+          : peer.vram_free_mib;
+      if (Number(requiredVramMib) > 0 && effectiveVram < Number(requiredVramMib)) continue;
+
+      eligible.push(peer);
+    }
+
+    if (eligible.length === 0) return [];
+
+    // Deterministic order before SWRR for reproducible tie-breaking
+    eligible.sort((a, b) => a.worker.toLowerCase().localeCompare(b.worker.toLowerCase()));
+
+    const freeSlotPeers = eligible.filter(
+      (p) => Number(p.active_jobs || 0) < Math.max(1, Number(p.max_concurrent_jobs || 1))
+    );
+    const activePool = freeSlotPeers.length > 0 ? freeSlotPeers : eligible;
+
+    // Nginx Smooth Weighted Round-Robin (SWRR)
+    const breakdownMap = new Map();
+    let totalWeight = 0;
+    for (const peer of activePool) {
+      const wb = computeFairRoutingWeight(peer, modelId);
+      breakdownMap.set(peer, wb);
+      peer.swrr_current_weight = Number(peer.swrr_current_weight || 0) + wb.weight;
+      totalWeight += wb.weight;
+    }
+
+    let winner = activePool[0];
+    for (let i = 1; i < activePool.length; i += 1) {
+      const cand = activePool[i];
+      const cw = Number(cand.swrr_current_weight || 0);
+      const ww = Number(winner.swrr_current_weight || 0);
+      if (
+        cw > ww + 1e-12 ||
+        (Math.abs(cw - ww) <= 1e-12 && Number(cand.active_jobs || 0) < Number(winner.active_jobs || 0))
+      ) {
+        winner = cand;
+      }
+    }
+    winner.swrr_current_weight = Number(winner.swrr_current_weight || 0) - totalWeight;
+
+    // Build failover list: remaining peers in activePool first, then saturated peers
+    const activeSet = new Set(activePool);
+    const remaining = eligible.filter((p) => p !== winner);
+    for (const p of remaining) {
+      if (!breakdownMap.has(p)) {
+        breakdownMap.set(p, computeFairRoutingWeight(p, modelId));
+      }
+    }
+    remaining.sort((a, b) => {
+      const aFree = activeSet.has(a) ? 0 : 1;
+      const bFree = activeSet.has(b) ? 0 : 1;
+      if (aFree !== bFree) return aFree - bFree;
+      const wa = breakdownMap.get(a).weight;
+      const wb = breakdownMap.get(b).weight;
+      if (Math.abs(wb - wa) > 1e-12) return wb - wa;
+      const loadDiff = Number(a.active_jobs || 0) - Number(b.active_jobs || 0);
+      if (loadDiff !== 0) return loadDiff;
+      return a.worker.toLowerCase().localeCompare(b.worker.toLowerCase());
+    });
+
+    const formatSelected = (peer) => {
+      const wb = breakdownMap.get(peer) || computeFairRoutingWeight(peer, modelId);
+      const formatted = this._formatPeer(peer, nowSecs, ttlSecs, maxTempC);
+      return {
+        ...formatted,
+        routing_weight: Number(wb.weight.toFixed(4)),
+        weight_breakdown: {
+          weight: Number(wb.weight.toFixed(4)),
+          reliability: Number(wb.reliability.toFixed(4)),
+          speed_factor: Number(wb.speed_factor.toFixed(4)),
+          warm_vram: Number(wb.warm_vram.toFixed(4)),
+          stake_boost: Number(wb.stake_boost.toFixed(4)),
+        },
+      };
+    };
+
+    return [formatSelected(winner), ...remaining.map(formatSelected)];
+  }
+
+  routeModelWithFailover(modelId, opts = {}) {
+    return this.routeModel(modelId, opts);
   }
 
   routeModel(
@@ -412,6 +647,7 @@ export class P2PWorkerPool {
       peer.slash_candidate = true;
       peer.spot_check_passed = false;
       peer.spot_check_score = 0;
+      peer.spot_checks_failed = Number(peer.spot_checks_failed || 0) + 1;
       peer.quarantine_reason = `Spot-Check failed (${requestedModel || 'probe'}): ${reasons.join('; ')}`;
 
       return {
@@ -423,12 +659,15 @@ export class P2PWorkerPool {
         quarantined: true,
         slash_candidate: true,
         spot_check_score: 0,
+        spot_checks_passed: Number(peer.spot_checks_passed || 0),
+        spot_checks_failed: peer.spot_checks_failed,
         reason: peer.quarantine_reason,
       };
     }
 
     peer.spot_check_passed = true;
     peer.spot_check_score = 100;
+    peer.spot_checks_passed = Number(peer.spot_checks_passed || 0) + 1;
 
     return {
       ok: true,
@@ -439,6 +678,8 @@ export class P2PWorkerPool {
       quarantined: peer.quarantined,
       slash_candidate: peer.slash_candidate,
       spot_check_score: 100,
+      spot_checks_passed: peer.spot_checks_passed,
+      spot_checks_failed: Number(peer.spot_checks_failed || 0),
     };
   }
 }

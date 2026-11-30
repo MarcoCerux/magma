@@ -148,17 +148,17 @@ impl NetworkRegistry {
             })
     }
 
-    pub fn route_for_model_with_failover(&self, model_id: &str, now_secs: u64) -> Vec<PeerRecord> {
-        self.p2p
-            .route_model_with_failover(
-                model_id,
-                MAX_ROUTING_TEMP_C,
-                now_secs,
-                DEFAULT_PEER_TTL_SECS,
-            )
-            .into_iter()
-            .cloned()
-            .collect()
+    pub fn route_for_model_with_failover(
+        &mut self,
+        model_id: &str,
+        now_secs: u64,
+    ) -> Vec<PeerRecord> {
+        self.p2p.select_fair_worker_with_failover(
+            model_id,
+            MAX_ROUTING_TEMP_C,
+            now_secs,
+            DEFAULT_PEER_TTL_SECS,
+        )
     }
 }
 
@@ -319,7 +319,7 @@ fn handle_connection(mut stream: TcpStream, app: Arc<TrustNodeApp>) {
         ("POST", "/route") => {
             let model_id = extract_json_string(&body, "model").unwrap_or_default();
             let candidates = {
-                let guard = app.registry.lock().unwrap();
+                let mut guard = app.registry.lock().unwrap();
                 guard.route_for_model_with_failover(&model_id, now_unix_secs())
             };
             match candidates.first() {
@@ -507,7 +507,7 @@ fn handle_p2p_peers(stream: &mut TcpStream, app: &TrustNodeApp) {
                 "Quarantined"
             };
             format!(
-                "{{\"worker\":\"{}\",\"endpoint\":\"{}\",\"gpu\":\"{}\",\"vram_total_mib\":{},\"vram_free_mib\":{},\"temp_c\":{},\"ac_power\":{},\"tok_per_sec\":{:.1},\"eligible_models\":[{models}],\"hardware_fingerprint\":\"{}\",\"transport\":\"{}\",\"relay_url\":\"{}\",\"peer_id\":\"{}\",\"last_seen_secs\":{},\"last_nonce\":{},\"sig_verified\":{},\"quarantine\":\"{q_state}\",\"quarantine_reason\":\"{}\",\"slash_candidate\":{},\"spot_checks_passed\":{},\"spot_checks_failed\":{},\"routing_score\":{:.2}}}",
+                "{{\"worker\":\"{}\",\"endpoint\":\"{}\",\"gpu\":\"{}\",\"vram_total_mib\":{},\"vram_free_mib\":{},\"temp_c\":{},\"ac_power\":{},\"tok_per_sec\":{:.1},\"eligible_models\":[{models}],\"hardware_fingerprint\":\"{}\",\"transport\":\"{}\",\"relay_url\":\"{}\",\"peer_id\":\"{}\",\"last_seen_secs\":{},\"last_nonce\":{},\"sig_verified\":{},\"quarantine\":\"{q_state}\",\"quarantine_reason\":\"{}\",\"slash_candidate\":{},\"spot_checks_passed\":{},\"spot_checks_failed\":{},\"routing_score\":{:.2},\"active_model\":\"{}\",\"active_jobs\":{},\"max_concurrent_jobs\":{},\"worker_staked_usdt\":{:.2}}}",
                 json_escape(&p.worker),
                 json_escape(&p.endpoint),
                 json_escape(&p.gpu),
@@ -527,7 +527,11 @@ fn handle_p2p_peers(stream: &mut TcpStream, app: &TrustNodeApp) {
                 p.quarantine.slash_candidate(),
                 p.spot_checks_passed,
                 p.spot_checks_failed,
-                p.routing_score()
+                p.routing_score(),
+                json_escape(&p.active_model),
+                p.active_jobs,
+                p.max_concurrent_jobs,
+                p.worker_staked_usdt
             )
         })
         .collect();
@@ -584,9 +588,9 @@ fn handle_session_open(stream: &mut TcpStream, body: &str, app: &TrustNodeApp) {
     let model = extract_json_string(body, "model").unwrap_or_else(|| "QWEN3_600M_INST_Q4".into());
     let reward_usdt = extract_json_u64(body, "reward_usdt").unwrap_or(10_000_000);
 
-    // 1. Model-Aware Routing Multi-Worker con Failover (Anti-Downgrade!)
+    // 1. Model-Aware Routing Multi-Worker con Failover (Anti-Downgrade + KZ-020 SWRR Fair Routing!)
     let candidates: Vec<PeerRecord> = {
-        let guard = app.registry.lock().unwrap();
+        let mut guard = app.registry.lock().unwrap();
         guard
             .route_for_model_with_failover(&model, now_unix_secs())
             .into_iter()
@@ -686,15 +690,29 @@ fn handle_session_open(stream: &mut TcpStream, body: &str, app: &TrustNodeApp) {
         return;
     };
 
-    app.registry.lock().unwrap().sessions.insert(
-        task_id,
-        ActiveSession {
+    {
+        let mut guard = app.registry.lock().unwrap();
+        let next_active = guard
+            .p2p
+            .get(&worker.worker)
+            .map(|p| (p.active_jobs.saturating_add(1), p.max_concurrent_jobs))
+            .unwrap_or((1, 1));
+        guard
+            .p2p
+            .set_worker_load(&worker.worker, next_active.0, next_active.1);
+        guard
+            .p2p
+            .set_worker_active_model(&worker.worker, model.clone());
+        guard.sessions.insert(
             task_id,
-            model: model.clone(),
-            worker_address: worker.worker.clone(),
-            worker_endpoint: worker.endpoint.clone(),
-        },
-    );
+            ActiveSession {
+                task_id,
+                model: model.clone(),
+                worker_address: worker.worker.clone(),
+                worker_endpoint: worker.endpoint.clone(),
+            },
+        );
+    }
 
     println!(
         "[TRUST-NODE] SESSION #{task_id} APERTA: {model} -> Worker {} ({}) [failover={failover_used}]",
@@ -742,7 +760,20 @@ fn handle_session_chat(stream: &mut TcpStream, body: &str, app: &TrustNodeApp) {
 
 fn handle_session_close(stream: &mut TcpStream, body: &str, app: &TrustNodeApp) {
     let task_id = extract_json_u64(body, "task_id").unwrap_or(0);
-    let session = { app.registry.lock().unwrap().sessions.remove(&task_id) };
+    let session = {
+        let mut guard = app.registry.lock().unwrap();
+        let removed = guard.sessions.remove(&task_id);
+        if let Some(ref s) = removed {
+            if let Some(peer) = guard.p2p.get(&s.worker_address).cloned() {
+                guard.p2p.set_worker_load(
+                    &s.worker_address,
+                    peer.active_jobs.saturating_sub(1),
+                    peer.max_concurrent_jobs,
+                );
+            }
+        }
+        removed
+    };
 
     let Some(sess) = session else {
         write_http_json(

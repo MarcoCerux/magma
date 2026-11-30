@@ -89,6 +89,7 @@ const updaterEnabled = clientConfig.isFeatureEnabled('ff_signed_release_updater'
 const harnessGatewayEnabled = clientConfig.isFeatureEnabled('ff_agent_harness_gateway');
 const psyCatalogEnabled = clientConfig.isFeatureEnabled('ff_qvac_psy_specialized_catalog');
 const planStudioEnabled = clientConfig.isFeatureEnabled('ff_operator_plan_studio');
+const fairRoutingEnabled = clientConfig.isFeatureEnabled('ff_weighted_fair_routing');
 const TOKENS_PER_CU =
   Number.isFinite(Number(clientConfig.customOverrides?.tokens_per_cu)) &&
   Number(clientConfig.customOverrides?.tokens_per_cu) > 0
@@ -335,6 +336,24 @@ const sessionCuUsage = new Map();
 const sessionPlanMeta = new Map();
 const p2pPool = new P2PWorkerPool();
 let localHeartbeatNonce = 0;
+let cachedLocalWorkerStakeUsdt = 0;
+let cachedLocalWorkerStakeTs = 0;
+const WORKER_STAKE_CACHE_TTL_MS = 30_000;
+
+async function getCachedLocalWorkerStakeUsdt() {
+  const now = Date.now();
+  if (now - cachedLocalWorkerStakeTs < WORKER_STAKE_CACHE_TTL_MS) {
+    return cachedLocalWorkerStakeUsdt;
+  }
+  cachedLocalWorkerStakeTs = now;
+  try {
+    const stakedMicro = await chainCallWorkerStaked();
+    cachedLocalWorkerStakeUsdt = Math.max(0, Number(stakedMicro || 0) / 1_000_000);
+  } catch {
+    // Keep previous cached stake on transient RPC errors
+  }
+  return cachedLocalWorkerStakeUsdt;
+}
 
 async function syncLocalWorkerIntoPool() {
   const w = readGpuPassport();
@@ -374,6 +393,8 @@ async function syncLocalWorkerIntoPool() {
   }
 
   p2pPool.registerHeartbeat(rawPayload, signature, { requireSignature: false, nowSecs });
+  const stakedUsdt = await getCachedLocalWorkerStakeUsdt();
+  p2pPool.setWorkerStake(w.worker, stakedUsdt);
   return w;
 }
 
@@ -1061,120 +1082,125 @@ const server = http.createServer(async (req, res) => {
       const created = Math.floor(Date.now() / 1000);
       const completionId = `chatcmpl-magma-${Date.now()}`;
 
-      const run = completion({
-        modelId,
-        history: [
-          { role: 'system', content: parsed.systemPrompt },
-          { role: 'user', content: effectivePrompt },
-        ],
-        stream: true,
-        captureThinking: true,
-      });
+      p2pPool.incrementWorkerLoad(ROLE_ADDRESSES.worker, 1);
+      try {
+        const run = completion({
+          modelId,
+          history: [
+            { role: 'system', content: parsed.systemPrompt },
+            { role: 'user', content: effectivePrompt },
+          ],
+          stream: true,
+          captureThinking: true,
+        });
 
-      if (parsed.stream) {
-        const prePromptTokens = await countTokensSafe(`${parsed.systemPrompt}\n${parsed.userPrompt}`);
-        const preCu = computeAuthoritativeCu({
-          totalTokens: prePromptTokens,
+        if (parsed.stream) {
+          const prePromptTokens = await countTokensSafe(`${parsed.systemPrompt}\n${parsed.userPrompt}`);
+          const preCu = computeAuthoritativeCu({
+            totalTokens: prePromptTokens,
+            workload: parsed.workload,
+            modelMult: meta?.mult || 1,
+            tokensPerCu: TOKENS_PER_CU,
+          });
+          const sseHeaders = buildMagmaTransparencyHeaders({
+            modelId: parsed.model,
+            modelClass: meta?.cls || w.max_class,
+            thinkingMode: effectiveThinkingMode,
+            cuUsed: preCu,
+            usdtMicroCost: preCu * 1000,
+            workerId: w.worker,
+            profileName: clientConfig.profileName,
+          });
+
+          res.writeHead(200, {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache',
+            Connection: 'keep-alive',
+            ...sseHeaders,
+          });
+
+          res.write(
+            buildOpenAiSseChunk({
+              id: completionId,
+              model: parsed.model,
+              delta: { role: 'assistant', content: '' },
+              finishReason: null,
+              created,
+            })
+          );
+
+          for await (const ev of run.events) {
+            if (ev.type === 'contentDelta' && ev.text) {
+              res.write(
+                buildOpenAiSseChunk({
+                  id: completionId,
+                  model: parsed.model,
+                  delta: { content: ev.text },
+                  finishReason: null,
+                  created,
+                })
+              );
+            }
+          }
+          await run.final;
+
+          res.write(
+            buildOpenAiSseChunk({
+              id: completionId,
+              model: parsed.model,
+              delta: {},
+              finishReason: 'stop',
+              created,
+            })
+          );
+          res.write(OPENAI_SSE_DONE);
+          res.end();
+          return;
+        }
+
+        for await (const _ev of run.events) {
+          // Consume stream events until run.final resolves
+        }
+        const final = await run.final;
+        const content = (final?.contentText || final?.raw?.fullText || '').trim();
+        const thinkingText = (final?.thinkingText || '').trim();
+        const pt = await countTokensSafe(`${parsed.systemPrompt}\n${parsed.userPrompt}`);
+        const ct = await countTokensSafe(content + (effectiveThinking ? thinkingText : ''));
+        const totalTokens = pt + ct;
+        const cuUsed = computeAuthoritativeCu({
+          totalTokens,
           workload: parsed.workload,
           modelMult: meta?.mult || 1,
           tokensPerCu: TOKENS_PER_CU,
         });
-        const sseHeaders = buildMagmaTransparencyHeaders({
+        const usdtMicroCost = cuUsed * 1000;
+        const magmaHeaders = buildMagmaTransparencyHeaders({
           modelId: parsed.model,
           modelClass: meta?.cls || w.max_class,
           thinkingMode: effectiveThinkingMode,
-          cuUsed: preCu,
-          usdtMicroCost: preCu * 1000,
+          cuUsed,
+          usdtMicroCost,
           workerId: w.worker,
           profileName: clientConfig.profileName,
         });
 
-        res.writeHead(200, {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-cache',
-          Connection: 'keep-alive',
-          ...sseHeaders,
-        });
-
-        res.write(
-          buildOpenAiSseChunk({
+        return sendJson(
+          res,
+          200,
+          buildOpenAiChatCompletion({
             id: completionId,
             model: parsed.model,
-            delta: { role: 'assistant', content: '' },
-            finishReason: null,
+            content,
+            promptTokens: pt,
+            completionTokens: ct,
             created,
-          })
+            magmaHeaders,
+          }),
+          magmaHeaders
         );
-
-        for await (const ev of run.events) {
-          if (ev.type === 'contentDelta' && ev.text) {
-            res.write(
-              buildOpenAiSseChunk({
-                id: completionId,
-                model: parsed.model,
-                delta: { content: ev.text },
-                finishReason: null,
-                created,
-              })
-            );
-          }
-        }
-        await run.final;
-
-        res.write(
-          buildOpenAiSseChunk({
-            id: completionId,
-            model: parsed.model,
-            delta: {},
-            finishReason: 'stop',
-            created,
-          })
-        );
-        res.write(OPENAI_SSE_DONE);
-        res.end();
-        return;
+      } finally {
+        p2pPool.incrementWorkerLoad(ROLE_ADDRESSES.worker, -1);
       }
-
-      for await (const _ev of run.events) {
-        // Consume stream events until run.final resolves
-      }
-      const final = await run.final;
-      const content = (final?.contentText || final?.raw?.fullText || '').trim();
-      const thinkingText = (final?.thinkingText || '').trim();
-      const pt = await countTokensSafe(`${parsed.systemPrompt}\n${parsed.userPrompt}`);
-      const ct = await countTokensSafe(content + (effectiveThinking ? thinkingText : ''));
-      const totalTokens = pt + ct;
-      const cuUsed = computeAuthoritativeCu({
-        totalTokens,
-        workload: parsed.workload,
-        modelMult: meta?.mult || 1,
-        tokensPerCu: TOKENS_PER_CU,
-      });
-      const usdtMicroCost = cuUsed * 1000;
-      const magmaHeaders = buildMagmaTransparencyHeaders({
-        modelId: parsed.model,
-        modelClass: meta?.cls || w.max_class,
-        thinkingMode: effectiveThinkingMode,
-        cuUsed,
-        usdtMicroCost,
-        workerId: w.worker,
-        profileName: clientConfig.profileName,
-      });
-
-      return sendJson(
-        res,
-        200,
-        buildOpenAiChatCompletion({
-          id: completionId,
-          model: parsed.model,
-          content,
-          promptTokens: pt,
-          completionTokens: ct,
-          created,
-          magmaHeaders,
-        }),
-        magmaHeaders
-      );
     }
 
     if (req.method === 'GET' && pathname === '/mcp') {
@@ -1253,6 +1279,7 @@ const server = http.createServer(async (req, res) => {
         signed_release_updater: updaterEnabled,
         agent_harness_gateway: harnessGatewayEnabled,
         operator_plan_studio: planStudioEnabled,
+        weighted_fair_routing: fairRoutingEnabled,
         tokens_per_cu: TOKENS_PER_CU,
         peers_healthy: peersHealthy,
         explorer_url: EXPLORER_URL,
@@ -1525,21 +1552,72 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (req.method === 'POST' && pathname === '/route') {
-      const { model = '', exclude_workers = [] } = JSON.parse((await readBody(req)) || '{}');
+    if (req.method === 'POST' && (pathname === '/route' || pathname === '/p2p/route')) {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const model = body.model_id || body.model || '';
+      const exclude_workers = Array.isArray(body.exclude_workers) ? body.exclude_workers : [];
       const antiDowngradeEnabled = clientConfig.isFeatureEnabled('ff_anti_model_downgrade');
       const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
 
-      if (p2pEnabled && antiDowngradeEnabled) {
+      if (p2pEnabled && (antiDowngradeEnabled || pathname === '/p2p/route')) {
         await syncLocalWorkerIntoPool();
         const meta = CATALOG.find((m) => m.id === model);
         const requiredVramMib = meta ? Math.ceil(meta.vram * 1.15) : 0;
+
+        if (fairRoutingEnabled) {
+          const ranked = p2pPool.selectFairWorkerWithFailover(model, {
+            requiredVramMib,
+            maxTempC,
+            excludeWorkers: exclude_workers,
+          });
+          if (ranked.length === 0) {
+            return sendJson(res, 503, {
+              routed: false,
+              status: 503,
+              model,
+              routing_algorithm: 'weighted-fair-swrr',
+              reason: 'No healthy verified worker meets hardware/model requirements (downgrade prohibited)',
+            });
+          }
+          const winner = ranked[0];
+          return sendJson(res, 200, {
+            routed: true,
+            status: 200,
+            model,
+            routing_algorithm: 'weighted-fair-swrr',
+            worker: winner.worker,
+            endpoint: winner.endpoint,
+            transport_mode: winner.transport_mode,
+            relay_url: winner.relay_url,
+            peer_id: winner.peer_id,
+            gpu: winner.gpu,
+            temp_c: winner.temp_c,
+            signature_verified: winner.signature_verified,
+            routing_weight: winner.routing_weight,
+            weight_breakdown: winner.weight_breakdown,
+            failover_candidates: ranked.slice(1).map((c) => ({
+              worker: c.worker,
+              endpoint: c.endpoint,
+              transport_mode: c.transport_mode,
+              relay_url: c.relay_url,
+              peer_id: c.peer_id,
+              gpu: c.gpu,
+              temp_c: c.temp_c,
+              routing_weight: c.routing_weight,
+              weight_breakdown: c.weight_breakdown,
+            })),
+          });
+        }
+
         const routeRes = p2pPool.routeModel(model, {
           requiredVramMib,
           maxTempC,
-          excludeWorkers: Array.isArray(exclude_workers) ? exclude_workers : [],
+          excludeWorkers: exclude_workers,
         });
-        return sendJson(res, routeRes.status || (routeRes.routed ? 200 : 503), routeRes);
+        return sendJson(res, routeRes.status || (routeRes.routed ? 200 : 503), {
+          ...routeRes,
+          routing_algorithm: 'legacy-score',
+        });
       }
 
       const w = readGpuPassport();
@@ -1675,87 +1753,92 @@ const server = http.createServer(async (req, res) => {
       const writeEvent = (obj) => res.write(JSON.stringify(obj) + '\n');
       const t0 = Date.now();
 
-      const run = completion({
-        modelId,
-        history: [
-          { role: 'system', content: system },
-          { role: 'user', content: effectivePrompt },
-        ],
-        stream: true,
-        captureThinking: true,
-      });
+      p2pPool.incrementWorkerLoad(ROLE_ADDRESSES.worker, 1);
+      try {
+        const run = completion({
+          modelId,
+          history: [
+            { role: 'system', content: system },
+            { role: 'user', content: effectivePrompt },
+          ],
+          stream: true,
+          captureThinking: true,
+        });
 
-      let tokPerSec = 0;
-      for await (const ev of run.events) {
-        if (ev.type === 'thinkingDelta' && ev.text) {
-          if (effectiveThinking) {
-            writeEvent({ type: 'thinking', text: ev.text });
+        let tokPerSec = 0;
+        for await (const ev of run.events) {
+          if (ev.type === 'thinkingDelta' && ev.text) {
+            if (effectiveThinking) {
+              writeEvent({ type: 'thinking', text: ev.text });
+            }
+          } else if (ev.type === 'contentDelta' && ev.text) {
+            writeEvent({ type: 'content', text: ev.text });
+          } else if (ev.type === 'completionStats' && ev.stats?.tokensPerSecond) {
+            tokPerSec = ev.stats.tokensPerSecond;
           }
-        } else if (ev.type === 'contentDelta' && ev.text) {
-          writeEvent({ type: 'content', text: ev.text });
-        } else if (ev.type === 'completionStats' && ev.stats?.tokensPerSecond) {
-          tokPerSec = ev.stats.tokensPerSecond;
         }
+
+        const final = await run.final;
+        const content = (final?.contentText || final?.raw?.fullText || '').trim();
+        const thinkingText = (final?.thinkingText || '').trim();
+        const elapsed_ms = Date.now() - t0;
+        if (!tokPerSec && final?.stats?.tokensPerSecond) {
+          tokPerSec = final.stats.tokensPerSecond;
+        }
+
+        const pt = await countTokensSafe(`${system}\n${prompt}`);
+        const ct = await countTokensSafe(content + (effectiveThinking ? thinkingText : ''));
+        const total_tokens = pt + ct;
+
+        const cu_cost = computeAuthoritativeCu({
+          totalTokens: total_tokens,
+          workload,
+          modelMult: meta?.mult || 1,
+          tokensPerCu: TOKENS_PER_CU,
+        });
+
+        const sessionKey = String(task_id);
+        const prev = transcripts.get(sessionKey) || '';
+        transcripts.set(sessionKey, `${prev}U:${prompt}\nA:${content}\n`);
+
+        const planMeta = sessionPlanMeta.get(sessionKey) || {
+          maxCu: 10000,
+          maxBudgetMicro: 10000000,
+          planId: 1,
+          planName: 'Starter',
+        };
+        const sessionMaxCu = Math.max(1, Number(planMeta.maxCu || 10000));
+
+        const usage = sessionCuUsage.get(sessionKey) || { consumedCu: 0, totalTokens: 0 };
+        usage.consumedCu += cu_cost;
+        usage.totalTokens += total_tokens;
+        sessionCuUsage.set(sessionKey, usage);
+        const session_consumed_cu = usage.consumedCu;
+        const session_remaining_cu = Math.max(0, sessionMaxCu - session_consumed_cu);
+
+        const gpu_temp_c = readGpuPassport().temp_c;
+
+        writeEvent({
+          type: 'done',
+          model: meta ? (meta.name.en || currentModelKey) : currentModelKey,
+          thinking_enabled: supportsThinking && effectiveThinking,
+          prompt_tokens: pt,
+          completion_tokens: ct,
+          total_tokens,
+          cu_cost,
+          tokens_per_cu: TOKENS_PER_CU,
+          session_max_cu: sessionMaxCu,
+          session_consumed_cu,
+          session_remaining_cu,
+          elapsed_ms,
+          tok_per_sec: Number(tokPerSec.toFixed(1)),
+          gpu_temp_c,
+        });
+        res.end();
+        return;
+      } finally {
+        p2pPool.incrementWorkerLoad(ROLE_ADDRESSES.worker, -1);
       }
-
-      const final = await run.final;
-      const content = (final?.contentText || final?.raw?.fullText || '').trim();
-      const thinkingText = (final?.thinkingText || '').trim();
-      const elapsed_ms = Date.now() - t0;
-      if (!tokPerSec && final?.stats?.tokensPerSecond) {
-        tokPerSec = final.stats.tokensPerSecond;
-      }
-
-      const pt = await countTokensSafe(`${system}\n${prompt}`);
-      const ct = await countTokensSafe(content + (effectiveThinking ? thinkingText : ''));
-      const total_tokens = pt + ct;
-
-      const cu_cost = computeAuthoritativeCu({
-        totalTokens: total_tokens,
-        workload,
-        modelMult: meta?.mult || 1,
-        tokensPerCu: TOKENS_PER_CU,
-      });
-
-      const sessionKey = String(task_id);
-      const prev = transcripts.get(sessionKey) || '';
-      transcripts.set(sessionKey, `${prev}U:${prompt}\nA:${content}\n`);
-
-      const planMeta = sessionPlanMeta.get(sessionKey) || {
-        maxCu: 10000,
-        maxBudgetMicro: 10000000,
-        planId: 1,
-        planName: 'Starter',
-      };
-      const sessionMaxCu = Math.max(1, Number(planMeta.maxCu || 10000));
-
-      const usage = sessionCuUsage.get(sessionKey) || { consumedCu: 0, totalTokens: 0 };
-      usage.consumedCu += cu_cost;
-      usage.totalTokens += total_tokens;
-      sessionCuUsage.set(sessionKey, usage);
-      const session_consumed_cu = usage.consumedCu;
-      const session_remaining_cu = Math.max(0, sessionMaxCu - session_consumed_cu);
-
-      const gpu_temp_c = readGpuPassport().temp_c;
-
-      writeEvent({
-        type: 'done',
-        model: meta ? (meta.name.en || currentModelKey) : currentModelKey,
-        thinking_enabled: supportsThinking && effectiveThinking,
-        prompt_tokens: pt,
-        completion_tokens: ct,
-        total_tokens,
-        cu_cost,
-        tokens_per_cu: TOKENS_PER_CU,
-        session_max_cu: sessionMaxCu,
-        session_consumed_cu,
-        session_remaining_cu,
-        elapsed_ms,
-        tok_per_sec: Number(tokPerSec.toFixed(1)),
-        gpu_temp_c,
-      });
-      res.end();
-      return;
     }
 
     if (req.method === 'POST' && pathname === '/session/close') {
