@@ -8,7 +8,7 @@
 metadata:
   schema_version: "2.0.0"
   project: "Magma (magma.crypto)"
-  last_updated: "2026-11-26"
+  last_updated: "2026-11-30"
   owner: "Configuration Management Agent"
   git_initialized: true
   git_branch: "main"
@@ -253,6 +253,15 @@ product_versions:
     summary: "Tether QVAC Psy Specialized Vertical Catalog (MedPsy, TranslatePsy, VisionPsy) + Next-Gen Qwen 3.5/3.8 Multi-Tier + Pitch Deck IT/EN Sync"
     qa_gate: "PASS"
 
+  v0.7.0-landing-pages:
+    branch: "main"
+    status: "active-landing-pages-ready"
+    release_date: "2026-11-30"
+    kaizen_cards:
+      - "KZ-017"
+    summary: "Dual Web2 + Web3 Static Landing Page (GitHub Pages + IPFS-ready magma.crypto) with EN/IT switcher, Tether QVAC Psy & Agent Harness showcase"
+    qa_gate: "PASS"
+
 distribution_artifacts:
   magma-app-web:
     role: "Client AI Mobile/Laptop"
@@ -316,6 +325,17 @@ distribution_artifacts:
     protocol_version: "2025-03-26"
     auto_discovery: ".agents/plugins.json"
     status: "active-v0.5.0-harness"
+
+  magma-landing-site:
+    role: "Public Dual Web2 + Web3 Landing Site"
+    channel: "static-site-github-pages-ipfs"
+    path: "site/"
+    entrypoint: "site/index.html"
+    web2_url: "https://marcocerux.github.io/magma"
+    web3_domain: "magma.crypto"
+    ipfs_compatible: true
+    workflow: ".github/workflows/pages.yml"
+    status: "active-v0.7.0-landing-pages"
 
 feature_flag_registry:
   ff_pro_rata_cu_settlement:

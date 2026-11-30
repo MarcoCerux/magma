@@ -46,8 +46,9 @@
 | **KZ-014** | RM-06 | `v0.5.0-harness` → **`v0.5.1-prod-wallet`** (`main`) | `v0.5.1-prod-wallet` | `2026-11-26 13:59` | `2026-11-26 14:04` | `5 min` | ✅ PASS *(4/4 CMDB)* |
 | **KZ-015** | RM-07.5 | `v0.5.1-prod-wallet` → **`v0.6.0-oss-launch`** (`main`) | `v0.6.0-oss-launch` | `2026-11-26 14:59` | `2026-11-26 15:17` | `18 min` | ✅ PASS *(OSS & PII Audit)* |
 | **KZ-016** | RM-07.6 | `v0.6.0-oss-launch` → **`v0.6.1-qvac-psy`** (`main`) | `v0.6.1-qvac-psy` | `2026-11-26 17:14` | `2026-11-26 17:51` | `37 min` | ✅ PASS *(15 Slide IT+EN)* |
+| **KZ-017** | RM-07.7 | `v0.6.1-qvac-psy` → **`v0.7.0-landing-pages`** (`main`) | `v0.7.0-landing-pages` | `2026-11-30 10:32` | `2026-11-30 10:43` | `11 min` | ✅ PASS *(85/85 EN/IT, IPFS OK)* |
 
-*Totale Cicli `RM-01`..`RM-07.6` (**16 Kaizen Card**): **~187 min** di esecuzione attiva complessiva su **12 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy`).*
+*Totale Cicli `RM-01`..`RM-07.7` (**17 Kaizen Card**): **~198 min** di esecuzione attiva complessiva su **13 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages`).*
 
 ---
 
@@ -281,3 +282,17 @@
   - [x] Allineamento live di entrambi i Pitch Deck Google Slides (IT + EN — `15` slide verificate) con link `github.com/MarcoCerux/magma`, Tether QVAC Psy Vertical Networks, Google Antigravity Plugin + MCP, Arbitrum Sepolia L2 e `v0.6.1-qvac-psy`
   - [x] QA Gate PASS (`0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, unit test QVAC Psy + Anti-Model-Downgrade `HTTP 503` su Class L/XL, `0` secret/PII) su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.6.1-qvac-psy` — `0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` i18n, `8/8` preset `@qvac/sdk@0.24.0`, `11` modelli QVAC Psy + Qwen 3.5/3.8 + Anti-Downgrade `HTTP 503`, Whitepaper IT/EN `45/45`, verifica live `15` slide IT+EN su Google Slides, `0` secret/PII).
+
+- **ID:** KZ-017
+- **Collegato a Roadmap:** RM-07.7
+- **Titolo:** Dual Web2 + Web3 Landing Page: GitHub Pages + IPFS-Ready `magma.crypto` (`v0.7.0-landing-pages`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.6.1-qvac-psy` → **`v0.7.0-landing-pages`** (`main`, tag `v0.7.0-landing-pages`)
+- **Tracciamento Temporale:** Avvio: `2026-11-30 10:32` | Fine: `2026-11-30 10:43` | Durata Attiva: `11 min`
+- **Ipotesi PDCA (Plan):** Se realizziamo una landing page statica flagship bilingue `EN`/`IT` zero-dipendenze con 100% path relativi in `site/`, automatizziamo il deploy GitHub Pages via `.github/workflows/pages.yml` e forniamo la guida in 3 step per pubblicarla su IPFS (`magma.crypto`), abiliteremo un punto di ingresso Web2+Web3 istantaneo, resiliente e privo di link rotti per pilot tester, contributor e partner entro `v0.7.0-landing-pages`.
+- **Scope Tecnico:** Frontend Static / DevOps & Web3 Publishing (`site/index.html`, `site/assets/logo.svg`, `site/.nojekyll`, `.github/workflows/pages.yml`, `docs/IPFS-MAGMA-CRYPTO-DEPLOY.md`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `N/A (Static Dual Web2/Web3 Surface)`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Landing page statica flagship bilingue `EN`/`IT` (`site/index.html`, `site/assets/logo.svg`, `site/.nojekyll`, `85/85` chiavi site EN/IT) zero-dipendenze (`0` CDN esterni) e 100% path relativi (`0` path assoluti IPFS, compatibile sia con GitHub Pages `https://marcocerux.github.io/magma` sia con IPFS/Unstoppable Domains `magma.crypto`)
+  - [x] Workflow `.github/workflows/pages.yml` YAML valido per deploy automatico di `site/` su GitHub Pages + guida `docs/IPFS-MAGMA-CRYPTO-DEPLOY.md` (3 step per pubblicare `site/` su IPFS e puntare `magma.crypto`)
+  - [x] Registrazione `magma-landing-site` + `v0.7.0-landing-pages` in `workspace/CLIENT_CONFIG_MATRIX.yaml`
+  - [x] QA, Security, Regression & IPFS Portability Gate PASS (`0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` app i18n, `85/85` site EN/IT, sintassi JS inline `vm.Script`, `0` XSS, `0` CDN esterni, `0` path assoluti IPFS, `pages.yml` YAML valido, `0` secret/PII) su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.7.0-landing-pages` — `0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` app i18n, `85/85` site EN/IT, `0` XSS, `0` CDN esterni, `0` path assoluti IPFS, `pages.yml` YAML valido, `0` secret/PII).

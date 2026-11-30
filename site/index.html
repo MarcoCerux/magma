@@ -1,0 +1,2134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#090C12" />
+  <title>MAGMA (magma.crypto) — Decentralized GPU Compute &amp; Agent Execution Layer</title>
+  <meta name="description" content="Self-custodial USDt settlement via Tether WDK (ERC-4337), local-first AI on Tether QVAC &amp; QVAC Psy, Anti-Model-Downgrade enforcement, and native plugins for Google Antigravity, Cline, Aider &amp; LangGraph." />
+  <meta property="og:title" content="MAGMA (magma.crypto) — Decentralized GPU Compute &amp; Agent Execution Layer" />
+  <meta property="og:description" content="Built for Tether QVAC + WDK. 11 models (QVAC Psy + Gemma 4 + Qwen 3.5/3.8), Anti-Model-Downgrade HTTP 503, Pure USDt Real-Yield Tokenomics, Dual Web2 + IPFS/Web3." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
+  <style>
+    :root {
+      --bg: #090C12;
+      --bg-elev: #0D121C;
+      --surface: #111622;
+      --surface-2: #161D2C;
+      --border: #1E293B;
+      --border-strong: #2B3B54;
+      --ember: #FF5722;
+      --ember-soft: #FF8A50;
+      --teal: #00C4A7;
+      --teal-soft: #2EE5CA;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --text-dim: #64748B;
+      --warn: #F59E0B;
+      --danger: #F43F5E;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --font-sans: system-ui, -apple-system, 'Segoe UI', Inter, Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --max-w: 1180px;
+      --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.38);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(900px 520px at 14% -4%, rgba(255, 87, 34, 0.16), transparent 62%),
+        radial-gradient(840px 480px at 86% 2%, rgba(0, 196, 167, 0.14), transparent 62%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: var(--teal-soft);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Sticky Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: rgba(9, 12, 18, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 68px;
+      padding: 10px 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      color: var(--text);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      font-size: 1.05rem;
+      text-decoration: none;
+    }
+
+    .brand:hover {
+      text-decoration: none;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      display: block;
+      border-radius: 8px;
+    }
+
+    .domain-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--teal-soft);
+      background: rgba(0, 196, 167, 0.1);
+      border: 1px solid rgba(0, 196, 167, 0.35);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      flex-wrap: wrap;
+    }
+
+    .nav-links a {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: color 0.16s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+
+    .lang-btn.active {
+      background: linear-gradient(135deg, rgba(255, 87, 34, 0.24), rgba(0, 196, 167, 0.24));
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      padding: 11px 18px;
+      border-radius: 11px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover {
+      text-decoration: none;
+      transform: translateY(-1px);
+      border-color: var(--teal);
+      background: var(--surface-2);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #FF5722 0%, #FF7833 100%);
+      border-color: rgba(255, 138, 80, 0.55);
+      color: #FFFFFF;
+      box-shadow: 0 8px 24px rgba(255, 87, 34, 0.28);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #FF6433 0%, #FF8547 100%);
+      border-color: #FF9E6D;
+      box-shadow: 0 10px 28px rgba(255, 87, 34, 0.4);
+    }
+
+    .btn-teal {
+      background: rgba(0, 196, 167, 0.12);
+      border-color: rgba(0, 196, 167, 0.42);
+      color: var(--teal-soft);
+    }
+
+    .btn-teal:hover {
+      background: rgba(0, 196, 167, 0.2);
+      border-color: var(--teal-soft);
+    }
+
+    .btn-sm {
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      border-radius: 9px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 68px 0 46px;
+      position: relative;
+    }
+
+    .hero-center {
+      max-width: 900px;
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text);
+      background: rgba(17, 22, 34, 0.9);
+      border: 1px solid rgba(0, 196, 167, 0.36);
+      padding: 7px 14px;
+      border-radius: 999px;
+      margin-bottom: 24px;
+      box-shadow: 0 0 28px rgba(0, 196, 167, 0.12);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 0 4px rgba(0, 196, 167, 0.22);
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: clamp(2.15rem, 5vw, 3.65rem);
+      font-weight: 850;
+      line-height: 1.09;
+      letter-spacing: -0.03em;
+      background: linear-gradient(125deg, #FFFFFF 22%, #FF8A50 68%, #2EE5CA 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-subtitle {
+      margin: 0 auto 30px;
+      max-width: 760px;
+      font-size: clamp(1.02rem, 1.8vw, 1.18rem);
+      color: var(--text-muted);
+      line-height: 1.65;
+    }
+
+    .hero-ctas {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 44px;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: rgba(17, 22, 34, 0.88);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 16px;
+      text-align: left;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--ember), var(--teal));
+      opacity: 0.72;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 1.48rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 4px;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-label {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* Sections */
+    section {
+      padding: 64px 0;
+      border-top: 1px solid rgba(30, 41, 59, 0.72);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--ember-soft);
+      margin-bottom: 8px;
+    }
+
+    .eyebrow-teal {
+      color: var(--teal-soft);
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: clamp(1.55rem, 3vw, 2.25rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .section-desc {
+      margin: 0;
+      max-width: 720px;
+      color: var(--text-muted);
+      font-size: 0.98rem;
+    }
+
+    /* Architecture Pillars */
+    .arch-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-hover {
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .card-hover:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+
+    .pill-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text-muted);
+    }
+
+    .pill-ember {
+      color: #FFB08E;
+      border-color: rgba(255, 87, 34, 0.45);
+      background: rgba(255, 87, 34, 0.12);
+    }
+
+    .pill-teal {
+      color: var(--teal-soft);
+      border-color: rgba(0, 196, 167, 0.45);
+      background: rgba(0, 196, 167, 0.12);
+    }
+
+    .pill-warn {
+      color: #FCD34D;
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .pill-danger {
+      color: #FDA4AF;
+      border-color: rgba(244, 63, 94, 0.48);
+      background: rgba(244, 63, 94, 0.14);
+    }
+
+    .card h3 {
+      margin: 12px 0 8px;
+      font-size: 1.08rem;
+      font-weight: 750;
+      color: var(--text);
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.58;
+    }
+
+    /* Catalog Tier Grid */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn.active {
+      background: rgba(0, 196, 167, 0.16);
+      border-color: var(--teal);
+      color: var(--teal-soft);
+    }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .model-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .model-card.hidden {
+      display: none;
+    }
+
+    .model-card.is-protected {
+      border-color: rgba(244, 63, 94, 0.34);
+      background: linear-gradient(180deg, rgba(244, 63, 94, 0.06), var(--surface) 42%);
+    }
+
+    .model-card.is-psy {
+      border-color: rgba(0, 196, 167, 0.34);
+      background: linear-gradient(180deg, rgba(0, 196, 167, 0.06), var(--surface) 42%);
+    }
+
+    .model-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .model-name {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 760;
+      color: var(--text);
+    }
+
+    .model-id {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-dim);
+      word-break: break-all;
+    }
+
+    .model-meta {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid rgba(30, 41, 59, 0.8);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .banner-503 {
+      margin-top: 20px;
+      padding: 16px 20px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 87, 34, 0.42);
+      background: rgba(255, 87, 34, 0.08);
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .banner-503 strong {
+      color: #FFB08E;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+    }
+
+    .banner-503 p {
+      margin: 4px 0 0;
+      font-size: 0.89rem;
+      color: var(--text-muted);
+    }
+
+    /* Interactive Harness Tabs */
+    .tabs-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+
+    .tab-bar {
+      display: flex;
+      gap: 6px;
+      padding: 12px;
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 650;
+      font-size: 0.88rem;
+      padding: 10px 15px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .tab-btn.active {
+      background: rgba(255, 87, 34, 0.14);
+      border-color: rgba(255, 87, 34, 0.48);
+      color: #FFFFFF;
+    }
+
+    .tab-body {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 24px;
+      padding: 24px;
+      align-items: start;
+    }
+
+    .tab-bullets {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tab-bullets li {
+      position: relative;
+      padding-left: 20px;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .tab-bullets li::before {
+      content: "▸";
+      position: absolute;
+      left: 0;
+      color: var(--teal);
+      font-weight: 800;
+    }
+
+    .code-box {
+      background: #070A0F;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(17, 22, 34, 0.85);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .code-filename {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--teal-soft);
+    }
+
+    .copy-btn {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--teal);
+      color: var(--teal-soft);
+    }
+
+    .copy-btn.copied {
+      border-color: var(--teal);
+      background: rgba(0, 196, 167, 0.18);
+      color: var(--teal-soft);
+    }
+
+    pre {
+      margin: 0;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.81rem;
+      line-height: 1.62;
+      color: #E2E8F0;
+    }
+
+    /* Tokenomics 4-Role Switcher */
+    .role-switcher {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .role-btn {
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .role-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .role-btn.active {
+      border-color: var(--teal);
+      background: linear-gradient(145deg, rgba(0, 196, 167, 0.14), rgba(17, 22, 34, 0.96));
+      color: var(--text);
+      box-shadow: 0 0 0 1px rgba(0, 196, 167, 0.22);
+    }
+
+    .role-btn-title {
+      display: block;
+      font-weight: 750;
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+    }
+
+    .role-btn-sub {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--teal-soft);
+    }
+
+    .role-detail {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .role-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      align-content: start;
+    }
+
+    .metric-box {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 1.24rem;
+      font-weight: 800;
+      color: var(--ember-soft);
+      margin-bottom: 4px;
+    }
+
+    .metric-lbl {
+      font-size: 0.79rem;
+      color: var(--text-muted);
+    }
+
+    .split-bars {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .split-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .split-title {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .bar-track {
+      display: flex;
+      height: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #070A0F;
+      border: 1px solid var(--border);
+    }
+
+    .seg-worker { background: #FF5722; }
+    .seg-op { background: #00C4A7; }
+    .seg-staker { background: #38BDF8; }
+    .seg-proto { background: #A855F7; }
+
+    .bar-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    /* Testnets Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-card);
+      margin-bottom: 28px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+    }
+
+    th, td {
+      padding: 15px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+
+    th {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      background: var(--bg-elev);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .mono-link {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--teal-soft);
+      white-space: nowrap;
+    }
+
+    .tracks-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .track-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .track-card a.track-cta {
+      margin-top: auto;
+      padding-top: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--ember-soft);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      background: rgba(7, 10, 15, 0.88);
+      padding: 36px 0 46px;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+    }
+
+    .footer-brand img {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .footer-links a {
+      color: var(--text-muted);
+    }
+
+    .footer-links a:hover {
+      color: var(--teal-soft);
+    }
+
+    /* Responsive */
+    @media (max-width: 980px) {
+      .kpi-grid,
+      .arch-grid,
+      .tracks-grid,
+      .role-switcher {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .catalog-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .tab-body,
+      .role-detail,
+      .split-bars {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        padding: 0 16px;
+      }
+      .hero {
+        padding: 44px 0 32px;
+      }
+      .kpi-grid,
+      .arch-grid,
+      .catalog-grid,
+      .tracks-grid,
+      .role-switcher,
+      .role-metrics {
+        grid-template-columns: 1fr;
+      }
+      .nav-links {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+        gap: 14px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(30, 41, 59, 0.65);
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Sticky Navbar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="Magma Home">
+        <img src="./assets/logo.svg" alt="Magma logo" width="34" height="34" />
+        <span>MAGMA</span>
+        <span class="domain-badge">magma.crypto</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#architecture" data-i18n="nav_arch">Architecture</a>
+        <a href="#qvac-psy" data-i18n="nav_psy">QVAC Psy</a>
+        <a href="#harnesses" data-i18n="nav_harnesses">Harnesses</a>
+        <a href="#tokenomics" data-i18n="nav_tokenomics">Tokenomics</a>
+        <a href="#testnets" data-i18n="nav_testnets">Testnets</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Language Switcher">
+          <button type="button" class="lang-btn active" id="btnLangEn" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" id="btnLangIt" data-lang="it" aria-pressed="false">IT</button>
+        </div>
+        <a class="btn btn-sm btn-teal" href="https://github.com/MarcoCerux/magma" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero" style="border-top: none;">
+      <div class="container">
+        <div class="hero-center">
+          <div class="live-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span data-i18n="hero_pill">v0.7.0 • Apache-2.0 • 4/4 GitHub Actions CI Passing • Built for Tether QVAC + WDK</span>
+          </div>
+
+          <h1 data-i18n="hero_title">Decentralized GPU Compute &amp; Agent Execution Layer</h1>
+
+          <p class="hero-subtitle" data-i18n="hero_subtitle">
+            Self-custodial USDt settlement via Tether WDK (ERC-4337), local-first AI on Tether QVAC &amp; QVAC Psy, Anti-Model-Downgrade enforcement, and native plugins for Google Antigravity, Cline, Aider &amp; LangGraph.
+          </p>
+
+          <div class="hero-ctas">
+            <a class="btn btn-primary" href="https://github.com/MarcoCerux/magma" target="_blank" rel="noopener noreferrer" data-i18n="cta_github">Explore on GitHub ↗</a>
+            <a class="btn btn-teal" href="https://github.com/MarcoCerux/magma/blob/main/docs/WHITEPAPER-magma-protocol.en.md" target="_blank" rel="noopener noreferrer" data-i18n="cta_wp_en">Read Whitepaper (EN)</a>
+            <a class="btn" href="https://github.com/MarcoCerux/magma/blob/main/docs/WHITEPAPER-magma-protocol.md" target="_blank" rel="noopener noreferrer" data-i18n="cta_wp_it">Whitepaper (IT)</a>
+          </div>
+        </div>
+
+        <!-- KPI Strip -->
+        <div class="kpi-grid" aria-label="Verified Protocol Metrics">
+          <div class="kpi-card">
+            <div class="kpi-value">35/35</div>
+            <div class="kpi-label" data-i18n="kpi_rust">Pure-Std Rust Tests (Zero Unsafe)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value">8/8</div>
+            <div class="kpi-label" data-i18n="kpi_foundry">Foundry SafeERC20 Escrow Tests</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value" data-i18n="kpi_models_val">11 Models</div>
+            <div class="kpi-label" data-i18n="kpi_models_lbl">QVAC Psy + Gemma 4 + Qwen 3.5/3.8</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value" data-i18n="kpi_testnets_val">2 Live Testnets</div>
+            <div class="kpi-label" data-i18n="kpi_testnets_lbl">Sepolia L1 + Arbitrum Sepolia L2</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture Overview -->
+    <section id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow" data-i18n="arch_eyebrow">Protocol Architecture</span>
+            <h2 data-i18n="arch_title">Local-First Sovereignty Meets Trustless USDt Settlement</h2>
+            <p class="section-desc" data-i18n="arch_desc">
+              Magma connects consumer GPUs and H100 clusters into verifiable Trust Networks — zero custodial intermediaries, zero inflationary tokens, and strict cryptographic &amp; thermal guarantees.
+            </p>
+          </div>
+        </div>
+
+        <div class="arch-grid">
+          <article class="card card-hover">
+            <span class="pill-tag pill-teal">Tether QVAC</span>
+            <h3 data-i18n="arch_c1_title">Local GPU &amp; QVAC Psy Runtime</h3>
+            <p data-i18n="arch_c1_desc">
+              Runs quantized multimodal, medical, translation, and vision models directly on local VRAM via @qvac/sdk with HITL thermal guards and zero cloud leakage.
+            </p>
+          </article>
+
+          <article class="card card-hover">
+            <span class="pill-tag pill-ember">Rust P2P Mesh</span>
+            <h3 data-i18n="arch_c2_title">Anti-Downgrade &amp; Spot-Checks</h3>
+            <p data-i18n="arch_c2_desc">
+              Signed WDK heartbeats, Holepunch-ready relay abstraction, and random P2P Anti-Sybil Spot-Checks enforce exact model class delivery or fail loud with HTTP 503.
+            </p>
+          </article>
+
+          <article class="card card-hover">
+            <span class="pill-tag pill-teal">Tether WDK + ERC-4337</span>
+            <h3 data-i18n="arch_c3_title">Self-Custodial USDt Settlement</h3>
+            <p data-i18n="arch_c3_desc">
+              Role-deterministic wallet routing (Zero Silent Fallback) across SafeAccountV0_3_0 gasless Paymaster or explicit WDK EOA, settled on audited SafeERC20 Escrow.
+            </p>
+          </article>
+
+          <article class="card card-hover">
+            <span class="pill-tag pill-ember">Web2 + Web3 Native</span>
+            <h3 data-i18n="arch_c4_title">MCP &amp; OpenAI /v1/* Gateway</h3>
+            <p data-i18n="arch_c4_desc">
+              Drop-in OpenAI API + MCP 2025-03-26 Streamable HTTP/Stdio plugin for Antigravity, Cline, Aider &amp; LangGraph — hosted identically on GitHub Pages and IPFS (magma.crypto).
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: Tether QVAC Psy & Multi-Tier Catalog -->
+    <section id="qvac-psy">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow eyebrow-teal" data-i18n="psy_eyebrow">Section 01 • Model Catalog</span>
+            <h2 data-i18n="psy_title">Tether QVAC Psy &amp; Multi-Tier Catalog</h2>
+            <p class="section-desc" data-i18n="psy_desc">
+              11 curated models across vertical QVAC Psy specialists, local consumer GPUs (Class M), and multi-GPU / H100 tiers (Class L/XL) with strict Anti-Model-Downgrade protection.
+            </p>
+          </div>
+          <div class="filter-bar" role="group" aria-label="Filter models by tier">
+            <button type="button" class="filter-btn active" data-tier="all" data-i18n="filter_all">All (11)</button>
+            <button type="button" class="filter-btn" data-tier="psy" data-i18n="filter_psy">QVAC Psy</button>
+            <button type="button" class="filter-btn" data-tier="class-m" data-i18n="filter_m">Class M (8 GB)</button>
+            <button type="button" class="filter-btn" data-tier="class-lxl" data-i18n="filter_lxl">Class L/XL (HTTP 503)</button>
+          </div>
+        </div>
+
+        <div class="catalog-grid" id="catalogGrid">
+          <!-- QVAC Psy Models -->
+          <article class="model-card is-psy" data-tier="psy">
+            <div class="model-top">
+              <span class="pill-tag pill-teal">QVAC Psy • Medicine</span>
+              <span class="pill-tag">Class M • Live</span>
+            </div>
+            <h3 class="model-name">MedPsy 4B</h3>
+            <div class="model-id">HEALTHCARE_4B_MEDICAL_Q4_K_M</div>
+            <p data-i18n="m_medpsy">Specialized clinical &amp; healthcare local reasoning model running privately on consumer 8 GB GPUs.</p>
+            <div class="model-meta"><span>VRAM ~4.2 GB</span><span>•</span><span>Q4_K_M</span><span>•</span><span>Local First</span></div>
+          </article>
+
+          <article class="model-card is-psy" data-tier="psy">
+            <div class="model-top">
+              <span class="pill-tag pill-teal">QVAC Psy • 19+ Languages</span>
+              <span class="pill-tag">Class M • Live</span>
+            </div>
+            <h3 class="model-name">TranslatePsy 4B</h3>
+            <div class="model-id">TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M</div>
+            <p data-i18n="m_transpsy">Offline multilingual neural translation covering 19+ global &amp; underrepresented languages with zero API telemetry.</p>
+            <div class="model-meta"><span>VRAM ~4.0 GB</span><span>•</span><span>19+ Langs</span><span>•</span><span>Offline</span></div>
+          </article>
+
+          <article class="model-card is-psy" data-tier="psy">
+            <div class="model-top">
+              <span class="pill-tag pill-teal">QVAC Psy • Vision</span>
+              <span class="pill-tag">Class S • Live</span>
+            </div>
+            <h3 class="model-name">VisionPsy Nano 460M</h3>
+            <div class="model-id">VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M</div>
+            <p data-i18n="m_vispsy">Ultra-fast multimodal vision specialist for edge OCR, UI inspection, and autonomous agent visual grounding.</p>
+            <div class="model-meta"><span>VRAM ~1.1 GB</span><span>•</span><span>Edge Vision</span><span>•</span><span>Sub-second</span></div>
+          </article>
+
+          <article class="model-card is-psy" data-tier="psy">
+            <div class="model-top">
+              <span class="pill-tag pill-warn">QVAC Psy • Roadmap</span>
+              <span class="pill-tag">Edge Audio + Agent</span>
+            </div>
+            <h3 class="model-name">TranscribePsy 250M &amp; BotPsy 0.8B</h3>
+            <div class="model-id">TRANSCRIBEPSY_250M • BOTPSY_0_8B</div>
+            <p data-i18n="m_psy_road">Upcoming Tether QVAC Psy voice transcription &amp; ultra-compact tool-calling agent models tracked in Magma CMDB.</p>
+            <div class="model-meta"><span>VRAM &lt;1.5 GB</span><span>•</span><span>Voice + Tools</span><span>•</span><span>QVAC Psy</span></div>
+          </article>
+
+          <!-- Class M Local Consumer GPU -->
+          <article class="model-card" data-tier="class-m">
+            <div class="model-top">
+              <span class="pill-tag pill-ember">Class M • Default</span>
+              <span class="pill-tag pill-teal">Multimodal</span>
+            </div>
+            <h3 class="model-name">Gemma 4 E4B (Default)</h3>
+            <div class="model-id">GEMMA4_4B_MULTIMODAL_Q4_K_M</div>
+            <p data-i18n="m_gemma4">Flagship default Class M model on Magma: strong reasoning, tool use, and multimodal speed on RTX 3070 8 GB.</p>
+            <div class="model-meta"><span>VRAM ~5.4 GB</span><span>•</span><span>1.0x CU</span><span>•</span><span>Default</span></div>
+          </article>
+
+          <article class="model-card" data-tier="class-m">
+            <div class="model-top">
+              <span class="pill-tag pill-ember">Class M • Next-Gen</span>
+              <span class="pill-tag">Multimodal</span>
+            </div>
+            <h3 class="model-name">Qwen 3.5 9B</h3>
+            <div class="model-id">QWEN3_5_9B_MULTIMODAL_Q4_K_M</div>
+            <p data-i18n="m_qwen35">Next-gen Qwen 3.5 9B multimodal preset for deep coding, structured JSON, and extended context on 8–12 GB GPUs.</p>
+            <div class="model-meta"><span>VRAM ~6.9 GB</span><span>•</span><span>1.35x CU</span><span>•</span><span>Coding</span></div>
+          </article>
+
+          <article class="model-card" data-tier="class-m">
+            <div class="model-top">
+              <span class="pill-tag pill-ember">Class M • Thinking</span>
+              <span class="pill-tag">Verified</span>
+            </div>
+            <h3 class="model-name">Qwen 3 8B</h3>
+            <div class="model-id">QWEN3_8B_INST_Q4_K_M</div>
+            <p data-i18n="m_qwen3">Battle-tested Qwen 3 8B with configurable thinking sub-levels and full backward compatibility for existing workflows.</p>
+            <div class="model-meta"><span>VRAM ~6.1 GB</span><span>•</span><span>1.2x CU</span><span>•</span><span>Thinking</span></div>
+          </article>
+
+          <!-- Class L / XL Protected by Anti-Model-Downgrade HTTP 503 -->
+          <article class="model-card is-protected" data-tier="class-lxl">
+            <div class="model-top">
+              <span class="pill-tag pill-danger">Class L • Anti-Downgrade 503</span>
+              <span class="pill-tag">24 GB+ VRAM</span>
+            </div>
+            <h3 class="model-name">Gemma 4 31B</h3>
+            <div class="model-id">GEMMA4_31B_INST_Q4_K_M</div>
+            <p data-i18n="m_gemma31">High-capacity 31B reasoning model routed exclusively to verified Class L nodes; never silently downgraded to 4B/8B.</p>
+            <div class="model-meta"><span>VRAM 24 GB+</span><span>•</span><span>3.2x CU</span><span>•</span><span>HTTP 503 Guard</span></div>
+          </article>
+
+          <article class="model-card is-protected" data-tier="class-lxl">
+            <div class="model-top">
+              <span class="pill-tag pill-danger">Class L/XL • Anti-Downgrade 503</span>
+              <span class="pill-tag">24–80 GB+ VRAM</span>
+            </div>
+            <h3 class="model-name">Qwen 3.8 27B &amp; Qwen 3.8 177B MoE</h3>
+            <div class="model-id">QWEN3_8_27B_Q4_K_M • QWEN3_8_177B_MOE</div>
+            <p data-i18n="m_qwen38">Frontier dense 27B and H100-class 177B Mixture-of-Experts models enforced via cryptographic P2P capability attestation.</p>
+            <div class="model-meta"><span>H100 / Multi-GPU</span><span>•</span><span>4x–9x CU</span><span>•</span><span>Zero Swap</span></div>
+          </article>
+        </div>
+
+        <div class="banner-503" role="note">
+          <span class="pill-tag pill-danger">HTTP 503</span>
+          <div>
+            <strong data-i18n="guard_title">Anti-Model-Downgrade Enforcement (Zero Silent Model Swap)</strong>
+            <p data-i18n="guard_desc">
+              If a client or agent requests a Class L/XL model (e.g. Gemma 4 31B or Qwen 3.8 177B MoE) and no active worker meets the verified VRAM &amp; digest threshold, Magma refuses execution with HTTP 503 and zero USDt charge.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Agent Harness Ecosystem -->
+    <section id="harnesses">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow" data-i18n="har_eyebrow">Section 02 • Agent Harness Ecosystem</span>
+            <h2 data-i18n="har_title">Plug Into Any AI Agent or Run a GPU Worker in &lt; 3 Minutes</h2>
+            <p class="section-desc" data-i18n="har_desc">
+              Native Google Antigravity MCP plugin, standard OpenAI /v1/* drop-in endpoint, and production Docker H24 stack for Trust Network Operators.
+            </p>
+          </div>
+        </div>
+
+        <div class="tabs-shell">
+          <div class="tab-bar" role="tablist" aria-label="Agent Harness Integration Tabs">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" id="tab-antigravity" data-tab="antigravity" data-i18n="tab_ag">Google Antigravity Plugin</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-openai" data-tab="openai" data-i18n="tab_oai">OpenAI /v1/* Drop-In</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" id="tab-operator" data-tab="operator" data-i18n="tab_op">GPU Worker / Operator</button>
+          </div>
+
+          <div class="tab-body" role="tabpanel" aria-labelledby="tab-antigravity">
+            <div>
+              <span class="pill-tag pill-teal" id="harBadge">MCP 2025-03-26 • Streamable HTTP + Stdio</span>
+              <h3 id="harHeading" style="margin: 12px 0 8px; font-size: 1.24rem;">Native Plugin for Google Antigravity</h3>
+              <p id="harSummary" style="margin: 0; color: var(--text-muted); font-size: 0.94rem;">
+                Connect Antigravity directly to local or P2P Magma Compute via POST /mcp or Stdio with 5 native verified tools and zero external cloud lock-in.
+              </p>
+              <ul class="tab-bullets" id="harBullets">
+                <li>Plugin manifest in plugins/magma-compute/ with SKILL.md + MCP server</li>
+                <li>5 tools: magma_list_models, magma_infer, magma_health_and_network, magma_spot_check, magma_wallet_status</li>
+                <li>Signed X-Magma-* headers &amp; Anti-Model-Downgrade HTTP 503 compliance</li>
+              </ul>
+            </div>
+
+            <div class="code-box">
+              <div class="code-header">
+                <span class="code-filename" id="harFilename">mcp_config.json (Antigravity)</span>
+                <button type="button" class="copy-btn" id="copyCodeBtn" data-i18n="copy_btn">Copy</button>
+              </div>
+              <pre><code id="harCode"></code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Pure USDt Real-Yield Tokenomics -->
+    <section id="tokenomics">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow eyebrow-teal" data-i18n="tok_eyebrow">Section 03 • Pure USDt Real-Yield</span>
+            <h2 data-i18n="tok_title">Zero Inflationary Token. 100% Real USDt Cashflow.</h2>
+            <p class="section-desc" data-i18n="tok_desc">
+              Every compute unit is settled directly in USDt via SafeERC20 Escrow and Tether WDK. Select a network participant to inspect exact incentives and risk guards.
+            </p>
+          </div>
+        </div>
+
+        <div class="role-switcher" role="tablist" aria-label="Tokenomics Roles">
+          <button type="button" class="role-btn active" role="tab" aria-selected="true" data-role="client">
+            <span class="role-btn-title" data-i18n="role_client_t">Client / AI Agent</span>
+            <span class="role-btn-sub" data-i18n="role_client_s">10 USDt Pass • Pro-Rata CU</span>
+          </button>
+          <button type="button" class="role-btn" role="tab" aria-selected="false" data-role="worker">
+            <span class="role-btn-title" data-i18n="role_worker_t">GPU Worker</span>
+            <span class="role-btn-sub" data-i18n="role_worker_s">80% Active • 40% Breakage</span>
+          </button>
+          <button type="button" class="role-btn" role="tab" aria-selected="false" data-role="operator">
+            <span class="role-btn-title" data-i18n="role_op_t">Trust Network Operator</span>
+            <span class="role-btn-sub" data-i18n="role_op_s">9% Active • 27% Breakage</span>
+          </button>
+          <button type="button" class="role-btn" role="tab" aria-selected="false" data-role="staker">
+            <span class="role-btn-title" data-i18n="role_staker_t">USDt Staker</span>
+            <span class="role-btn-sub" data-i18n="role_staker_s">8% Active • 30% Breakage</span>
+          </button>
+        </div>
+
+        <div class="role-detail" id="roleDetail">
+          <div>
+            <span class="pill-tag pill-ember" id="roleBadge">Demand &amp; Execution</span>
+            <h3 id="roleTitle" style="margin: 12px 0 8px; font-size: 1.3rem;">Client / AI Agent</h3>
+            <p id="roleDesc" style="margin: 0; color: var(--text-muted); font-size: 0.94rem;">
+              Pay predictably in USDt with either a 10 USDt Monthly Pass or pay-as-you-go Open Tasks. Pro-Rata Compute Units (CU) ensure you only pay for verified inference delivered.
+            </p>
+            <ul class="tab-bullets" id="roleBullets">
+              <li>Zero-ETH onboarding via Tether WDK ERC-4337 Paymaster on Arbitrum Sepolia</li>
+              <li>Cryptographic Anti-Model-Downgrade guarantee (HTTP 503 on mismatch)</li>
+              <li>Unspent Monthly Pass epoch balance transparently recycled to active network providers</li>
+            </ul>
+          </div>
+
+          <div class="role-metrics">
+            <div class="metric-box">
+              <div class="metric-val" id="rmVal1">10 USDt</div>
+              <div class="metric-lbl" id="rmLbl1">Monthly Pass / Open Task</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val" id="rmVal2">Pro-Rata CU</div>
+              <div class="metric-lbl" id="rmLbl2">Exact Inference Metering</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val" id="rmVal3">ERC-4337</div>
+              <div class="metric-lbl" id="rmLbl3">Zero-ETH Gasless Mode</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-val" id="rmVal4">0% Hidden</div>
+              <div class="metric-lbl" id="rmLbl4">No Volatile Utility Token</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Revenue Split Visualizer -->
+        <div class="split-bars">
+          <div class="split-card">
+            <div class="split-title">
+              <span data-i18n="split_active_t">Active CU Settlement Split</span>
+              <span>80 / 9 / 8 / 3%</span>
+            </div>
+            <div class="bar-track" aria-label="Active CU split: 80% Worker, 9% Operator, 8% Staker, 3% Protocol">
+              <div class="seg-worker" style="width: 80%;"></div>
+              <div class="seg-op" style="width: 9%;"></div>
+              <div class="seg-staker" style="width: 8%;"></div>
+              <div class="seg-proto" style="width: 3%;"></div>
+            </div>
+            <div class="bar-legend">
+              <span><i class="dot seg-worker"></i>80% Worker</span>
+              <span><i class="dot seg-op"></i>9% Operator</span>
+              <span><i class="dot seg-staker"></i>8% Staker</span>
+              <span><i class="dot seg-proto"></i>3% Protocol</span>
+            </div>
+          </div>
+
+          <div class="split-card">
+            <div class="split-title">
+              <span data-i18n="split_break_t">Epoch Breakage Distribution</span>
+              <span>40 / 30 / 27 / 3%</span>
+            </div>
+            <div class="bar-track" aria-label="Epoch breakage split: 40% Worker, 30% Staker, 27% Operator, 3% Protocol">
+              <div class="seg-worker" style="width: 40%;"></div>
+              <div class="seg-staker" style="width: 30%;"></div>
+              <div class="seg-op" style="width: 27%;"></div>
+              <div class="seg-proto" style="width: 3%;"></div>
+            </div>
+            <div class="bar-legend">
+              <span><i class="dot seg-worker"></i>40% Worker</span>
+              <span><i class="dot seg-staker"></i>30% Staker</span>
+              <span><i class="dot seg-op"></i>27% Operator</span>
+              <span><i class="dot seg-proto"></i>3% Protocol</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Verified Live Testnets & Open-Source Tracks -->
+    <section id="testnets">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow" data-i18n="net_eyebrow">Section 04 • On-Chain Proof &amp; Open-Source</span>
+            <h2 data-i18n="net_title">Verified Live Testnets &amp; Contributor Tracks</h2>
+            <p class="section-desc" data-i18n="net_desc">
+              Inspect live SafeERC20 Escrow deployments and verified E2E USDt settlement transactions directly on Etherscan and Arbiscan, then pick a contributor track.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="th_net">Network</th>
+                <th data-i18n="th_mode">Settlement Mode</th>
+                <th data-i18n="th_escrow">MagmaEscrow Contract</th>
+                <th data-i18n="th_tx">Verified E2E Settle TX</th>
+                <th data-i18n="th_status">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>Ethereum Sepolia (L1)</strong><br />
+                  <span style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--text-dim);">Chain ID 11155111</span>
+                </td>
+                <td>Tether WDK EOA • SafeERC20 USDt</td>
+                <td>
+                  <a class="mono-link" href="https://sepolia.etherscan.io/address/0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4" target="_blank" rel="noopener noreferrer">0x94ee3fd7...1ec78b4 ↗</a>
+                </td>
+                <td>
+                  <a class="mono-link" href="https://sepolia.etherscan.io/tx/0x092632a32789c1052e0f0a1c688439a7ff48852fea537a2bccdb2718823624f4" target="_blank" rel="noopener noreferrer">0x092632a3...3624f4 ↗</a>
+                </td>
+                <td><span class="pill-tag pill-teal">Live Verified</span></td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Arbitrum Sepolia (L2)</strong><br />
+                  <span style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--text-dim);">Chain ID 421614</span>
+                </td>
+                <td>WDK ERC-4337 Gasless (Safe v0.3) + EOA</td>
+                <td>
+                  <a class="mono-link" href="https://sepolia.arbiscan.io/address/0x8be5B00a06C5B90361D26eC86ba287D52d25e74a" target="_blank" rel="noopener noreferrer">0x8be5B00a...25e74a ↗</a>
+                </td>
+                <td>
+                  <a class="mono-link" href="https://sepolia.arbiscan.io/tx/0x53fb24583638b4cae9ce0a2e087e8628e8f9e88b37cb6ea67cb43fa674c7ce7d" target="_blank" rel="noopener noreferrer">0x53fb2458...c7ce7d ↗</a>
+                </td>
+                <td><span class="pill-tag pill-teal">Live Verified</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="tracks-grid">
+          <article class="track-card card-hover">
+            <span class="pill-tag pill-ember">Track 01</span>
+            <h3 data-i18n="tr1_t">Rust P2P &amp; Mesh</h3>
+            <p data-i18n="tr1_d">Pure-std crates, Holepunch blind relays, signed WDK heartbeats, and deterministic failover routing.</p>
+            <a class="track-cta" href="https://github.com/MarcoCerux/magma/issues/new/choose" target="_blank" rel="noopener noreferrer" data-i18n="tr_cta">Open Contributor Issue ↗</a>
+          </article>
+
+          <article class="track-card card-hover">
+            <span class="pill-tag pill-teal">Track 02</span>
+            <h3 data-i18n="tr2_t">Solidity &amp; ERC-4337</h3>
+            <p data-i18n="tr2_d">SafeERC20 Escrow invariants, slashing proofs, Tether WDK Paymaster v3, and L2 gas optimization.</p>
+            <a class="track-cta" href="https://github.com/MarcoCerux/magma/issues/new/choose" target="_blank" rel="noopener noreferrer" data-i18n="tr_cta">Open Contributor Issue ↗</a>
+          </article>
+
+          <article class="track-card card-hover">
+            <span class="pill-tag pill-ember">Track 03</span>
+            <h3 data-i18n="tr3_t">Agent Harnesses &amp; MCP</h3>
+            <p data-i18n="tr3_d">Google Antigravity plugin, MCP 2025-03-26 Streamable HTTP, and OpenAI /v1/* integrations for Cline, Aider &amp; LangGraph.</p>
+            <a class="track-cta" href="https://github.com/MarcoCerux/magma/issues/new/choose" target="_blank" rel="noopener noreferrer" data-i18n="tr_cta">Open Contributor Issue ↗</a>
+          </article>
+
+          <article class="track-card card-hover">
+            <span class="pill-tag pill-teal">Track 04</span>
+            <h3 data-i18n="tr4_t">Class L/XL &amp; H100 Clusters</h3>
+            <p data-i18n="tr4_d">Multi-GPU serving for Gemma 4 31B and Qwen 3.8 27B/177B MoE with QVAC Psy vertical benchmarks.</p>
+            <a class="track-cta" href="https://github.com/MarcoCerux/magma/issues/new/choose" target="_blank" rel="noopener noreferrer" data-i18n="tr_cta">Open Contributor Issue ↗</a>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/logo.svg" alt="Magma" width="26" height="26" />
+        <span data-i18n="footer_note">magma.crypto (Web3/IPFS) • marcocerux.github.io/magma (Web2) • Built for Tether QVAC + WDK</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/MarcoCerux/magma/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache-2.0</a>
+        <span>•</span>
+        <a href="https://github.com/MarcoCerux/magma/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
+        <span>•</span>
+        <a href="https://github.com/MarcoCerux/magma/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">CONTRIBUTING.md</a>
+        <span>•</span>
+        <a href="https://github.com/MarcoCerux/magma" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var I18N = {
+        en: {
+          nav_arch: 'Architecture',
+          nav_psy: 'QVAC Psy',
+          nav_harnesses: 'Harnesses',
+          nav_tokenomics: 'Tokenomics',
+          nav_testnets: 'Testnets',
+          hero_pill: 'v0.7.0 • Apache-2.0 • 4/4 GitHub Actions CI Passing • Built for Tether QVAC + WDK',
+          hero_title: 'Decentralized GPU Compute & Agent Execution Layer',
+          hero_subtitle: 'Self-custodial USDt settlement via Tether WDK (ERC-4337), local-first AI on Tether QVAC & QVAC Psy, Anti-Model-Downgrade enforcement, and native plugins for Google Antigravity, Cline, Aider & LangGraph.',
+          cta_github: 'Explore on GitHub ↗',
+          cta_wp_en: 'Read Whitepaper (EN)',
+          cta_wp_it: 'Whitepaper (IT)',
+          kpi_rust: 'Pure-Std Rust Tests (Zero Unsafe)',
+          kpi_foundry: 'Foundry SafeERC20 Escrow Tests',
+          kpi_models_val: '11 Models',
+          kpi_models_lbl: 'QVAC Psy + Gemma 4 + Qwen 3.5/3.8',
+          kpi_testnets_val: '2 Live Testnets',
+          kpi_testnets_lbl: 'Sepolia L1 + Arbitrum Sepolia L2',
+          arch_eyebrow: 'Protocol Architecture',
+          arch_title: 'Local-First Sovereignty Meets Trustless USDt Settlement',
+          arch_desc: 'Magma connects consumer GPUs and H100 clusters into verifiable Trust Networks — zero custodial intermediaries, zero inflationary tokens, and strict cryptographic & thermal guarantees.',
+          arch_c1_title: 'Local GPU & QVAC Psy Runtime',
+          arch_c1_desc: 'Runs quantized multimodal, medical, translation, and vision models directly on local VRAM via @qvac/sdk with HITL thermal guards and zero cloud leakage.',
+          arch_c2_title: 'Anti-Downgrade & Spot-Checks',
+          arch_c2_desc: 'Signed WDK heartbeats, Holepunch-ready relay abstraction, and random P2P Anti-Sybil Spot-Checks enforce exact model class delivery or fail loud with HTTP 503.',
+          arch_c3_title: 'Self-Custodial USDt Settlement',
+          arch_c3_desc: 'Role-deterministic wallet routing (Zero Silent Fallback) across SafeAccountV0_3_0 gasless Paymaster or explicit WDK EOA, settled on audited SafeERC20 Escrow.',
+          arch_c4_title: 'MCP & OpenAI /v1/* Gateway',
+          arch_c4_desc: 'Drop-in OpenAI API + MCP 2025-03-26 Streamable HTTP/Stdio plugin for Antigravity, Cline, Aider & LangGraph — hosted identically on GitHub Pages and IPFS (magma.crypto).',
+          psy_eyebrow: 'Section 01 • Model Catalog',
+          psy_title: 'Tether QVAC Psy & Multi-Tier Catalog',
+          psy_desc: '11 curated models across vertical QVAC Psy specialists, local consumer GPUs (Class M), and multi-GPU / H100 tiers (Class L/XL) with strict Anti-Model-Downgrade protection.',
+          filter_all: 'All (11)',
+          filter_psy: 'QVAC Psy',
+          filter_m: 'Class M (8 GB)',
+          filter_lxl: 'Class L/XL (HTTP 503)',
+          m_medpsy: 'Specialized clinical & healthcare local reasoning model running privately on consumer 8 GB GPUs.',
+          m_transpsy: 'Offline multilingual neural translation covering 19+ global & underrepresented languages with zero API telemetry.',
+          m_vispsy: 'Ultra-fast multimodal vision specialist for edge OCR, UI inspection, and autonomous agent visual grounding.',
+          m_psy_road: 'Upcoming Tether QVAC Psy voice transcription & ultra-compact tool-calling agent models tracked in Magma CMDB.',
+          m_gemma4: 'Flagship default Class M model on Magma: strong reasoning, tool use, and multimodal speed on RTX 3070 8 GB.',
+          m_qwen35: 'Next-gen Qwen 3.5 9B multimodal preset for deep coding, structured JSON, and extended context on 8–12 GB GPUs.',
+          m_qwen3: 'Battle-tested Qwen 3 8B with configurable thinking sub-levels and full backward compatibility for existing workflows.',
+          m_gemma31: 'High-capacity 31B reasoning model routed exclusively to verified Class L nodes; never silently downgraded to 4B/8B.',
+          m_qwen38: 'Frontier dense 27B and H100-class 177B Mixture-of-Experts models enforced via cryptographic P2P capability attestation.',
+          guard_title: 'Anti-Model-Downgrade Enforcement (Zero Silent Model Swap)',
+          guard_desc: 'If a client or agent requests a Class L/XL model (e.g. Gemma 4 31B or Qwen 3.8 177B MoE) and no active worker meets the verified VRAM & digest threshold, Magma refuses execution with HTTP 503 and zero USDt charge.',
+          har_eyebrow: 'Section 02 • Agent Harness Ecosystem',
+          har_title: 'Plug Into Any AI Agent or Run a GPU Worker in < 3 Minutes',
+          har_desc: 'Native Google Antigravity MCP plugin, standard OpenAI /v1/* drop-in endpoint, and production Docker H24 stack for Trust Network Operators.',
+          tab_ag: 'Google Antigravity Plugin',
+          tab_oai: 'OpenAI /v1/* Drop-In',
+          tab_op: 'GPU Worker / Operator',
+          copy_btn: 'Copy',
+          copied_btn: 'Copied!',
+          tok_eyebrow: 'Section 03 • Pure USDt Real-Yield',
+          tok_title: 'Zero Inflationary Token. 100% Real USDt Cashflow.',
+          tok_desc: 'Every compute unit is settled directly in USDt via SafeERC20 Escrow and Tether WDK. Select a network participant to inspect exact incentives and risk guards.',
+          role_client_t: 'Client / AI Agent',
+          role_client_s: '10 USDt Pass • Pro-Rata CU',
+          role_worker_t: 'GPU Worker',
+          role_worker_s: '80% Active • 40% Breakage',
+          role_op_t: 'Trust Network Operator',
+          role_op_s: '9% Active • 27% Breakage',
+          role_staker_t: 'USDt Staker',
+          role_staker_s: '8% Active • 30% Breakage',
+          split_active_t: 'Active CU Settlement Split',
+          split_break_t: 'Epoch Breakage Distribution',
+          net_eyebrow: 'Section 04 • On-Chain Proof & Open-Source',
+          net_title: 'Verified Live Testnets & Contributor Tracks',
+          net_desc: 'Inspect live SafeERC20 Escrow deployments and verified E2E USDt settlement transactions directly on Etherscan and Arbiscan, then pick a contributor track.',
+          th_net: 'Network',
+          th_mode: 'Settlement Mode',
+          th_escrow: 'MagmaEscrow Contract',
+          th_tx: 'Verified E2E Settle TX',
+          th_status: 'Status',
+          tr1_t: 'Rust P2P & Mesh',
+          tr1_d: 'Pure-std crates, Holepunch blind relays, signed WDK heartbeats, and deterministic failover routing.',
+          tr2_t: 'Solidity & ERC-4337',
+          tr2_d: 'SafeERC20 Escrow invariants, slashing proofs, Tether WDK Paymaster v3, and L2 gas optimization.',
+          tr3_t: 'Agent Harnesses & MCP',
+          tr3_d: 'Google Antigravity plugin, MCP 2025-03-26 Streamable HTTP, and OpenAI /v1/* integrations for Cline, Aider & LangGraph.',
+          tr4_t: 'Class L/XL & H100 Clusters',
+          tr4_d: 'Multi-GPU serving for Gemma 4 31B and Qwen 3.8 27B/177B MoE with QVAC Psy vertical benchmarks.',
+          tr_cta: 'Open Contributor Issue ↗',
+          footer_note: 'magma.crypto (Web3/IPFS) • marcocerux.github.io/magma (Web2) • Built for Tether QVAC + WDK'
+        },
+        it: {
+          nav_arch: 'Architettura',
+          nav_psy: 'QVAC Psy',
+          nav_harnesses: 'Harness',
+          nav_tokenomics: 'Tokenomics',
+          nav_testnets: 'Testnet',
+          hero_pill: 'v0.7.0 • Apache-2.0 • 4/4 GitHub Actions CI Verdi • Creato per Tether QVAC + WDK',
+          hero_title: 'Layer Decentralizzato di GPU Compute & Esecuzione Agenti',
+          hero_subtitle: 'Settlement self-custodial in USDt tramite Tether WDK (ERC-4337), AI local-first su Tether QVAC & QVAC Psy, protezione Anti-Model-Downgrade e plugin nativi per Google Antigravity, Cline, Aider & LangGraph.',
+          cta_github: 'Esplora su GitHub ↗',
+          cta_wp_en: 'Whitepaper (EN)',
+          cta_wp_it: 'Leggi Whitepaper (IT)',
+          kpi_rust: 'Test Rust Pure-Std (Zero Unsafe)',
+          kpi_foundry: 'Test Foundry SafeERC20 Escrow',
+          kpi_models_val: '11 Modelli',
+          kpi_models_lbl: 'QVAC Psy + Gemma 4 + Qwen 3.5/3.8',
+          kpi_testnets_val: '2 Testnet Live',
+          kpi_testnets_lbl: 'Sepolia L1 + Arbitrum Sepolia L2',
+          arch_eyebrow: 'Architettura di Protocollo',
+          arch_title: 'Sovranità Local-First e Settlement USDt Trustless',
+          arch_desc: 'Magma unisce GPU consumer e cluster H100 in Trust Network verificabili — zero intermediari custodiali, zero token inflattivi e garanzie crittografiche e termiche rigorose.',
+          arch_c1_title: 'Runtime Locale GPU & QVAC Psy',
+          arch_c1_desc: 'Esegue modelli quantizzati multimodali, medici, di traduzione e vision direttamente su VRAM locale via @qvac/sdk con guardia termica HITL e zero fuga di dati.',
+          arch_c2_title: 'Anti-Downgrade & Spot-Check P2P',
+          arch_c2_desc: 'Heartbeat firmati WDK, relay Holepunch-ready e Spot-Check P2P Anti-Sybil impongono la classe di modello richiesta o bloccano con HTTP 503 esplicito.',
+          arch_c3_title: 'Settlement USDt Self-Custodial',
+          arch_c3_desc: 'Routing deterministico per ruolo (Zero Silent Fallback) tra SafeAccountV0_3_0 Paymaster gasless o WDK EOA esplicito, su SafeERC20 Escrow verificato.',
+          arch_c4_title: 'Gateway MCP & OpenAI /v1/*',
+          arch_c4_desc: 'API OpenAI drop-in + plugin MCP 2025-03-26 Streamable HTTP/Stdio per Antigravity, Cline, Aider & LangGraph — pubblicato identicamente su GitHub Pages e IPFS (magma.crypto).',
+          psy_eyebrow: 'Sezione 01 • Catalogo Modelli',
+          psy_title: 'Catalogo Tether QVAC Psy & Multi-Tier',
+          psy_desc: '11 modelli selezionati tra specialisti verticali QVAC Psy, GPU consumer locali (Class M) e cluster multi-GPU / H100 (Class L/XL) con protezione Anti-Model-Downgrade.',
+          filter_all: 'Tutti (11)',
+          filter_psy: 'QVAC Psy',
+          filter_m: 'Class M (8 GB)',
+          filter_lxl: 'Class L/XL (HTTP 503)',
+          m_medpsy: 'Modello locale specializzato per ragionamento clinico e sanitario privato su GPU consumer da 8 GB.',
+          m_transpsy: 'Traduzione neurale offline multilingua su 19+ lingue globali e sottorappresentate con zero telemetria API.',
+          m_vispsy: 'Specialista vision multimodale ultra-rapido per OCR locale, ispezione UI e grounding visivo per agenti.',
+          m_psy_road: 'Modelli Tether QVAC Psy in arrivo per trascrizione vocale e agenti tool-calling compatti tracciati nella CMDB Magma.',
+          m_gemma4: 'Modello Class M di default su Magma: ottimo ragionamento, tool-use e velocità multimodale su RTX 3070 8 GB.',
+          m_qwen35: 'Preset multimodale Qwen 3.5 9B di nuova generazione per coding avanzato, JSON strutturato e contesto esteso su GPU 8–12 GB.',
+          m_qwen3: 'Qwen 3 8B collaudato con sotto-livelli di thinking configurabili e piena retrocompatibilità.',
+          m_gemma31: 'Modello da 31B ad alta capacità instradato esclusivamente su nodi Class L verificati; mai degradato silenziosamente a 4B/8B.',
+          m_qwen38: 'Modelli di frontiera dense 27B e 177B Mixture-of-Experts classe H100 garantiti da attestazione crittografica P2P.',
+          guard_title: 'Protezione Anti-Model-Downgrade (Zero Swap Silenziosi)',
+          guard_desc: 'Se un client o un agente richiede un modello Class L/XL (es. Gemma 4 31B o Qwen 3.8 177B MoE) e nessun worker attivo soddisfa VRAM e digest verificati, Magma rifiuta con HTTP 503 e zero addebito USDt.',
+          har_eyebrow: 'Sezione 02 • Ecosistema Agent Harness',
+          har_title: 'Collega Qualsiasi Agente AI o Avvia un Worker GPU in < 3 Minuti',
+          har_desc: 'Plugin MCP nativo per Google Antigravity, endpoint standard OpenAI /v1/* drop-in e stack Docker H24 per Trust Network Operator.',
+          tab_ag: 'Plugin Google Antigravity',
+          tab_oai: 'OpenAI /v1/* Drop-In',
+          tab_op: 'GPU Worker / Operator',
+          copy_btn: 'Copia',
+          copied_btn: 'Copiato!',
+          tok_eyebrow: 'Sezione 03 • Real-Yield Puro in USDt',
+          tok_title: 'Zero Token Inflattivo. 100% Flussi Reali in USDt.',
+          tok_desc: 'Ogni unità di calcolo viene liquidata direttamente in USDt tramite SafeERC20 Escrow e Tether WDK. Seleziona un ruolo per verificare incentivi e protezioni.',
+          role_client_t: 'Client / Agente AI',
+          role_client_s: 'Pass 10 USDt • CU Pro-Rata',
+          role_worker_t: 'GPU Worker',
+          role_worker_s: '80% Attivo • 40% Breakage',
+          role_op_t: 'Trust Network Operator',
+          role_op_s: '9% Attivo • 27% Breakage',
+          role_staker_t: 'USDt Staker',
+          role_staker_s: '8% Attivo • 30% Breakage',
+          split_active_t: 'Ripartizione Settlement CU Attive',
+          split_break_t: 'Distribuzione Epoch Breakage',
+          net_eyebrow: 'Sezione 04 • Prove On-Chain & Open-Source',
+          net_title: 'Testnet Live Verificate & Track Open-Source',
+          net_desc: 'Verifica i contratti SafeERC20 Escrow e le transazioni E2E in USDt direttamente su Etherscan e Arbiscan, poi scegli una track di contribuzione.',
+          th_net: 'Rete',
+          th_mode: 'Modalità Settlement',
+          th_escrow: 'Contratto MagmaEscrow',
+          th_tx: 'TX Settlement E2E Verificata',
+          th_status: 'Stato',
+          tr1_t: 'Rust P2P & Mesh',
+          tr1_d: 'Crate pure-std, relay Holepunch blind, heartbeat firmati WDK e failover deterministico.',
+          tr2_t: 'Solidity & ERC-4337',
+          tr2_d: 'Invarianti SafeERC20 Escrow, prove di slashing, Tether WDK Paymaster v3 e ottimizzazione gas L2.',
+          tr3_t: 'Agent Harness & MCP',
+          tr3_d: 'Plugin Google Antigravity, MCP 2025-03-26 Streamable HTTP e integrazioni OpenAI /v1/* per Cline, Aider & LangGraph.',
+          tr4_t: 'Class L/XL & Cluster H100',
+          tr4_d: 'Serving multi-GPU per Gemma 4 31B e Qwen 3.8 27B/177B MoE con benchmark verticali QVAC Psy.',
+          tr_cta: 'Apri Issue Contributor ↗',
+          footer_note: 'magma.crypto (Web3/IPFS) • marcocerux.github.io/magma (Web2) • Creato per Tether QVAC + WDK'
+        }
+      };
+
+      var HARNESS_TABS = {
+        antigravity: {
+          filename: 'mcp_config.json (Google Antigravity)',
+          code: '{\n  "mcpServers": {\n    "magma-compute": {\n      "url": "http://127.0.0.1:7710/mcp",\n      "transport": "streamable-http"\n    }\n  }\n}\n\n# Or Stdio transport:\n# node ./qvac-runtime/magma-mcp-server.mjs',
+          en: {
+            badge: 'MCP 2025-03-26 • Streamable HTTP + Stdio',
+            heading: 'Native Plugin for Google Antigravity',
+            summary: 'Connect Antigravity directly to local or P2P Magma Compute via POST /mcp or Stdio with 5 native verified tools and zero cloud lock-in.',
+            bullets: [
+              'Ready-to-load plugin in plugins/magma-compute/ with SKILL.md & MCP server',
+              '5 native tools: magma_list_models, magma_infer, magma_health_and_network, magma_spot_check, magma_wallet_status',
+              'RFC 9112 chunked HTTP/1.1 framing + Anti-Model-Downgrade HTTP 503 guarantees'
+            ]
+          },
+          it: {
+            badge: 'MCP 2025-03-26 • Streamable HTTP + Stdio',
+            heading: 'Plugin Nativo per Google Antigravity',
+            summary: 'Collega Antigravity direttamente a Magma Compute locale o P2P via POST /mcp o Stdio con 5 tool nativi verificati e zero lock-in cloud.',
+            bullets: [
+              'Plugin pronto in plugins/magma-compute/ con SKILL.md e server MCP',
+              '5 tool nativi: magma_list_models, magma_infer, magma_health_and_network, magma_spot_check, magma_wallet_status',
+              'Framing HTTP/1.1 chunked conforme RFC 9112 + garanzia Anti-Model-Downgrade HTTP 503'
+            ]
+          }
+        },
+        openai: {
+          filename: 'agent-env.sh (Cline / Aider / LangGraph)',
+          code: 'export OPENAI_API_BASE="http://127.0.0.1:7710/v1"\nexport OPENAI_API_KEY="magma-local-self-custody"\n\ncurl -N http://127.0.0.1:7710/v1/chat/completions \\\n  -H "Content-Type: application/json" \\\n  -d \'{\n    "model": "GEMMA4_4B_MULTIMODAL_Q4_K_M",\n    "stream": true,\n    "messages": [{"role": "user", "content": "Verify Magma P2P health"}]\n  }\'',
+          en: {
+            badge: 'OpenAI /v1/* • SSE Streaming + X-Magma-* Proofs',
+            heading: 'Drop-In for Cline, Aider, Continue, LangGraph & CrewAI',
+            summary: 'Point any OpenAI-compatible SDK or coding harness to http://127.0.0.1:7710/v1 with SSE token streaming and cryptographic model proof headers.',
+            bullets: [
+              'Exposes GET /v1/models and POST /v1/chat/completions (streaming & JSON)',
+              'Returns X-Magma-Model-Id, X-Magma-Node-Class, and X-Magma-Settlement-Mode headers',
+              'Aliases supported: magma-default, gemma4, medpsy, translatepsy, visionpsy, qwen3.5-9b, qwen3-8b'
+            ]
+          },
+          it: {
+            badge: 'OpenAI /v1/* • Streaming SSE + Prove X-Magma-*',
+            heading: 'Drop-In per Cline, Aider, Continue, LangGraph & CrewAI',
+            summary: 'Punta qualsiasi SDK o coding harness compatibile OpenAI su http://127.0.0.1:7710/v1 con streaming SSE e header crittografici di verifica modello.',
+            bullets: [
+              'Espone GET /v1/models e POST /v1/chat/completions (streaming SSE e JSON)',
+              'Restituisce header X-Magma-Model-Id, X-Magma-Node-Class e X-Magma-Settlement-Mode',
+              'Alias supportati: magma-default, gemma4, medpsy, translatepsy, visionpsy, qwen3.5-9b, qwen3-8b'
+            ]
+          }
+        },
+        operator: {
+          filename: 'docker-compose.operator.yml (H24 Node)',
+          code: '# 1) Configure externalized WDK seed & profile (.env)\ncp .env.example .env\n\n# 2) Launch Trust Network Operator / Worker H24 (< 3 min)\ndocker compose -f docker-compose.operator.yml up -d\n\n# 3) Or Arbitrum Sepolia L2 Role-Deterministic mode (Windows)\n.\\scripts\\start-arbitrum-sepolia.ps1 -WalletMode gasless',
+          en: {
+            badge: 'Docker H24 • < 3 Min Onboarding • Zero Silent Fallback',
+            heading: 'GPU Worker & Trust Network Operator Stack',
+            summary: 'Deploy an always-on Trust Network Operator or local consumer GPU Worker with signed releases, HITL thermal protection, and strict role-deterministic WDK wallets.',
+            bullets: [
+              'Deterministic ERC-4337 vs EOA wallet routing — zero silent fallback between modes',
+              'Signed release manifest verification (EIP-191 + SHA-256) before any update',
+              'Automated P2P worker discovery, thermal cutoff (78°C), and Worker Vault auto-stake'
+            ]
+          },
+          it: {
+            badge: 'Docker H24 • Onboarding < 3 Min • Zero Silent Fallback',
+            heading: 'Stack GPU Worker & Trust Network Operator',
+            summary: 'Avvia un Trust Network Operator H24 o un GPU Worker locale con release firmate, guardia termica HITL e wallet WDK deterministici per ruolo.',
+            bullets: [
+              'Routing deterministico ERC-4337 vs EOA — zero fallback silenziosi tra modalità',
+              'Verifica crittografica release firmate (EIP-191 + SHA-256) prima di ogni update',
+              'Discovery P2P automatica, soglia termica HITL (78°C) e Worker Vault con auto-stake'
+            ]
+          }
+        }
+      };
+
+      var ROLES = {
+        client: {
+          en: {
+            badge: 'Demand & Execution',
+            title: 'Client / AI Agent',
+            desc: 'Pay predictably in USDt with either a 10 USDt Monthly Pass or pay-as-you-go Open Tasks. Pro-Rata Compute Units (CU) ensure you only pay for verified inference delivered.',
+            bullets: [
+              '10 USDt Monthly Pass or Open Task pay-per-job settled in USDt via SafeERC20 Escrow',
+              'Zero-ETH onboarding via Tether WDK ERC-4337 Paymaster on Arbitrum Sepolia L2',
+              'Anti-Model-Downgrade HTTP 503 protection guarantees zero charge if requested model tier is unavailable'
+            ],
+            metrics: [
+              ['10 USDt', 'Monthly Pass / Open Task'],
+              ['Pro-Rata CU', 'Exact Inference Metering'],
+              ['ERC-4337', 'Zero-ETH Gasless Mode'],
+              ['0% Hidden', 'No Volatile Utility Token']
+            ]
+          },
+          it: {
+            badge: 'Domanda & Esecuzione',
+            title: 'Client / Agente AI',
+            desc: 'Paga in modo prevedibile in USDt con Pass Mensile da 10 USDt oppure Open Task a consumo. Le Compute Unit (CU) Pro-Rata garantiscono addebito solo per inferenza verificata.',
+            bullets: [
+              'Pass Mensile da 10 USDt o Open Task liquidati in USDt tramite SafeERC20 Escrow',
+              'Onboarding Zero-ETH tramite Tether WDK ERC-4337 Paymaster su Arbitrum Sepolia L2',
+              'Protezione Anti-Model-Downgrade HTTP 503 con zero addebiti se il tier richiesto non è disponibile'
+            ],
+            metrics: [
+              ['10 USDt', 'Pass Mensile / Open Task'],
+              ['CU Pro-Rata', 'Misurazione Esatta Inferenza'],
+              ['ERC-4337', 'Modalità Gasless Zero-ETH'],
+              ['0% Nascosti', 'Nessun Token Speculativo']
+            ]
+          }
+        },
+        worker: {
+          en: {
+            badge: 'GPU Supply Provider',
+            title: 'GPU Worker',
+            desc: 'Monetize idle consumer GPUs (RTX 3070/4090) or H100 clusters directly in USDt with automated Worker Vault accounting, 1-click Auto-Stake, and hardware-safe HITL thermal guards.',
+            bullets: [
+              'Earns 80% of all active CU revenue plus 40% of epoch breakage directly in USDt',
+              'Built-in Worker Vault with 1-click Auto-Stake to compound yield into Trust Network collateral',
+              'HITL thermal guard (74°C start / 78°C cutoff) protects consumer laptops & desktop GPUs'
+            ],
+            metrics: [
+              ['80%', 'Active CU Revenue Share'],
+              ['40%', 'Epoch Breakage Share'],
+              ['1-Click', 'Worker Vault Auto-Stake'],
+              ['78°C Max', 'HITL Thermal Protection']
+            ]
+          },
+          it: {
+            badge: 'Fornitore Capacità GPU',
+            title: 'GPU Worker',
+            desc: 'Monetizza GPU consumer inattive (RTX 3070/4090) o cluster H100 direttamente in USDt con Worker Vault integrato, Auto-Stake 1-click e protezione termica HITL.',
+            bullets: [
+              'Incassa 80% dei ricavi CU attivi più 40% dell’epoch breakage direttamente in USDt',
+              'Worker Vault integrato con Auto-Stake 1-click per comporre rendimento nel collaterale della rete',
+              'Guardia termica HITL (avvio 74°C / blocco 78°C) a salvaguardia di laptop e GPU desktop'
+            ],
+            metrics: [
+              ['80%', 'Quota Ricavi CU Attivi'],
+              ['40%', 'Quota Epoch Breakage'],
+              ['1-Click', 'Worker Vault Auto-Stake'],
+              ['78°C Max', 'Protezione Termica HITL']
+            ]
+          }
+        },
+        operator: {
+          en: {
+            badge: 'SLA & Verification Layer',
+            title: 'Trust Network Operator',
+            desc: 'Curate, route, and police a high-SLA GPU Trust Network. Operators post >=15% first-loss Self-Bond and run Anti-Sybil Spot-Checks to keep execution honest.',
+            bullets: [
+              'Earns 9% of active CU volume plus 27% of epoch breakage in pure USDt',
+              'Mandatory >=15% first-loss Self-Bond aligns operator SLA incentives before staker capital',
+              'Coordinates signed P2P heartbeats, failover routing, and random Anti-Sybil Spot-Checks'
+            ],
+            metrics: [
+              ['9%', 'Active CU Revenue Share'],
+              ['27%', 'Epoch Breakage Share'],
+              ['>= 15%', 'First-Loss Self-Bond'],
+              ['P2P Checks', 'Anti-Sybil Enforcement']
+            ]
+          },
+          it: {
+            badge: 'Layer SLA & Verifica',
+            title: 'Trust Network Operator',
+            desc: 'Coordina, instrada e sorveglia una Trust Network GPU ad alto SLA. L’Operatore blocca almeno il 15% di Self-Bond first-loss ed esegue Spot-Check Anti-Sybil.',
+            bullets: [
+              'Incassa 9% del volume CU attivo più 27% dell’epoch breakage in USDt puro',
+              'Self-Bond first-loss obbligatorio >=15% a tutela prioritaria del capitale degli staker',
+              'Gestisce heartbeat P2P firmati, failover deterministico e Spot-Check Anti-Sybil casuali'
+            ],
+            metrics: [
+              ['9%', 'Quota Ricavi CU Attivi'],
+              ['27%', 'Quota Epoch Breakage'],
+              ['>= 15%', 'Self-Bond First-Loss'],
+              ['Spot-Check', 'Controllo Anti-Sybil P2P']
+            ]
+          }
+        },
+        staker: {
+          en: {
+            badge: 'Real-Yield Liquidity',
+            title: 'USDt Staker',
+            desc: 'Back verified Trust Networks with USDt collateral to unlock higher network capacity and earn real USDt yield — zero inflationary emissions, capped risk exposure.',
+            bullets: [
+              'Earns 8% of active CU cashflow plus 30% of epoch breakage denominated 100% in USDt',
+              'Strict 2:1 collateral cap relative to operator bond + 7-day unbonding window',
+              'Protected by Operator >=15% first-loss Self-Bond and SafeERC20 Escrow invariants'
+            ],
+            metrics: [
+              ['8%', 'Active CU Real-Yield'],
+              ['30%', 'Epoch Breakage Share'],
+              ['7 Days', 'Unbonding Window'],
+              ['2:1 Cap', 'Bounded Collateral Ratio']
+            ]
+          },
+          it: {
+            badge: 'Liquidità Real-Yield',
+            title: 'USDt Staker',
+            desc: 'Supporta Trust Network verificate con collaterale USDt per espandere la capacità della rete e ottenere rendimento reale in USDt — zero emissioni inflattive e rischio delimitato.',
+            bullets: [
+              'Incassa 8% dei flussi CU attivi più 30% dell’epoch breakage interamente in USDt',
+              'Cap rigoroso 2:1 sul collaterale rispetto al bond dell’operatore + unbonding 7 giorni',
+              'Protetto dal Self-Bond first-loss >=15% dell’Operatore e dagli invarianti SafeERC20 Escrow'
+            ],
+            metrics: [
+              ['8%', 'Real-Yield CU Attive'],
+              ['30%', 'Quota Epoch Breakage'],
+              ['7 Giorni', 'Finestra di Unbonding'],
+              ['Cap 2:1', 'Rapporto Collaterale Limitato']
+            ]
+          }
+        }
+      };
+
+      var currentLang = 'en';
+      var currentTab = 'antigravity';
+      var currentRole = 'client';
+
+      function safeGetStorage(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function safeSetStorage(key, val) {
+        try {
+          window.localStorage.setItem(key, val);
+        } catch (e) {
+          // ignore storage restrictions (e.g. strict IPFS sandbox)
+        }
+      }
+
+      function setBullets(listEl, items) {
+        while (listEl.firstChild) {
+          listEl.removeChild(listEl.firstChild);
+        }
+        for (var i = 0; i < items.length; i++) {
+          var li = document.createElement('li');
+          li.textContent = items[i];
+          listEl.appendChild(li);
+        }
+      }
+
+      function renderHarnessTab(tabKey) {
+        currentTab = tabKey;
+        var tab = HARNESS_TABS[tabKey] || HARNESS_TABS.antigravity;
+        var copy = tab[currentLang] || tab.en;
+
+        document.getElementById('harBadge').textContent = copy.badge;
+        document.getElementById('harHeading').textContent = copy.heading;
+        document.getElementById('harSummary').textContent = copy.summary;
+        document.getElementById('harFilename').textContent = tab.filename;
+        document.getElementById('harCode').textContent = tab.code;
+        setBullets(document.getElementById('harBullets'), copy.bullets);
+
+        var copyBtn = document.getElementById('copyCodeBtn');
+        copyBtn.classList.remove('copied');
+        copyBtn.textContent = I18N[currentLang].copy_btn;
+
+        var buttons = document.querySelectorAll('.tab-btn');
+        for (var i = 0; i < buttons.length; i++) {
+          var isAct = buttons[i].getAttribute('data-tab') === tabKey;
+          buttons[i].classList.toggle('active', isAct);
+          buttons[i].setAttribute('aria-selected', isAct ? 'true' : 'false');
+        }
+      }
+
+      function renderRole(roleKey) {
+        currentRole = roleKey;
+        var roleObj = (ROLES[roleKey] || ROLES.client)[currentLang] || ROLES.client.en;
+
+        document.getElementById('roleBadge').textContent = roleObj.badge;
+        document.getElementById('roleTitle').textContent = roleObj.title;
+        document.getElementById('roleDesc').textContent = roleObj.desc;
+        setBullets(document.getElementById('roleBullets'), roleObj.bullets);
+
+        for (var i = 0; i < 4; i++) {
+          var idx = i + 1;
+          document.getElementById('rmVal' + idx).textContent = roleObj.metrics[i][0];
+          document.getElementById('rmLbl' + idx).textContent = roleObj.metrics[i][1];
+        }
+
+        var buttons = document.querySelectorAll('.role-btn');
+        for (var j = 0; j < buttons.length; j++) {
+          var isAct = buttons[j].getAttribute('data-role') === roleKey;
+          buttons[j].classList.toggle('active', isAct);
+          buttons[j].setAttribute('aria-selected', isAct ? 'true' : 'false');
+        }
+      }
+
+      function applyLanguage(lang) {
+        currentLang = lang === 'it' ? 'it' : 'en';
+        document.documentElement.lang = currentLang;
+        safeSetStorage('magma_landing_lang', currentLang);
+
+        var dict = I18N[currentLang];
+        var nodes = document.querySelectorAll('[data-i18n]');
+        for (var i = 0; i < nodes.length; i++) {
+          var key = nodes[i].getAttribute('data-i18n');
+          if (Object.prototype.hasOwnProperty.call(dict, key)) {
+            nodes[i].textContent = dict[key];
+          }
+        }
+
+        var enBtn = document.getElementById('btnLangEn');
+        var itBtn = document.getElementById('btnLangIt');
+        enBtn.classList.toggle('active', currentLang === 'en');
+        enBtn.setAttribute('aria-pressed', currentLang === 'en' ? 'true' : 'false');
+        itBtn.classList.toggle('active', currentLang === 'it');
+        itBtn.setAttribute('aria-pressed', currentLang === 'it' ? 'true' : 'false');
+
+        renderHarnessTab(currentTab);
+        renderRole(currentRole);
+      }
+
+      function initFilters() {
+        var filterBtns = document.querySelectorAll('.filter-btn');
+        var cards = document.querySelectorAll('#catalogGrid .model-card');
+        for (var i = 0; i < filterBtns.length; i++) {
+          filterBtns[i].addEventListener('click', function (ev) {
+            var tier = ev.currentTarget.getAttribute('data-tier');
+            for (var j = 0; j < filterBtns.length; j++) {
+              filterBtns[j].classList.toggle('active', filterBtns[j] === ev.currentTarget);
+            }
+            for (var k = 0; k < cards.length; k++) {
+              var cardTier = cards[k].getAttribute('data-tier');
+              var show = tier === 'all' || cardTier === tier;
+              cards[k].classList.toggle('hidden', !show);
+            }
+          });
+        }
+      }
+
+      function initCopyButton() {
+        var copyBtn = document.getElementById('copyCodeBtn');
+        copyBtn.addEventListener('click', function () {
+          var text = document.getElementById('harCode').textContent || '';
+          var onSuccess = function () {
+            copyBtn.classList.add('copied');
+            copyBtn.textContent = I18N[currentLang].copied_btn;
+            window.setTimeout(function () {
+              copyBtn.classList.remove('copied');
+              copyBtn.textContent = I18N[currentLang].copy_btn;
+            }, 1800);
+          };
+
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(text).then(onSuccess, function () {
+              fallbackCopy(text, onSuccess);
+            });
+          } else {
+            fallbackCopy(text, onSuccess);
+          }
+        });
+      }
+
+      function fallbackCopy(text, cb) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          cb();
+        } catch (e) {
+          // ignore if clipboard blocked
+        }
+        document.body.removeChild(ta);
+      }
+
+      function init() {
+        var langBtns = document.querySelectorAll('.lang-btn');
+        for (var i = 0; i < langBtns.length; i++) {
+          langBtns[i].addEventListener('click', function (ev) {
+            applyLanguage(ev.currentTarget.getAttribute('data-lang'));
+          });
+        }
+
+        var tabBtns = document.querySelectorAll('.tab-btn');
+        for (var j = 0; j < tabBtns.length; j++) {
+          tabBtns[j].addEventListener('click', function (ev) {
+            renderHarnessTab(ev.currentTarget.getAttribute('data-tab'));
+          });
+        }
+
+        var roleBtns = document.querySelectorAll('.role-btn');
+        for (var k = 0; k < roleBtns.length; k++) {
+          roleBtns[k].addEventListener('click', function (ev) {
+            renderRole(ev.currentTarget.getAttribute('data-role'));
+          });
+        }
+
+        initFilters();
+        initCopyButton();
+
+        var saved = safeGetStorage('magma_landing_lang');
+        if (saved === 'en' || saved === 'it') {
+          applyLanguage(saved);
+        } else if (navigator.language && navigator.language.toLowerCase().indexOf('it') === 0) {
+          applyLanguage('it');
+        } else {
+          applyLanguage('en');
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
