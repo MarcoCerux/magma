@@ -88,6 +88,12 @@ const p2pEnabled = clientConfig.isFeatureEnabled('ff_multi_worker_p2p');
 const updaterEnabled = clientConfig.isFeatureEnabled('ff_signed_release_updater');
 const harnessGatewayEnabled = clientConfig.isFeatureEnabled('ff_agent_harness_gateway');
 const psyCatalogEnabled = clientConfig.isFeatureEnabled('ff_qvac_psy_specialized_catalog');
+const planStudioEnabled = clientConfig.isFeatureEnabled('ff_operator_plan_studio');
+const TOKENS_PER_CU =
+  Number.isFinite(Number(clientConfig.customOverrides?.tokens_per_cu)) &&
+  Number(clientConfig.customOverrides?.tokens_per_cu) > 0
+    ? Number(clientConfig.customOverrides.tokens_per_cu)
+    : 1000;
 const ACCOUNTS = loadRuntimeAccounts(process.env, { wdkEnabled, gaslessEnabled });
 
 const ROLE_ADDRESSES = wdkEnabled
@@ -326,6 +332,7 @@ let currentModelKey = null;
 let totalEpochCuWorked = 0;
 const transcripts = new Map();
 const sessionCuUsage = new Map();
+const sessionPlanMeta = new Map();
 const p2pPool = new P2PWorkerPool();
 let localHeartbeatNonce = 0;
 
@@ -710,6 +717,143 @@ async function initQvac() {
   await ensureModelLoaded(targetModel);
 }
 
+function decodeWorkloadMask(mask) {
+  const m = Number(mask || 0);
+  const workloads = [];
+  if (m & 1) workloads.push('chat');
+  if (m & 2) workloads.push('code');
+  if (m & 4) workloads.push('batch');
+  if (m & 8) workloads.push('lora');
+  return workloads;
+}
+
+function parseCastQuotedString(raw) {
+  const s = String(raw || '').trim();
+  if (s.startsWith('"') && s.endsWith('"')) {
+    try {
+      return JSON.parse(s);
+    } catch {
+      return s.slice(1, -1);
+    }
+  }
+  return s;
+}
+
+function formatSubscriptionPlan({
+  id,
+  networkId,
+  name,
+  priceUsdt,
+  billingPeriodSecs,
+  includedComputeUnits,
+  topUpPricePer1kCu,
+  allowedWorkloadMask,
+  minJobComputeUnits,
+  priorityTier,
+  active,
+}) {
+  const numId = Number(id || 0);
+  if (!Number.isFinite(numId) || numId <= 0) return null;
+  const priceMicro = Number(priceUsdt || 0);
+  const periodSecs = Number(billingPeriodSecs || 0);
+  const includedCu = Number(includedComputeUnits || 0);
+  const topUpMicro = Number(topUpPricePer1kCu || 0);
+  const mask = Number(allowedWorkloadMask || 0);
+  const minJobCu = Number(minJobComputeUnits || 0);
+  const prio = Number(priorityTier || 0);
+  const priceUsdtFloat = priceMicro / 1_000_000;
+  const billingDays = Math.round(periodSecs / 86400);
+  const pricePer1kCu = includedCu > 0 ? Number(((priceUsdtFloat / includedCu) * 1000).toFixed(4)) : 0;
+
+  return {
+    id: numId,
+    network_id: Number(networkId || 1),
+    name: String(name || `Plan #${numId}`),
+    price_usdt_micro: priceMicro,
+    price_usdt: priceUsdtFloat,
+    billing_period_secs: periodSecs,
+    billing_days: billingDays,
+    included_cu: includedCu,
+    topup_price_per_1k_cu_micro: topUpMicro,
+    topup_price_per_1k_cu_usdt: topUpMicro / 1_000_000,
+    price_per_1k_cu_usdt: pricePer1kCu,
+    allowed_workload_mask: mask,
+    allowed_workloads: decodeWorkloadMask(mask),
+    min_job_cu: minJobCu,
+    priority_tier: prio,
+    active: Boolean(active),
+  };
+}
+
+const SUBSCRIPTION_PLAN_ABI =
+  'subscriptionPlans(uint256)(uint256,uint256,string,uint256,uint64,uint64,uint256,uint16,uint64,uint8,bool)';
+
+async function readSubscriptionPlan(planId) {
+  const idNum = Math.floor(Number(planId));
+  if (!Number.isFinite(idNum) || idNum < 1) return null;
+
+  if (wdkEnabled) {
+    const res = await wdkCallContract({
+      rpcUrl: RPC_URL,
+      to: ESCROW_ADDR,
+      abiSignature: SUBSCRIPTION_PLAN_ABI,
+      args: [String(idNum)],
+    });
+    const arr = Array.isArray(res) ? res : [];
+    if (arr.length < 11) return null;
+    return formatSubscriptionPlan({
+      id: arr[0],
+      networkId: arr[1],
+      name: arr[2],
+      priceUsdt: arr[3],
+      billingPeriodSecs: arr[4],
+      includedComputeUnits: arr[5],
+      topUpPricePer1kCu: arr[6],
+      allowedWorkloadMask: arr[7],
+      minJobComputeUnits: arr[8],
+      priorityTier: arr[9],
+      active: arr[10],
+    });
+  }
+
+  const raw = execFileSync(
+    CAST_BIN,
+    ['call', '--rpc-url', RPC_URL, ESCROW_ADDR, SUBSCRIPTION_PLAN_ABI, String(idNum)],
+    { encoding: 'utf8', timeout: 8000 }
+  ).trim();
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 11) return null;
+  const numLine = (idx) => Number((lines[idx] || '0').split(/\s+/)[0] || 0);
+  return formatSubscriptionPlan({
+    id: numLine(0),
+    networkId: numLine(1),
+    name: parseCastQuotedString(lines[2]),
+    priceUsdt: numLine(3),
+    billingPeriodSecs: numLine(4),
+    includedComputeUnits: numLine(5),
+    topUpPricePer1kCu: numLine(6),
+    allowedWorkloadMask: numLine(7),
+    minJobComputeUnits: numLine(8),
+    priorityTier: numLine(9),
+    active: (lines[10] || '').toLowerCase() === 'true',
+  });
+}
+
+async function listSubscriptionPlans() {
+  const nextId = await chainCallUint(ESCROW_ADDR, 'nextPlanId()(uint256)');
+  const maxPlanId = Math.min(Math.max(0, nextId - 1), 50);
+  const plans = [];
+  for (let id = 1; id <= maxPlanId; id += 1) {
+    try {
+      const plan = await readSubscriptionPlan(id);
+      if (plan) plans.push(plan);
+    } catch {
+      // skip unreadable plan slot
+    }
+  }
+  return plans;
+}
+
 async function readSubscriptionPool() {
   if (wdkEnabled) {
     const res = await wdkCallContract({
@@ -933,6 +1077,7 @@ const server = http.createServer(async (req, res) => {
           totalTokens: prePromptTokens,
           workload: parsed.workload,
           modelMult: meta?.mult || 1,
+          tokensPerCu: TOKENS_PER_CU,
         });
         const sseHeaders = buildMagmaTransparencyHeaders({
           modelId: parsed.model,
@@ -1003,6 +1148,7 @@ const server = http.createServer(async (req, res) => {
         totalTokens,
         workload: parsed.workload,
         modelMult: meta?.mult || 1,
+        tokensPerCu: TOKENS_PER_CU,
       });
       const usdtMicroCost = cuUsed * 1000;
       const magmaHeaders = buildMagmaTransparencyHeaders({
@@ -1106,10 +1252,108 @@ const server = http.createServer(async (req, res) => {
         multi_worker_p2p: p2pEnabled,
         signed_release_updater: updaterEnabled,
         agent_harness_gateway: harnessGatewayEnabled,
+        operator_plan_studio: planStudioEnabled,
+        tokens_per_cu: TOKENS_PER_CU,
         peers_healthy: peersHealthy,
         explorer_url: EXPLORER_URL,
         role_separated_surfaces: clientConfig.isFeatureEnabled('ff_role_separated_surfaces'),
       });
+    }
+
+    if (req.method === 'GET' && pathname === '/plans') {
+      const plans = await listSubscriptionPlans();
+      return sendJson(res, 200, {
+        ok: true,
+        tokens_per_cu: TOKENS_PER_CU,
+        operator_plan_studio: planStudioEnabled,
+        plans,
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/plans/create') {
+      if (!planStudioEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_operator_plan_studio' });
+      }
+      const {
+        name,
+        price_usdt,
+        billing_days = 30,
+        included_cu,
+        topup_price_per_1k_cu = 1.2,
+        allowed_workload_mask = 3,
+        min_job_cu = 0,
+        priority_tier = 1,
+      } = JSON.parse((await readBody(req)) || '{}');
+
+      const cleanName = String(name || '').trim();
+      const priceNum = Number(price_usdt);
+      const daysNum = Number(billing_days);
+      const cuNum = Number(included_cu);
+      const topUpNum = Number(topup_price_per_1k_cu);
+      const maskNum = Number(allowed_workload_mask);
+      const minJobCuNum = Number(min_job_cu);
+      const prioNum = Number(priority_tier);
+
+      if (!cleanName || cleanName.length > 64) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid plan name (must be 1..64 characters).' });
+      }
+      if (!Number.isFinite(priceNum) || priceNum <= 0) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid price_usdt (must be > 0).' });
+      }
+      if (!Number.isFinite(daysNum) || daysNum < 1 || daysNum > 365) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid billing_days (must be between 1 and 365).' });
+      }
+      if (!Number.isFinite(cuNum) || cuNum <= 0) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid included_cu (must be > 0).' });
+      }
+      if (!Number.isFinite(maskNum) || maskNum <= 0) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid allowed_workload_mask (must be > 0).' });
+      }
+
+      const priceMicro = Math.round(priceNum * 1_000_000);
+      const periodSecs = Math.round(daysNum * 86400);
+      const includedCuInt = Math.round(cuNum);
+      const topUpMicro = Number.isFinite(topUpNum) ? Math.max(0, Math.round(topUpNum * 1_000_000)) : 0;
+      const maskInt = Math.round(maskNum);
+      const minJobCuInt = Number.isFinite(minJobCuNum) ? Math.max(0, Math.round(minJobCuNum)) : 0;
+      const prioInt = Number.isFinite(prioNum) ? Math.max(0, Math.min(3, Math.round(prioNum))) : 1;
+
+      const tx = await chainSend(
+        'operator',
+        ESCROW_ADDR,
+        'createSubscriptionPlan(uint256,string,uint256,uint64,uint64,uint256,uint16,uint64,uint8)',
+        [
+          '1',
+          cleanName,
+          String(priceMicro),
+          String(periodSecs),
+          String(includedCuInt),
+          String(topUpMicro),
+          String(maskInt),
+          String(minJobCuInt),
+          String(prioInt),
+        ]
+      );
+      const plans = await listSubscriptionPlans();
+      return sendJson(res, 200, { ok: true, tx, plans });
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/plans/toggle') {
+      if (!planStudioEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_operator_plan_studio' });
+      }
+      const { plan_id, active } = JSON.parse((await readBody(req)) || '{}');
+      const planIdNum = Math.floor(Number(plan_id));
+      if (!Number.isFinite(planIdNum) || planIdNum < 1) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid plan_id (must be >= 1).' });
+      }
+      const nextActive = Boolean(active);
+      const tx = await chainSend('operator', ESCROW_ADDR, 'setSubscriptionPlanActive(uint256,bool)', [
+        String(planIdNum),
+        nextActive,
+      ]);
+      const plans = await listSubscriptionPlans();
+      return sendJson(res, 200, { ok: true, plan_id: planIdNum, active: nextActive, tx, plans });
     }
 
     if (req.method === 'GET' && pathname === '/updater/status') {
@@ -1310,13 +1554,54 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && pathname === '/subscribe') {
-      await chainSend('client', USDT_ADDR, 'approve(address,uint256)', [ESCROW_ADDR, '10000000']);
-      const tx_subscribe = await chainSend('client', ESCROW_ADDR, 'subscribe(uint256)', ['1']);
-      return sendJson(res, 200, { ok: true, tx_subscribe });
+      const { plan_id = 1 } = JSON.parse((await readBody(req)) || '{}');
+      const planIdNum = Math.floor(Number(plan_id || 1));
+      const plan = await readSubscriptionPlan(planIdNum);
+      if (!plan || !plan.active) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: `Subscription plan #${planIdNum} not found or inactive on-chain.`,
+        });
+      }
+      const tx_approve = await chainSend('client', USDT_ADDR, 'approve(address,uint256)', [
+        ESCROW_ADDR,
+        String(plan.price_usdt_micro),
+      ]);
+      const tx_subscribe = await chainSend('client', ESCROW_ADDR, 'subscribe(uint256)', [String(plan.id)]);
+      return sendJson(res, 200, {
+        ok: true,
+        plan_id: plan.id,
+        plan_name: plan.name,
+        price_usdt_micro: plan.price_usdt_micro,
+        included_cu: plan.included_cu,
+        tx_approve,
+        tx_subscribe,
+      });
     }
 
     if (req.method === 'POST' && pathname === '/session/open') {
-      const { model = 'QWEN3_8B_INST_Q4_K_M', reward_usdt = 10000000 } = JSON.parse((await readBody(req)) || '{}');
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const model = body.model_id || body.model || 'GEMMA4_4B_MULTIMODAL_Q4_K_M';
+      const planIdNum = Math.floor(Number(body.plan_id || 1));
+      const fallbackBudget = Number.isFinite(Number(body.reward_usdt)) && Number(body.reward_usdt) > 0
+        ? Math.round(Number(body.reward_usdt))
+        : 10000000;
+
+      let plan = null;
+      try {
+        plan = await readSubscriptionPlan(planIdNum);
+      } catch {
+        plan = null;
+      }
+      const effectivePlan = plan && plan.id > 0
+        ? plan
+        : {
+            id: planIdNum >= 1 ? planIdNum : 1,
+            name: 'Starter',
+            price_usdt_micro: fallbackBudget,
+            included_cu: 10000,
+          };
+
       const w = readGpuPassport();
       if (clientConfig.isFeatureEnabled('ff_anti_model_downgrade') && !w.eligible_models.includes(model)) {
         return sendJson(res, 503, {
@@ -1325,25 +1610,35 @@ const server = http.createServer(async (req, res) => {
           reason: 'Nessun worker idoneo per il modello richiesto (downgrade vietato)',
         });
       }
-      const targetLoadModel = QVAC_PRESETS[model] ? model : 'QWEN3_8B_INST_Q4_K_M';
+      const targetLoadModel = QVAC_PRESETS[model] ? model : 'GEMMA4_4B_MULTIMODAL_Q4_K_M';
       await ensureModelLoaded(targetLoadModel);
 
       const taskId = await chainCallUint(ESCROW_ADDR, 'nextTaskId()(uint256)');
-      const specHash = chainKeccak(`magma:console:${model}:${Date.now()}`);
+      const specHash = chainKeccak(`magma:console:${model}:plan:${effectivePlan.id}:${Date.now()}`);
       const tx_dispatch = await chainSend(
         'operator',
         ESCROW_ADDR,
         'dispatchSubscriptionTask(uint256,bytes32,uint256,uint64)',
-        ['1', specHash, String(reward_usdt), '3600']
+        ['1', specHash, String(effectivePlan.price_usdt_micro), '3600']
       );
       const tx_claim = await chainSend('worker', ESCROW_ADDR, 'claimTask(uint256)', [String(taskId)]);
       const sessionKey = String(taskId);
       transcripts.set(sessionKey, '');
       sessionCuUsage.set(sessionKey, { consumedCu: 0, totalTokens: 0 });
+      sessionPlanMeta.set(sessionKey, {
+        maxCu: effectivePlan.included_cu,
+        maxBudgetMicro: effectivePlan.price_usdt_micro,
+        planId: effectivePlan.id,
+        planName: effectivePlan.name,
+      });
       return sendJson(res, 200, {
         ok: true,
         task_id: taskId,
         model,
+        plan_id: effectivePlan.id,
+        plan_name: effectivePlan.name,
+        included_cu: effectivePlan.included_cu,
+        price_usdt_micro: effectivePlan.price_usdt_micro,
         worker: w.worker,
         worker_endpoint: w.endpoint,
         gpu: w.gpu,
@@ -1419,18 +1714,27 @@ const server = http.createServer(async (req, res) => {
         totalTokens: total_tokens,
         workload,
         modelMult: meta?.mult || 1,
+        tokensPerCu: TOKENS_PER_CU,
       });
 
       const sessionKey = String(task_id);
       const prev = transcripts.get(sessionKey) || '';
       transcripts.set(sessionKey, `${prev}U:${prompt}\nA:${content}\n`);
 
+      const planMeta = sessionPlanMeta.get(sessionKey) || {
+        maxCu: 10000,
+        maxBudgetMicro: 10000000,
+        planId: 1,
+        planName: 'Starter',
+      };
+      const sessionMaxCu = Math.max(1, Number(planMeta.maxCu || 10000));
+
       const usage = sessionCuUsage.get(sessionKey) || { consumedCu: 0, totalTokens: 0 };
       usage.consumedCu += cu_cost;
       usage.totalTokens += total_tokens;
       sessionCuUsage.set(sessionKey, usage);
       const session_consumed_cu = usage.consumedCu;
-      const session_remaining_cu = Math.max(0, 10000 - session_consumed_cu);
+      const session_remaining_cu = Math.max(0, sessionMaxCu - session_consumed_cu);
 
       const gpu_temp_c = readGpuPassport().temp_c;
 
@@ -1442,6 +1746,8 @@ const server = http.createServer(async (req, res) => {
         completion_tokens: ct,
         total_tokens,
         cu_cost,
+        tokens_per_cu: TOKENS_PER_CU,
+        session_max_cu: sessionMaxCu,
         session_consumed_cu,
         session_remaining_cu,
         elapsed_ms,
@@ -1460,12 +1766,22 @@ const server = http.createServer(async (req, res) => {
 
       // Metering CU autoritativo lato server (ignora qualsiasi consumed_cu inviato dal browser)
       const usage = sessionCuUsage.get(sessionKey);
+      const planMeta = sessionPlanMeta.get(sessionKey) || {
+        maxCu: 10000,
+        maxBudgetMicro: 10000000,
+        planId: 1,
+        planName: 'Starter',
+      };
+      const maxCu = Math.max(1, Number(planMeta.maxCu || 10000));
+      const maxBudgetMicro = Math.max(1, Number(planMeta.maxBudgetMicro || 10000000));
+
       const authoritativeCu = usage ? usage.consumedCu : 0;
-      const cuUsed = Math.max(10, Math.min(10000, Math.round(authoritativeCu)));
+      const cuUsed = Math.max(1, Math.min(maxCu, Math.round(authoritativeCu)));
 
       const proRataEnabled = clientConfig.isFeatureEnabled('ff_pro_rata_cu_settlement');
-      // Pro-rata esatto sulle Compute Units: 10.00 mUSDt / 10.000 CU = 1.000 micro-USDt per CU
-      const settledMicroUsdt = proRataEnabled ? cuUsed * 1000 : 10000000;
+      // Pro-rata dinamico sul listino attivo: (maxBudgetMicro * cuUsed) / maxCu, clamped [1, maxBudgetMicro]
+      const proRataMicro = Math.max(1, Math.min(maxBudgetMicro, Math.round((maxBudgetMicro * cuUsed) / maxCu)));
+      const settledMicroUsdt = proRataEnabled ? proRataMicro : maxBudgetMicro;
 
       const tx_submit = await chainSend('worker', ESCROW_ADDR, 'submitResult(uint256,bytes32)', [
         String(task_id),
@@ -1488,11 +1804,16 @@ const server = http.createServer(async (req, res) => {
       totalEpochCuWorked += cuUsed;
       transcripts.delete(sessionKey);
       sessionCuUsage.delete(sessionKey);
+      sessionPlanMeta.delete(sessionKey);
 
       return sendJson(res, 200, {
         settled: true,
         task_id,
+        plan_id: planMeta.planId,
+        plan_name: planMeta.planName,
         consumed_cu: cuUsed,
+        max_cu: maxCu,
+        max_budget_micro: maxBudgetMicro,
         pro_rata_micro_usdt: settledMicroUsdt,
         settlement_mode: proRataEnabled ? 'pro_rata' : 'full',
         result_hash,

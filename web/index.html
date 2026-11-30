@@ -140,11 +140,39 @@
     .sub-pill.active-fast { background: var(--teal-soft); color: var(--teal); }
     .sub-pill.active-deep { background: var(--magma-soft); color: #ff8a65; }
 
-    select, input[type="text"] {
+    select, input[type="text"], input[type="number"] {
       background: var(--bg); border: 1px solid var(--border); color: var(--text);
       border-radius: 8px; padding: 8px 11px; font-family: var(--sans); font-size: 13px; outline: none;
     }
     select:focus, input:focus { border-color: var(--magma); }
+
+    .plan-form-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    }
+    .plan-field { display: flex; flex-direction: column; gap: 5px; }
+    .plan-field label {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); font-weight: 600;
+    }
+    .plan-workloads {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    }
+    .plan-workloads label {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text); cursor: pointer;
+    }
+    .plan-preview-bar {
+      padding: 10px 14px; border-radius: 8px;
+      background: rgba(0, 196, 167, 0.08); border: 1px solid rgba(0, 196, 167, 0.35);
+      font-family: var(--mono); font-size: 12px; color: #b2f5ea;
+    }
+    .plan-status-box {
+      font-family: var(--mono); font-size: 12px; color: var(--text-muted);
+      padding: 8px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border);
+      display: none; word-break: break-all;
+    }
+    @media (max-width: 980px) {
+      .plan-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
 
     .btn {
       padding: 8px 13px; border-radius: 8px; border: 1px solid transparent;
@@ -287,6 +315,7 @@
                 <option value="chat">💬 Chat (1x CU)</option>
                 <option value="code">💻 Coding Agent (5x CU)</option>
               </select>
+              <select id="planSelect" onchange="onPlanChange()" title="On-Chain Plan"></select>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button id="btnBuyPass" class="btn btn-ghost" onclick="buyMagmaPass()">
@@ -328,7 +357,7 @@
           <div class="panel-header"><span class="panel-title" data-i18n="panel_session">Sessione &amp; Cottimo Kaizen</span></div>
           <div class="side-body">
             <div class="stat-box">
-              <div class="stat-label" data-i18n="quota_label">Quota Abbonamento (Starter 10 mUSDt)</div>
+              <div class="stat-label" id="quotaLabel" data-i18n="quota_label">Quota Abbonamento (Starter 10 mUSDt)</div>
               <div class="stat-value teal" id="cuValue">10,000 CU</div>
               <div class="bar-track"><div id="cuBar" class="bar-fill" style="width:100%"></div></div>
               <div class="stat-sub" id="cuSub">0 CU • 0 QVAC</div>
@@ -524,6 +553,84 @@
 
       <div class="panel">
         <div class="panel-header">
+          <span class="panel-title" data-i18n="plan_studio_title">📋 Operator Plan Studio — Listini &amp; Quote CU On-Chain</span>
+          <button class="btn btn-ghost" onclick="loadPlans()" data-i18n="plan_btn_refresh">↻ Aggiorna Listini</button>
+        </div>
+        <div class="side-body">
+          <div class="plan-form-grid">
+            <div class="plan-field">
+              <label for="planNameInput" data-i18n="plan_lbl_name">Nome Piano</label>
+              <input id="planNameInput" type="text" maxlength="64" placeholder="MedPsy Clinic 49$" oninput="updatePlanPreview()" />
+            </div>
+            <div class="plan-field">
+              <label for="planPriceInput" data-i18n="plan_lbl_price">Prezzo (USDt)</label>
+              <input id="planPriceInput" type="number" min="0.1" step="0.5" value="10" oninput="updatePlanPreview()" />
+            </div>
+            <div class="plan-field">
+              <label for="planDaysInput" data-i18n="plan_lbl_days">Durata (giorni)</label>
+              <input id="planDaysInput" type="number" min="1" max="365" step="1" value="30" oninput="updatePlanPreview()" />
+            </div>
+            <div class="plan-field">
+              <label for="planCuInput" data-i18n="plan_lbl_cu">CU Incluse</label>
+              <input id="planCuInput" type="number" min="1" step="500" value="10000" oninput="updatePlanPreview()" />
+            </div>
+            <div class="plan-field">
+              <label for="planTopUpInput" data-i18n="plan_lbl_topup">Top-Up USDt / 1k CU</label>
+              <input id="planTopUpInput" type="number" min="0" step="0.1" value="1.20" oninput="updatePlanPreview()" />
+            </div>
+            <div class="plan-field">
+              <label for="planMinCuInput" data-i18n="plan_lbl_mincu">Min CU / Job</label>
+              <input id="planMinCuInput" type="number" min="0" step="10" value="0" oninput="updatePlanPreview()" />
+            </div>
+            <div class="plan-field">
+              <label for="planPrioritySelect" data-i18n="plan_lbl_priority">Priorità</label>
+              <select id="planPrioritySelect">
+                <option value="0" data-i18n="plan_prio_0">Standard (0)</option>
+                <option value="1" selected data-i18n="plan_prio_1">Priority (1)</option>
+                <option value="2" data-i18n="plan_prio_2">Dedicated (2)</option>
+              </select>
+            </div>
+            <div class="plan-field">
+              <label data-i18n="plan_lbl_workloads">Workload Ammessi</label>
+              <div class="plan-workloads">
+                <label><input id="wlChat" type="checkbox" checked onchange="updatePlanPreview()" /> Chat</label>
+                <label><input id="wlCode" type="checkbox" checked onchange="updatePlanPreview()" /> Code</label>
+                <label><input id="wlBatch" type="checkbox" onchange="updatePlanPreview()" /> Batch</label>
+                <label><input id="wlLora" type="checkbox" onchange="updatePlanPreview()" /> LoRA</label>
+              </div>
+            </div>
+          </div>
+
+          <div id="planPreviewBar" class="plan-preview-bar">—</div>
+
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <button id="btnCreatePlan" class="btn btn-magma" onclick="createOperatorPlan()" data-i18n="plan_btn_create">+ Pubblica Listino On-Chain</button>
+            <div id="planStudioStatus" class="plan-status-box"></div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="plan_th_id">ID</th>
+              <th data-i18n="plan_th_name">Nome Piano</th>
+              <th data-i18n="plan_th_price">Prezzo USDt</th>
+              <th data-i18n="plan_th_days">Durata</th>
+              <th data-i18n="plan_th_cu">CU Incluse</th>
+              <th data-i18n="plan_th_topup">Top-Up / 1k CU</th>
+              <th data-i18n="plan_th_workloads">Workload</th>
+              <th data-i18n="plan_th_status">Stato</th>
+              <th data-i18n="plan_th_action">Azione</th>
+            </tr>
+          </thead>
+          <tbody id="operatorPlansBody">
+            <tr><td colspan="9" style="color:var(--text-muted)" data-i18n="plan_loading">Caricamento listini on-chain...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
           <span class="panel-title" data-i18n="p2p_mesh_title">🌐 P2P Worker Mesh &amp; Anti-Sybil Spot-Check</span>
           <button class="btn btn-ghost" onclick="refreshP2PPeers()" data-i18n="btn_refresh">↻ Aggiorna Saldi</button>
         </div>
@@ -636,6 +743,11 @@
     let activeTaskId = null;
     let activeModelMultiplier = 4;
     let thinkingEnabled = false;
+    let plansCatalog = [];
+    let selectedPlanId = 1;
+    let planMaxCu = 10000;
+    let planPriceMicro = 10000000;
+    let currentTokensPerCu = 1000;
     let remainingCu = 10000;
     let consumedCu = 0;
     let totalTokens = 0;
@@ -710,6 +822,9 @@
       applyTranslations();
       applySurfaceLayout();
       renderModelSelect();
+      renderPlanSelect();
+      renderOperatorPlans();
+      updatePlanPreview();
       updateCuUi();
       pollTelemetry();
       refreshBalances();
@@ -722,6 +837,7 @@
         // Don't overwrite dynamic states that have already changed
         if (el.id === 'activeTaskLabel' && activeTaskId) return;
         if (el.id === 'activeWorkerLabel' && activeTaskId) return;
+        if (el.id === 'quotaLabel' && plansCatalog.length > 0) return;
         if (el.id === 'statusNet' && !el.textContent.includes('...')) return;
         if (el.id === 'hitlDecisionBanner' && el.getAttribute('data-hitl-default') !== '1') return;
         if (el.classList.contains('msg') && document.querySelectorAll('#chatMessages .msg').length > 1) return;
@@ -794,7 +910,7 @@
       };
       document.getElementById('topbarTitle').textContent = titles[id] || t('title_chat');
       if (cachedWalletInfo) renderNetworkWalletPill(cachedWalletInfo);
-      if (id === 'network') { refreshBalances(); refreshP2PPeers(); }
+      if (id === 'network') { refreshBalances(); loadPlans(); refreshP2PPeers(); }
       if (id === 'stake') refreshStakeInfo();
     }
 
@@ -954,11 +1070,340 @@
       } catch {}
     }
 
+    function getSelectedPlan() {
+      return (
+        plansCatalog.find((p) => Number(p.id) === Number(selectedPlanId)) ||
+        plansCatalog.find((p) => p.active) ||
+        plansCatalog[0] ||
+        null
+      );
+    }
+
+    function updateSelectedPlanUi() {
+      const plan = getSelectedPlan();
+      const loc = currentLang === 'it' ? 'it-IT' : 'en-US';
+      const btnBuy = document.getElementById('btnBuyPass');
+      const quotaLbl = document.getElementById('quotaLabel');
+      if (plan) {
+        planMaxCu = Math.max(1, Number(plan.included_cu || 10000));
+        planPriceMicro = Math.max(1, Number(plan.price_usdt_micro || 10000000));
+        if (!activeTaskId) {
+          remainingCu = planMaxCu;
+        }
+        if (btnBuy && !btnBuy.disabled) {
+          btnBuy.textContent = tf('btn_buy_plan_fmt', {
+            price: Number(plan.price_usdt || 0).toFixed(2),
+            days: plan.billing_days || 30,
+          });
+        }
+        if (quotaLbl) {
+          quotaLbl.textContent = tf('quota_plan_fmt', {
+            name: plan.name,
+            price: Number(plan.price_usdt || 0).toFixed(2),
+            cu: planMaxCu.toLocaleString(loc),
+          });
+        }
+      } else {
+        if (btnBuy && !btnBuy.disabled) btnBuy.textContent = t('btn_buy_pass');
+        if (quotaLbl) quotaLbl.textContent = t('quota_label');
+      }
+      updateCuUi();
+    }
+
+    function renderPlanSelect() {
+      const sel = document.getElementById('planSelect');
+      if (!sel) return;
+      const activePlans = plansCatalog.filter((p) => p.active);
+      const loc = currentLang === 'it' ? 'it-IT' : 'en-US';
+      const prevVal = Number(sel.value || selectedPlanId || 1);
+
+      while (sel.firstChild) sel.removeChild(sel.firstChild);
+      if (activePlans.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '1';
+        opt.textContent = t('plan_select_fallback');
+        sel.appendChild(opt);
+        selectedPlanId = 1;
+        updateSelectedPlanUi();
+        return;
+      }
+
+      let matched = false;
+      for (const p of activePlans) {
+        const opt = document.createElement('option');
+        opt.value = String(p.id);
+        const daysUnit = currentLang === 'it' ? 'gg' : 'd';
+        opt.textContent = `#${p.id} ${p.name} — ${Number(p.price_usdt || 0).toFixed(2)} mUSDt • ${Number(p.included_cu || 0).toLocaleString(loc)} CU (${p.billing_days || 30}${daysUnit})`;
+        if (Number(p.id) === prevVal) {
+          opt.selected = true;
+          matched = true;
+        }
+        sel.appendChild(opt);
+      }
+      if (!matched) {
+        sel.options[0].selected = true;
+      }
+      selectedPlanId = Number(sel.value || activePlans[0].id || 1);
+      updateSelectedPlanUi();
+    }
+
+    function onPlanChange() {
+      const sel = document.getElementById('planSelect');
+      if (!sel) return;
+      selectedPlanId = Number(sel.value || 1);
+      updateSelectedPlanUi();
+    }
+
+    function setPlanStudioStatus(message, txHash = '', isError = false) {
+      const box = document.getElementById('planStudioStatus');
+      if (!box) return;
+      while (box.firstChild) box.removeChild(box.firstChild);
+      if (!message) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      box.style.borderColor = isError ? 'rgba(255,77,109,0.5)' : 'rgba(0,196,167,0.45)';
+      box.style.color = isError ? '#ffb3c1' : '#b2f5ea';
+
+      const msgSpan = document.createElement('span');
+      msgSpan.textContent = message;
+      box.appendChild(msgSpan);
+
+      const isTx = typeof txHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(txHash);
+      if (isTx) {
+        const sep = document.createTextNode(' • TX: ');
+        box.appendChild(sep);
+        if (explorerUrl && /^https?:\/\//i.test(explorerUrl)) {
+          const link = document.createElement('a');
+          link.href = `${explorerUrl}/tx/${txHash}`;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.style.color = 'var(--magma)';
+          link.style.textDecoration = 'underline';
+          link.textContent = `${txHash.slice(0, 12)}...${txHash.slice(-6)}`;
+          box.appendChild(link);
+        } else {
+          const txSpan = document.createElement('span');
+          txSpan.textContent = `${txHash.slice(0, 12)}...${txHash.slice(-6)}`;
+          box.appendChild(txSpan);
+        }
+      }
+    }
+
+    function updatePlanPreview() {
+      const bar = document.getElementById('planPreviewBar');
+      if (!bar) return;
+      const price = Number(document.getElementById('planPriceInput')?.value || 0);
+      const cu = Number(document.getElementById('planCuInput')?.value || 0);
+      const tokPerCu = Math.max(1, Number(currentTokensPerCu || 1000));
+      const loc = currentLang === 'it' ? 'it-IT' : 'en-US';
+      if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(cu) || cu <= 0) {
+        bar.textContent = t('plan_preview_invalid');
+        return;
+      }
+      const costPer1k = ((price / cu) * 1000).toFixed(4);
+      const cuPerAvgClassMChat = Math.max(1, Math.ceil((500 * 4) / tokPerCu));
+      const approxChats = Math.floor(cu / cuPerAvgClassMChat);
+      bar.textContent = tf('plan_preview_fmt', {
+        costPer1k,
+        approxChats: approxChats.toLocaleString(loc),
+        tokensPerCu: tokPerCu.toLocaleString(loc),
+      });
+    }
+
+    function renderOperatorPlans() {
+      const body = document.getElementById('operatorPlansBody');
+      if (!body) return;
+      const loc = currentLang === 'it' ? 'it-IT' : 'en-US';
+      while (body.firstChild) body.removeChild(body.firstChild);
+
+      if (!plansCatalog.length) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 9;
+        td.style.color = 'var(--text-muted)';
+        td.textContent = t('plan_empty');
+        tr.appendChild(td);
+        body.appendChild(tr);
+        return;
+      }
+
+      const daysUnit = currentLang === 'it' ? 'gg' : 'd';
+      for (const p of plansCatalog) {
+        const tr = document.createElement('tr');
+
+        const tdId = document.createElement('td');
+        tdId.className = 'mono';
+        tdId.textContent = `#${p.id}`;
+        tr.appendChild(tdId);
+
+        const tdName = document.createElement('td');
+        const strongName = document.createElement('strong');
+        strongName.textContent = String(p.name || '');
+        tdName.appendChild(strongName);
+        tr.appendChild(tdName);
+
+        const tdPrice = document.createElement('td');
+        tdPrice.className = 'mono';
+        tdPrice.textContent = `${Number(p.price_usdt || 0).toFixed(2)} USDt`;
+        tr.appendChild(tdPrice);
+
+        const tdDays = document.createElement('td');
+        tdDays.className = 'mono';
+        tdDays.textContent = `${p.billing_days || 30}${daysUnit}`;
+        tr.appendChild(tdDays);
+
+        const tdCu = document.createElement('td');
+        tdCu.className = 'mono';
+        tdCu.textContent = `${Number(p.included_cu || 0).toLocaleString(loc)} CU`;
+        tr.appendChild(tdCu);
+
+        const tdTopUp = document.createElement('td');
+        tdTopUp.className = 'mono';
+        tdTopUp.textContent = p.topup_price_per_1k_cu_usdt > 0
+          ? `${Number(p.topup_price_per_1k_cu_usdt).toFixed(2)} USDt`
+          : '—';
+        tr.appendChild(tdTopUp);
+
+        const tdWl = document.createElement('td');
+        tdWl.className = 'mono';
+        tdWl.style.fontSize = '11.5px';
+        tdWl.textContent = Array.isArray(p.allowed_workloads) && p.allowed_workloads.length
+          ? p.allowed_workloads.join(', ')
+          : String(p.allowed_workload_mask || 0);
+        tr.appendChild(tdWl);
+
+        const tdStatus = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = p.active ? 'pill teal' : 'pill magma';
+        badge.style.fontSize = '11px';
+        badge.textContent = p.active ? t('plan_status_active') : t('plan_status_paused');
+        tdStatus.appendChild(badge);
+        tr.appendChild(tdStatus);
+
+        const tdAct = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-ghost';
+        btn.style.padding = '5px 10px';
+        btn.style.fontSize = '11.5px';
+        btn.textContent = p.active ? t('plan_btn_pause') : t('plan_btn_resume');
+        btn.addEventListener('click', () => toggleOperatorPlan(p.id, !p.active));
+        tdAct.appendChild(btn);
+        tr.appendChild(tdAct);
+
+        body.appendChild(tr);
+      }
+    }
+
+    async function loadPlans() {
+      try {
+        const res = await apiFetch('/plans');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.ok) return;
+        plansCatalog = Array.isArray(data.plans) ? data.plans : [];
+        if (Number(data.tokens_per_cu) > 0) {
+          currentTokensPerCu = Number(data.tokens_per_cu);
+        }
+        renderPlanSelect();
+        renderOperatorPlans();
+        updatePlanPreview();
+      } catch {}
+    }
+
+    async function createOperatorPlan() {
+      const btn = document.getElementById('btnCreatePlan');
+      const name = String(document.getElementById('planNameInput')?.value || '').trim();
+      const price_usdt = Number(document.getElementById('planPriceInput')?.value || 0);
+      const billing_days = Number(document.getElementById('planDaysInput')?.value || 30);
+      const included_cu = Number(document.getElementById('planCuInput')?.value || 0);
+      const topup_price_per_1k_cu = Number(document.getElementById('planTopUpInput')?.value || 0);
+      const min_job_cu = Number(document.getElementById('planMinCuInput')?.value || 0);
+      const priority_tier = Number(document.getElementById('planPrioritySelect')?.value || 1);
+
+      let mask = 0;
+      if (document.getElementById('wlChat')?.checked) mask |= 1;
+      if (document.getElementById('wlCode')?.checked) mask |= 2;
+      if (document.getElementById('wlBatch')?.checked) mask |= 4;
+      if (document.getElementById('wlLora')?.checked) mask |= 8;
+
+      if (!name || price_usdt <= 0 || included_cu <= 0 || mask <= 0) {
+        setPlanStudioStatus(t('plan_err_validation'), '', true);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = t('plan_btn_creating');
+      setPlanStudioStatus(t('plan_status_submitting'), '', false);
+      try {
+        const res = await apiFetch('/operator/plans/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name,
+            price_usdt,
+            billing_days,
+            included_cu,
+            topup_price_per_1k_cu,
+            allowed_workload_mask: mask,
+            min_job_cu,
+            priority_tier,
+          }),
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) {
+          setPlanStudioStatus(d.error || 'Create plan failed', '', true);
+          return;
+        }
+        plansCatalog = Array.isArray(d.plans) ? d.plans : plansCatalog;
+        renderPlanSelect();
+        renderOperatorPlans();
+        document.getElementById('planNameInput').value = '';
+        setPlanStudioStatus(tf('plan_created_ok', { name }), d.tx || '', false);
+      } catch (err) {
+        setPlanStudioStatus(err.message || 'Create plan error', '', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = t('plan_btn_create');
+      }
+    }
+
+    async function toggleOperatorPlan(planId, nextActive) {
+      setPlanStudioStatus(t('plan_status_toggling'), '', false);
+      try {
+        const res = await apiFetch('/operator/plans/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan_id: planId, active: Boolean(nextActive) }),
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) {
+          setPlanStudioStatus(d.error || 'Toggle plan failed', '', true);
+          return;
+        }
+        plansCatalog = Array.isArray(d.plans) ? d.plans : plansCatalog;
+        renderPlanSelect();
+        renderOperatorPlans();
+        setPlanStudioStatus(
+          tf('plan_toggled_ok', {
+            id: planId,
+            status: nextActive ? t('plan_status_active') : t('plan_status_paused'),
+          }),
+          d.tx || '',
+          false
+        );
+      } catch (err) {
+        setPlanStudioStatus(err.message || 'Toggle error', '', true);
+      }
+    }
+
     function updateCuUi() {
       const loc = currentLang === 'it' ? 'it-IT' : 'en-US';
-      const pct = Math.max(0, Math.min(100, (remainingCu / 10000) * 100));
+      const maxCu = Math.max(1, Number(planMaxCu || 10000));
+      const pct = Math.max(0, Math.min(100, (remainingCu / maxCu) * 100));
       document.getElementById('cuValue').textContent = remainingCu.toLocaleString(loc) + ' CU';
-      document.getElementById('topCuPill').textContent = `CU: ${remainingCu.toLocaleString(loc)} / ${(10000).toLocaleString(loc)}`;
+      document.getElementById('topCuPill').textContent = `CU: ${remainingCu.toLocaleString(loc)} / ${maxCu.toLocaleString(loc)}`;
       document.getElementById('cuBar').style.width = pct + '%';
       document.getElementById('cuSub').textContent = tf('cu_sub_fmt', {
         consumed: consumedCu.toLocaleString(loc),
@@ -968,20 +1413,31 @@
 
     async function buyMagmaPass() {
       const btn = document.getElementById('btnBuyPass');
+      const plan = getSelectedPlan();
+      const targetPlanId = plan ? Number(plan.id) : Number(selectedPlanId || 1);
       btn.disabled = true;
       btn.textContent = t('btn_buying_pass');
       try {
-        const subRes = await apiFetch('/subscribe', { method: 'POST' });
+        const subRes = await apiFetch('/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan_id: targetPlanId }),
+        });
         const subData = await subRes.json();
         if (!subRes.ok || !subData.ok) throw new Error(subData.error || 'Subscribe failed');
-        logTx('subscribe(10 mUSDt)', subData.tx_subscribe);
-        appendMsg('system', t('msg_pass_bought'));
+        const paidLabel = fmtUsdt(subData.price_usdt_micro || planPriceMicro);
+        logTx(`subscribe(#${subData.plan_id || targetPlanId} • ${paidLabel})`, subData.tx_subscribe);
+        appendMsg('system', tf('msg_plan_bought_fmt', {
+          name: subData.plan_name || (plan ? plan.name : `#${targetPlanId}`),
+          price: paidLabel,
+          cu: Number(subData.included_cu || planMaxCu).toLocaleString(currentLang === 'it' ? 'it-IT' : 'en-US'),
+        }));
         await refreshBalances();
       } catch (err) {
         appendMsg('error', `${t('err_prefix')} ${err.message}`);
       } finally {
         btn.disabled = false;
-        btn.textContent = t('btn_buy_pass');
+        updateSelectedPlanUi();
       }
     }
 
@@ -989,6 +1445,8 @@
       const modelId = document.getElementById('modelSelect').value;
       const modelMeta = modelCatalog.find(x => x.id === modelId);
       const mLabel = modelName(modelMeta, modelId);
+      const plan = getSelectedPlan();
+      const targetPlanId = plan ? Number(plan.id) : Number(selectedPlanId || 1);
       const btnOpen = document.getElementById('btnOpenSession');
       btnOpen.disabled = true;
       btnOpen.textContent = t('btn_opening');
@@ -1011,14 +1469,16 @@
         const openRes = await apiFetch('/session/open', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: modelId, reward_usdt: 10000000 })
+          body: JSON.stringify({ model: modelId, model_id: modelId, plan_id: targetPlanId })
         });
         const openData = await openRes.json();
         if (!openRes.ok || !openData.ok) throw new Error(openData.reason || openData.error);
 
         activeTaskId = openData.task_id;
         activeModelMultiplier = modelMeta ? modelMeta.mult : 1;
-        remainingCu = 10000;
+        planMaxCu = Math.max(1, Number(openData.included_cu || planMaxCu || 10000));
+        planPriceMicro = Math.max(1, Number(openData.price_usdt_micro || planPriceMicro || 10000000));
+        remainingCu = planMaxCu;
         consumedCu = 0;
         totalTokens = 0;
         updateCuUi();
@@ -1134,10 +1594,14 @@
                 thinkDetails.querySelector('summary').textContent = t('think_done');
               }
               const tok = Number(ev.total_tokens || 1);
+              const tokPerCu = Number(ev.tokens_per_cu || currentTokensPerCu || 1000);
               const cuCost = (typeof ev.cu_cost === 'number' && Number.isFinite(ev.cu_cost))
                 ? ev.cu_cost
-                : (tok * weight * activeModelMultiplier);
+                : Math.max(1, Math.ceil((tok * weight * activeModelMultiplier) / tokPerCu));
               totalTokens += tok;
+              if (typeof ev.session_max_cu === 'number' && ev.session_max_cu > 0) {
+                planMaxCu = ev.session_max_cu;
+              }
               consumedCu = (typeof ev.session_consumed_cu === 'number' && Number.isFinite(ev.session_consumed_cu))
                 ? ev.session_consumed_cu
                 : (consumedCu + cuCost);
@@ -1146,7 +1610,7 @@
                 : Math.max(0, remainingCu - cuCost);
               updateCuUi();
               const speedStr = ev.tok_per_sec ? ` • ${ev.tok_per_sec} tok/s` : '';
-              metaDiv.textContent = `${ev.model} • ${ev.elapsed_ms} ms${speedStr} • GPU ${ev.gpu_temp_c}°C • ${tok} tok × ${weight}x × ${activeModelMultiplier}x = -${cuCost} CU`;
+              metaDiv.textContent = `${ev.model} • ${ev.elapsed_ms} ms${speedStr} • GPU ${ev.gpu_temp_c}°C • ${tok} tok × ${weight}x × ${activeModelMultiplier}x / ${tokPerCu} = -${cuCost} CU`;
             } else if (ev.type === 'error') {
               throw new Error(ev.error);
             }
@@ -1181,7 +1645,8 @@
         await apiFetch('/claim-all', { method: 'POST' });
 
         const workerCredit = Math.floor((closeData.pro_rata_micro_usdt * 8000) / 10000);
-        const keptInPool = 10000000 - closeData.pro_rata_micro_usdt;
+        const maxBudgetMicro = Number(closeData.max_budget_micro || planPriceMicro || 10000000);
+        const keptInPool = Math.max(0, maxBudgetMicro - closeData.pro_rata_micro_usdt);
         appendMsg('system', tf('msg_settled_summary', {
           id: activeTaskId,
           cu: closeData.consumed_cu,
@@ -1518,6 +1983,7 @@
     (async () => {
       await loadWalletInfo();
       await loadCatalog();
+      await loadPlans();
       await setLanguage(resolveInitialLanguage(), false);
       applySurfaceLayout();
       pollTelemetry();

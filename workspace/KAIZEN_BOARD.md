@@ -47,8 +47,9 @@
 | **KZ-015** | RM-07.5 | `v0.5.1-prod-wallet` → **`v0.6.0-oss-launch`** (`main`) | `v0.6.0-oss-launch` | `2026-11-26 14:59` | `2026-11-26 15:17` | `18 min` | ✅ PASS *(OSS & PII Audit)* |
 | **KZ-016** | RM-07.6 | `v0.6.0-oss-launch` → **`v0.6.1-qvac-psy`** (`main`) | `v0.6.1-qvac-psy` | `2026-11-26 17:14` | `2026-11-26 17:51` | `37 min` | ✅ PASS *(15 Slide IT+EN)* |
 | **KZ-017** | RM-07.7 | `v0.6.1-qvac-psy` → **`v0.7.0-landing-pages`** (`main`) | `v0.7.0-landing-pages` | `2026-11-30 10:32` | `2026-11-30 10:43` | `11 min` | ✅ PASS *(85/85 EN/IT, IPFS OK)* |
+| **KZ-018** | RM-07.8 | `v0.7.0-landing-pages` → **`v0.7.1-plan-studio`** (`main`) | `v0.7.1-plan-studio` | `2026-11-30 11:36` | `2026-11-30 11:47` | `11 min` | ✅ PASS *(6/6 ABI, 228/228 i18n)* |
 
-*Totale Cicli `RM-01`..`RM-07.7` (**17 Kaizen Card**): **~198 min** di esecuzione attiva complessiva su **13 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages`).*
+*Totale Cicli `RM-01`..`RM-07.8` (**18 Kaizen Card**): **~209 min** di esecuzione attiva complessiva su **14 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio`).*
 
 ---
 
@@ -296,3 +297,17 @@
   - [x] Registrazione `magma-landing-site` + `v0.7.0-landing-pages` in `workspace/CLIENT_CONFIG_MATRIX.yaml`
   - [x] QA, Security, Regression & IPFS Portability Gate PASS (`0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` app i18n, `85/85` site EN/IT, sintassi JS inline `vm.Script`, `0` XSS, `0` CDN esterni, `0` path assoluti IPFS, `pages.yml` YAML valido, `0` secret/PII) su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.7.0-landing-pages` — `0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `187/187` app i18n, `85/85` site EN/IT, `0` XSS, `0` CDN esterni, `0` path assoluti IPFS, `pages.yml` YAML valido, `0` secret/PII).
+
+- **ID:** KZ-018
+- **Collegato a Roadmap:** RM-07.8
+- **Titolo:** Operator Plan Studio On-Chain + Dynamic Client Plan Picker + Realistic `1 CU = 1,000 token-equivalents` Calibration (`v0.7.1-plan-studio`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.7.0-landing-pages` → **`v0.7.1-plan-studio`** (`main`, tag `v0.7.1-plan-studio`)
+- **Tracciamento Temporale:** Avvio: `2026-11-30 11:36` | Fine: `2026-11-30 11:47` | Durata Attiva: `11 min`
+- **Ipotesi PDCA (Plan):** Se calibriamo il metering CU a `1 CU = 1,000 token-equivalenti` (`tokens_per_cu` da CMDB), esponiamo gli endpoint on-chain per la gestione listini dietro `ff_operator_plan_studio` e forniamo l'*Operator Plan Studio* in `/operator` + selettore piani dinamico in `/app`, consentiremo agli operatori di lanciare e gestire autonomamente piani abbonamento on-chain con unit economics realistiche entro `v0.7.1-plan-studio`.
+- **Scope Tecnico:** Full-Stack (`qvac-runtime/config-loader.mjs`, `qvac-runtime/magma-console-server.mjs`, `web/`, `web/locales/{it,en}.json`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_operator_plan_studio`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Calibrazione realistica CU in `config-loader.mjs`: `1 CU = 1,000 token-equivalenti` (`tokens_per_cu: 1000` configurabile su `4/4` profili CMDB, `cuCost = max(1, ceil(tokens * W * M / tokensPerCu))`)
+  - [x] Nuovi endpoint `GET /plans`, `POST /operator/plans/create` (`createSubscriptionPlan` on-chain), `POST /operator/plans/toggle` (`setSubscriptionPlanActive` on-chain) protetti da `ff_operator_plan_studio` e `checkSurfaceAccess` (`operator` isolation) + `POST /subscribe` e `/session/open` dinamici sul `plan_id` e `included_cu` scelti (`6/6` firme ABI verificate bit-per-bit contro `MagmaComputeEscrow.json`)
+  - [x] UI completa in `/operator` (*Operator Plan Studio*: form creazione listino con calcolatore live `USDt/1k CU` + tabella piani live con toggle Attivo/Pausa) e in `/app` (selettore dinamico piani live + quota CU dinamica), 100% bilingue `IT`/`EN` (`228/228` chiavi), `0` XSS
+  - [x] QA Gate PASS (`0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `228/228` IT/EN i18n, `6/6` ABI selector verified, `4/4` CMDB, `0` XSS, `0` secret/PII) su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.7.1-plan-studio` — `0 P0`, `0 P1`, `0 P2`, `35/35` Rust, `8/8` Foundry, `12/12` Node, `228/228` IT/EN i18n, `6/6` firme ABI verificate bit-per-bit contro `MagmaComputeEscrow.json`, `0` XSS, `4/4` profili CMDB con `ff_operator_plan_studio` + `tokens_per_cu: 1000`, `0` secret/PII).

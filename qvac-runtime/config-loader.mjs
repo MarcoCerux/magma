@@ -289,22 +289,28 @@ export function loadRuntimeAccounts(env = process.env, { wdkEnabled = false, gas
 
 /**
  * Deterministic server-side Compute Unit (CU) metering.
+ * Calibrated to 1 CU = `tokensPerCu` weighted token-equivalents (default 1,000).
  * weight = (workload === 'code' ? 5 : 1)
- * cuCost = Math.max(1, Number(totalTokens || 1)) * weight * Math.max(1, Number(modelMult || 1))
+ * weightedTokens = Math.max(1, totalTokens) * weight * Math.max(1, modelMult)
+ * cuCost = Math.max(1, Math.ceil(weightedTokens / tokensPerCu))
  */
-export function computeAuthoritativeCu({ totalTokens, workload = 'chat', modelMult = 1 } = {}) {
+export function computeAuthoritativeCu({ totalTokens, workload = 'chat', modelMult = 1, tokensPerCu = 1000 } = {}) {
   const weight = workload === 'code' ? 5 : 1;
   const parsedTokens = Number(totalTokens || 1);
   const parsedMult = Number(modelMult || 1);
   const safeTokens = Number.isFinite(parsedTokens) ? Math.max(1, parsedTokens) : 1;
   const safeMult = Number.isFinite(parsedMult) ? Math.max(1, parsedMult) : 1;
-  return safeTokens * weight * safeMult;
+  const parsedTokensPerCu = Number(tokensPerCu);
+  const safeTokensPerCu =
+    Number.isFinite(parsedTokensPerCu) && parsedTokensPerCu > 0 ? parsedTokensPerCu : 1000;
+  const weightedTokens = safeTokens * weight * safeMult;
+  return Math.max(1, Math.ceil(weightedTokens / safeTokensPerCu));
 }
 
 /**
  * Pure role-surface access guard for Role-Separated Web Surfaces (`ff_role_separated_surfaces`).
  * - Empty header or `'all'` is allowed for backwards-compatible CLI/direct tests.
- * - Read-only shared routes (`/health`, `/models`, `/workers`, `/balances`, `/wallet/wdk`, `/locales/`, `/`)
+ * - Read-only shared routes (`/health`, `/models`, `/plans`, `/workers`, `/balances`, `/wallet/wdk`, `/locales/`, `/`)
  *   are always allowed.
  * - Role-mutating/role-scoped routes enforce strict surface isolation.
  */
@@ -321,6 +327,7 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
     p === '/index.html' ||
     p === '/health' ||
     p === '/models' ||
+    p === '/plans' ||
     p === '/workers' ||
     p === '/balances' ||
     p === '/wallet/wdk' ||
@@ -356,7 +363,7 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
     expectedSurface = 'stake';
   } else if (p.startsWith('/worker/') || p === '/p2p/heartbeat') {
     expectedSurface = 'worker';
-  } else if (p === '/epoch/breakage' || p === '/p2p/spot-check') {
+  } else if (p === '/epoch/breakage' || p === '/p2p/spot-check' || p.startsWith('/operator/plans/')) {
     expectedSurface = 'operator';
   }
 
