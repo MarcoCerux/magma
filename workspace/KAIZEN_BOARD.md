@@ -21,7 +21,24 @@
 ---
 
 ## READY FOR DEV
-*(Nessun task in coda — pronto per i prossimi Kaizen generati da VoC & Pilot Execution su `RM-06`)*
+*(Nessun task in coda immediata — prossimo ciclo Solidity pre-audit pianificato in `BACKLOG / NEXT`)*
+
+---
+
+## BACKLOG / NEXT
+
+- **ID:** KZ-019
+- **Collegato a Roadmap:** RM-08 *(Priorità: `P0 — Pre-Mainnet Blocker`)*
+- **Titolo:** Mainnet Solvency Hardening (`contracts/MagmaComputeEscrow.sol` — Pre-Audit `RM-08`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.7.1-plan-studio` → target `v0.8.0-audit-ready`
+- **Tracciamento Temporale:** In attesa di avvio *(pianificato per prossimo ciclo Solidity pre-audit)* | Durata: —
+- **Ipotesi PDCA (Plan):** Se applichiamo il vincolo on-chain di Collateral Cap `2:1` su `subscribe()`/`topUpSubscription()` e separiamo matematicamente i fondi degli abbonamenti attivi da quelli scaduti tramite bucket per-epoca (`epochSubscriptionPool[networkId][epochId]`), elimineremo a livello smart contract sia l'overselling non collateralizzato sia il rischio di drenaggio anticipato del breakage prima dell'audit esterno di sicurezza entro `v0.8.0-audit-ready`.
+- **Scope Tecnico:** Smart Contracts / Security (`contracts/MagmaComputeEscrow.sol`, `contracts/test/MagmaComputeEscrow.t.sol`) | **Feature Flag:** `N/A (On-Chain Solvency Invariant — Pre-Audit)`
+- **Criteri di Accettazione (Do & Check):**
+  - [ ] **Collateral Cap 2:1 su `subscribe()` e `topUpSubscription()`:** aggiungere `require(net.subscriptionPool + net.activeEscrowVolume + amount <= maxEscrowCapacity(networkId), "Exceeds Trust Network collateral capacity")` impedendo a qualsiasi Operator di vendere abbonamenti oltre la capacità garantita dal proprio collaterale USDt (Self-Bond + Delegated Stake)
+  - [ ] **Per-Epoch Expiry Breakage Buckets (`epochSubscriptionPool[networkId][epochId]`):** separazione matematica on-chain tra fondi di abbonamenti ancora in corso (`block.timestamp <= epochEnd`) e fondi scaduti, rendendo impossibile a `settleEpochBreakage()` liquidare fondi appartenenti ad abbonamenti non ancora scaduti
+  - [ ] **Suite Foundry estesa:** aggiunta dei nuovi test di sicurezza (`test_SubscribeRevertsWhenExceeding2to1CollateralCap`, `test_BreakageCannotDrainActiveUnexpiredSubscriptions`, fuzzing solvency invariant) + piena regressione Rust (`35/35`), Node (`12/12`), i18n (`228/228`) certificata con **QA Gate: PASS** su `QA Agent`
+- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
 
 ---
 
