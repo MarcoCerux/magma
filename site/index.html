@@ -1494,7 +1494,7 @@
           <div>
             <div class="live-pill">
               <span class="pulse-dot" aria-hidden="true"></span>
-              <span data-i18n="hero_pill">v0.8.0-audit-ready • Apache-2.0 • Built for Tether QVAC + WDK</span>
+              <span data-i18n="hero_pill">v0.9.0-freemium-pool • Audit-Ready • Apache-2.0 • Built for Tether QVAC + WDK</span>
             </div>
 
             <h1 data-i18n="hero_title">Unite GPUs. Run Open AI. Earn Real USDt.</h1>
@@ -1551,12 +1551,12 @@
         <!-- KPI Strip -->
         <div class="kpi-grid" aria-label="Verified Protocol Metrics">
           <div class="kpi-card">
-            <div class="kpi-value">35/35</div>
+            <div class="kpi-value">46/46</div>
             <div class="kpi-label" data-i18n="kpi_rust">Pure-Std Rust Tests (Zero Unsafe)</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-value">14/14</div>
-            <div class="kpi-label" data-i18n="kpi_foundry">Foundry SafeERC20 + 256 Fuzz Runs</div>
+            <div class="kpi-value">20/20</div>
+            <div class="kpi-label" data-i18n="kpi_foundry">Foundry SafeERC20 + 512 Fuzz • 23,893 B EIP-170</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-value" data-i18n="kpi_models_val">11 Models</div>
@@ -1960,11 +1960,11 @@
           </div>
 
           <div class="calc-mode-bar" role="tablist" aria-label="Simulator Mode">
-            <button type="button" class="calc-mode-btn active" role="tab" aria-selected="true" data-calc-mode="pro" data-i18n="calc_mode_pro">Live Protocol (v0.8 Escrow)</button>
-            <button type="button" class="calc-mode-btn" role="tab" aria-selected="false" data-calc-mode="freemium" data-i18n="calc_mode_free">Freemium Unified (v0.9 RFC • 8 GB Laptops)</button>
+            <button type="button" class="calc-mode-btn active" role="tab" aria-selected="true" data-calc-mode="pro" data-i18n="calc_mode_pro">Live Protocol (v0.9.0 Escrow)</button>
+            <button type="button" class="calc-mode-btn" role="tab" aria-selected="false" data-calc-mode="freemium" data-i18n="calc_mode_free">Freemium Unified (v0.9.0 • 8 GB Laptops)</button>
           </div>
 
-          <!-- Mode 1: Live v0.8 Protocol + Market Pricing -->
+          <!-- Mode 1: Live v0.9.0 Protocol + Market Pricing -->
           <div class="calc-grid calc-panel" id="calcPanelPro">
             <div>
               <div class="tier-pills" role="group" aria-label="GPU Hardware Tier">
@@ -2028,7 +2028,7 @@
             </div>
           </div>
 
-          <!-- Mode 2: Freemium Unified Model (v0.9 RFC) -->
+          <!-- Mode 2: Freemium Unified Model (Live in v0.9.0-freemium-pool) -->
           <div class="calc-grid calc-panel hidden" id="calcPanelFreemium">
             <div>
               <div class="slider-group">
@@ -2088,7 +2088,7 @@
                 </div>
               </div>
               <p class="calc-note" data-i18n="free_note">
-                Proposed v0.9 RFC model (pre-audit): 8 GB consumer laptops power a rate-limited Free Tier and share a capped 15.25% Acquisition Pool (10% active + 25% breakage at 65% Pro utilization), split 70% pro-rata Free CU + 30% Free→Pro conversion attribution under randomized Trust Node routing (anti-self-farming, zero deficit).
+                Live in v0.9.0-freemium-pool (Audit-Ready): 8 GB consumer laptops power a rate-limited Free Tier and share a self-funded Acquisition Pool (0–10% active + 0–25% breakage; 15.25% at max cap &amp; 65% Pro utilization), split 70% pro-rata Free CU + 30% Free→Pro conversion attribution under non-steerable HMAC-SHA256 routing (anti-self-farming, zero deficit).
               </p>
             </div>
           </div>
@@ -2176,14 +2176,14 @@
                   <strong>Arbitrum Sepolia (L2)</strong><br />
                   <span style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--text-dim);">Chain ID 421614</span>
                 </td>
-                <td>WDK ERC-4337 Gasless (Safe v0.3) + EOA</td>
+                <td>v0.9.0 • WDK ERC-4337 + EOA • FreeTierPool</td>
                 <td>
-                  <a class="mono-link" href="https://sepolia.arbiscan.io/address/0x8be5B00a06C5B90361D26eC86ba287D52d25e74a" target="_blank" rel="noopener noreferrer">0x8be5B00a...25e74a ↗</a>
+                  <a class="mono-link" href="https://sepolia.arbiscan.io/address/0x4E111568aA7b18FA85D4fd7D20DCf7D192f30E6D" target="_blank" rel="noopener noreferrer">0x4E111568...2f30E6D ↗</a>
                 </td>
                 <td>
-                  <a class="mono-link" href="https://sepolia.arbiscan.io/tx/0x53fb24583638b4cae9ce0a2e087e8628e8f9e88b37cb6ea67cb43fa674c7ce7d" target="_blank" rel="noopener noreferrer">0x53fb2458...c7ce7d ↗</a>
+                  <a class="mono-link" href="https://sepolia.arbiscan.io/tx/0x1abd7ad858f9e2455c3271baac5a06f49ddf9f4c018da90edd1181d0d7b13684" target="_blank" rel="noopener noreferrer">0x1abd7ad8...b13684 ↗</a>
                 </td>
-                <td><span class="pill-tag pill-teal">Live Verified</span></td>
+                <td><span class="pill-tag pill-teal">Live Verified v0.9.0</span></td>
               </tr>
             </tbody>
           </table>
@@ -2230,6 +2230,8 @@
         <span data-i18n="footer_note">MAGMA • Apache-2.0 Open Source • Built for Tether QVAC + WDK</span>
       </div>
       <div class="footer-links">
+        <a href="https://github.com/MarcoCerux/magma/blob/main/docs/AUDIT-PACK-v0.9.0.md" target="_blank" rel="noopener noreferrer">Audit Pack v0.9.0</a>
+        <span>•</span>
         <a href="https://github.com/MarcoCerux/magma/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache-2.0</a>
         <span>•</span>
         <a href="https://github.com/MarcoCerux/magma/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>
@@ -2253,7 +2255,7 @@
           nav_tokenomics: 'Real Yield',
           nav_pilot: 'Founding Pilot',
           nav_testnets: 'Testnets',
-          hero_pill: 'v0.8.0-audit-ready • Apache-2.0 • Built for Tether QVAC + WDK',
+          hero_pill: 'v0.9.0-freemium-pool • Audit-Ready • Apache-2.0 • Built for Tether QVAC + WDK',
           hero_title: 'Unite GPUs. Run Open AI. Earn Real USDt.',
           hero_subtitle: 'Turn independent consumer & workstation GPUs into verifiable AI compute networks settled 100% in USDt via Tether WDK (ERC-4337). Local-first Tether QVAC & QVAC Psy models, zero speculative tokens, and hard Anti-Model-Downgrade HTTP 503.',
           val_decent: 'Decentralized P2P',
@@ -2274,7 +2276,7 @@
           inv4_k: 'Thermal Safety',
           inv4_v: 'HITL Guard <= 78°C',
           kpi_rust: 'Pure-Std Rust Tests (Zero Unsafe)',
-          kpi_foundry: 'Foundry SafeERC20 + 256 Fuzz Runs',
+          kpi_foundry: 'Foundry SafeERC20 + 512 Fuzz • 23,893 B EIP-170',
           kpi_models_val: '11 Models',
           kpi_models_lbl: 'QVAC Psy + Gemma 4 + Qwen 3.5/3.8',
           kpi_testnets_val: '2 Live Testnets',
@@ -2342,8 +2344,8 @@
           split_break_t: 'Epoch Breakage Distribution',
           calc_title: 'Interactive USDt Real-Yield & Pricing Simulator',
           calc_badge: 'Operator-Configurable Plans • Competitive $/1M Token Pricing',
-          calc_mode_pro: 'Live Protocol (v0.8 Escrow)',
-          calc_mode_free: 'Freemium Unified (v0.9 RFC • 8 GB Laptops)',
+          calc_mode_pro: 'Live Protocol (v0.9.0 Escrow)',
+          calc_mode_free: 'Freemium Unified (v0.9.0 • 8 GB Laptops)',
           calc_vol_lbl: 'Trust Network Monthly Subscription Volume',
           calc_util_lbl: 'Active CU Utilization (rest = Epoch Breakage)',
           calc_share_lbl: 'Your GPU Share of Verified Network CU',
@@ -2364,7 +2366,7 @@
           free_out_pro: 'Pro Worker Pool (Class L/XL • 54.25%)',
           free_out_op: 'Operator Pool (9% / 22%)',
           free_out_rev: 'Pro Subscribers & Monthly Gross Volume',
-          free_note: 'Proposed v0.9 RFC model (pre-audit): 8 GB consumer laptops power a rate-limited Free Tier and share a capped 15.25% Acquisition Pool (10% active + 25% breakage at 65% Pro utilization), split 70% pro-rata Free CU + 30% Free→Pro conversion attribution under randomized Trust Node routing (anti-self-farming, zero deficit).',
+          free_note: 'Live in v0.9.0-freemium-pool (Audit-Ready): 8 GB consumer laptops power a rate-limited Free Tier and share a self-funded Acquisition Pool (0–10% active + 0–25% breakage; 15.25% at max cap & 65% Pro utilization), split 70% pro-rata Free CU + 30% Free→Pro conversion attribution under non-steerable HMAC-SHA256 routing (anti-self-farming, zero deficit).',
           pilot_pill: 'Open Cohort • Arbitrum Sepolia L2 → Mainnet',
           pilot_title: 'Join the Founding 10 Pilot Program',
           pilot_desc: 'We are onboarding the first 10 independent GPU Workers, Trust Network Operators, and AI Agent Builders to battle-test live Arbitrum Sepolia L2 settlement, Zero-ETH ERC-4337 onboarding, and Weighted Fair Routing ahead of Mainnet L2.',
@@ -2403,7 +2405,7 @@
           nav_tokenomics: 'Real Yield',
           nav_pilot: 'Pilot 10',
           nav_testnets: 'Testnet',
-          hero_pill: 'v0.8.0-audit-ready • Apache-2.0 • Creato per Tether QVAC + WDK',
+          hero_pill: 'v0.9.0-freemium-pool • Audit-Ready • Apache-2.0 • Creato per Tether QVAC + WDK',
           hero_title: 'Unisci le GPU. Esegui AI Libera. Guadagna USDt Reali.',
           hero_subtitle: 'Trasforma GPU consumer e workstation indipendenti in reti di calcolo AI verificabili liquidate al 100% in USDt via Tether WDK (ERC-4337). Modelli local-first Tether QVAC & QVAC Psy, zero token speculativi e blocco Anti-Model-Downgrade HTTP 503.',
           val_decent: 'Decentralizzazione P2P',
@@ -2424,7 +2426,7 @@
           inv4_k: 'Sicurezza Termica',
           inv4_v: 'Guardia HITL <= 78°C',
           kpi_rust: 'Test Rust Pure-Std (Zero Unsafe)',
-          kpi_foundry: 'Foundry SafeERC20 + 256 Fuzz Runs',
+          kpi_foundry: 'Foundry SafeERC20 + 512 Fuzz • 23.893 B EIP-170',
           kpi_models_val: '11 Modelli',
           kpi_models_lbl: 'QVAC Psy + Gemma 4 + Qwen 3.5/3.8',
           kpi_testnets_val: '2 Testnet Live',
@@ -2492,8 +2494,8 @@
           split_break_t: 'Distribuzione Epoch Breakage',
           calc_title: 'Simulatore Interattivo Real-Yield USDt & Pricing',
           calc_badge: 'Piani Configurabili da Operator • Prezzi Competitivi $/1M Token',
-          calc_mode_pro: 'Protocollo Live (v0.8 Escrow)',
-          calc_mode_free: 'Freemium Unificato (v0.9 RFC • Laptop 8 GB)',
+          calc_mode_pro: 'Protocollo Live (v0.9.0 Escrow)',
+          calc_mode_free: 'Freemium Unificato (v0.9.0 • Laptop 8 GB)',
           calc_vol_lbl: 'Volume Mensile Abbonamenti della Trust Network',
           calc_util_lbl: 'Utilizzo CU Attive (resto = Epoch Breakage)',
           calc_share_lbl: 'Quota di CU Verificate Eseguite dalla Tua GPU',
@@ -2514,7 +2516,7 @@
           free_out_pro: 'Pool Worker Pro (Class L/XL • 54,25%)',
           free_out_op: 'Pool Operator (9% / 22%)',
           free_out_rev: 'Abbonati Pro & Volume Mensile Lordo',
-          free_note: 'Modello proposto v0.9 RFC (pre-audit): i laptop consumer da 8 GB erogano un piano Free con fair-use e condividono un Acquisition Pool a tetto fisso del 15,25% (10% attivo + 25% breakage al 65% utilizzo Pro), ripartito 70% CU Free pro-rata + 30% attribuzione conversioni Free→Pro con routing casuale anti-self-farming.',
+          free_note: 'Attivo in v0.9.0-freemium-pool (Audit-Ready): i laptop consumer da 8 GB alimentano il piano Free con fair-use e condividono un Acquisition Pool autofinanziato (0–10% attivo + 0–25% breakage; 15,25% al tetto massimo con 65% utilizzo Pro), ripartito 70% CU Free pro-rata + 30% attribuzione conversioni Free→Pro con routing HMAC-SHA256 anti-self-farming e zero deficit.',
           pilot_pill: 'Coorte Aperta • Arbitrum Sepolia L2 → Mainnet',
           pilot_title: 'Entra nel Founding 10 Pilot Program',
           pilot_desc: 'Stiamo selezionando i primi 10 GPU Worker, Trust Network Operator e AI Agent Builder indipendenti per testare sul campo il settlement su Arbitrum Sepolia L2, onboarding Zero-ETH ERC-4337 e Weighted Fair Routing prima del lancio Mainnet L2.',
@@ -2803,7 +2805,7 @@
       function renderCalculator() {
         var dict = I18N[currentLang] || I18N.en;
 
-        // Mode 1: Live v0.8 Escrow + Market-Calibrated Client Rates
+        // Mode 1: Live v0.9.0 Escrow + Market-Calibrated Client Rates
         var vol = Number(document.getElementById('calcVol').value) || 2000;
         var utilPct = Number(document.getElementById('calcUtil').value) || 75;
         var sharePct = Number(document.getElementById('calcShare').value) || 15;
@@ -2826,7 +2828,7 @@
         document.getElementById('outOperator').textContent = formatUsdt(operatorPool) + ' USDt';
         document.getElementById('outStaker').textContent = formatUsdt(stakerPool) + ' USDt';
 
-        // Mode 2: Freemium Unified (v0.9 RFC)
+        // Mode 2: Freemium Unified (Live v0.9.0-freemium-pool)
         var freeUsers = Number(document.getElementById('freeUsers').value) || 1000;
         var convPct = Number(document.getElementById('freeConv').value) || 5;
         var proPrice = Number(document.getElementById('freePrice').value) || 15;

@@ -10,9 +10,10 @@
 
 [![Magma CI](https://github.com/MarcoCerux/magma/actions/workflows/ci.yml/badge.svg)](https://github.com/MarcoCerux/magma/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Version: v0.8.0-audit-ready](https://img.shields.io/badge/Version-v0.8.0--audit--ready-ff5722.svg)](https://github.com/MarcoCerux/magma/releases)
-[![Rust Tests: 35/35](https://img.shields.io/badge/Rust%20pure--std-35%2F35%20PASS-00c4a7.svg)](Cargo.toml)
-[![Foundry Tests: 14/14](https://img.shields.io/badge/Foundry%20Solidity-14%2F14%20%2B%20256%20Fuzz%20PASS-00c4a7.svg)](foundry.toml)
+[![Version: v0.9.0-freemium-pool](https://img.shields.io/badge/Version-v0.9.0--freemium--pool-ff5722.svg)](https://github.com/MarcoCerux/magma/releases)
+[![Rust Tests: 46/46](https://img.shields.io/badge/Rust%20pure--std-46%2F46%20PASS-00c4a7.svg)](Cargo.toml)
+[![Foundry Tests: 20/20](https://img.shields.io/badge/Foundry%20Solidity-20%2F20%20%2B%20512%20Fuzz%20PASS-00c4a7.svg)](foundry.toml)
+[![Audit Pack: EIP-170 Ready](https://img.shields.io/badge/Audit%20Pack-23%2C893%20B%20EIP--170%20Ready-00c4a7.svg)](docs/AUDIT-PACK-v0.9.0.md)
 [![MCP: 2025-03-26](https://img.shields.io/badge/MCP-2025--03--26%20Dual--Transport-6f42c1.svg)](plugins/magma-compute/README.md)
 [![Stack: Tether QVAC + WDK](https://img.shields.io/badge/Tether-QVAC%20%2B%20WDK%20USDt-26a17b.svg)](docs/WHITEPAPER-magma-protocol.en.md)
 [![Live Site](https://img.shields.io/badge/Landing-GitHub%20Pages-00c4a7.svg)](https://marcocerux.github.io/magma)
@@ -29,6 +30,9 @@
 - **100% USDt Real Yield (`80/9/8/3%` + `40/30/27/3%` Breakage):** Pro-rata Compute Unit (CU) settlement directly from escrowed subscription passes, Zero-Gas **Worker Vault** (`redeem`, `restake`, `autoStake`), and end-of-epoch breakage redistribution.
 - **Strict Anti-Model-Downgrade (`HTTP 503`) & Anti-Sybil P2P:** Live `nvidia-smi` + AC power Hardware Passports (`+15%` VRAM margin), EIP-191 signed 5-second heartbeats, automatic multi-worker failover, deterministic spot-checks with `Quarantined` / `slashForFraud()` hooks, and *Human-in-the-Loop (HITL)* thermal guardrails (`<= 74°C`).
 - **Four Role-Isolated Product Surfaces:** `Magma App` (`/app`, 0 local GPU), `Magma Staking Portal` (`/stake`, 100% browser), `Magma Worker Desktop` (`/worker`, signed QVAC + GPU daemon), and `Magma Trust Node` (`/operator`, 24/7 GPU-less Linux Docker container).
+- **Market-Calibrated Pricing & Operator Plan Studio (`/operator`):** `10 USDt = 200,000 CU` (`$0.05/1M` Class S, `$0.20/1M` Class M, `$0.60/1M` Class L, `$1.50/1M` Class XL) with on-chain subscription plan creation & toggling.
+- **Freemium Unified Network (`Try Free 8 GB Network`) & Weighted Fair Routing:** Rate-limited Class S/M Free Tier (`0 USDt`), self-funded on-chain `freeTierPool` (`0–10%` active / `0–25%` breakage) paying `70%` Free CU + `30%` Conversion Bonus, anti-self-farming HMAC routing, and SWRR + Warm-VRAM `1.5x` + Sub-Linear Stake Boost (`cap 2.0x`).
+- **Mainnet Solvency Hardening:** `2:1` global collateral cap + per-epoch expiry breakage buckets (`23,893 / 24,576 B` EIP-170).
 - **Native Agent Harness & Google Antigravity Ready:** Drop-in OpenAI-compatible `/v1/*` gateway for **Cline, Aider, Continue, LangGraph, CrewAI, OpenHands** + official **Google Antigravity Plugin (`plugins/magma-compute/`)** & Dual-Transport **MCP (`2025-03-26`)** server.
 
 ---
@@ -103,7 +107,7 @@ Every contract below is live, verified, and tested end-to-end with real **Tether
 | Network | Chain ID | `MockUSDT` (6 decimals) | `MagmaComputeEscrow` (`SafeERC20`) | Verified E2E Pro-Rata Settle TX | Notes |
 | :--- | :---: | :--- | :--- | :--- | :--- |
 | **Ethereum Sepolia (L1)** | `11155111` | `0x73d0b93c58657c6013ccaa5b0dfc456ba3965945` | `0x94ee3fd75c5d4856d095dc5b0e936d3561ec78b4` | `0x092632a32789c1052e0f0a1c688439a7ff48852fea537a2bccdb2718823624f4` | `6/6` WDK BIP-39 E2E verified |
-| **Arbitrum Sepolia (L2)** | `421614` | `0xDD0e2ccD94a2CF799A6cf7bc7AcFFab4b7f5D4e1` | `0x8be5B00a06C5B90361D26eC86ba287D52d25e74a` | `0x53fb24583638b4cae9ce0a2e087e8628e8f9e88b37cb6ea67cb43fa674c7ce7d` | Full deploy gas: `0.00064 ETH`; Safe ERC-4337 `#0`: `0x9611551F9c3eB30e8DB1b41ADD1e855ec1E3dE9e` |
+| **Arbitrum Sepolia (L2)** | `421614` | `0x7c09f2327eE588EF51Fa0850Cf5B88cF569a2a78` | `0x4E111568aA7b18FA85D4fd7D20DCf7D192f30E6D` (`v0.9.0`) | `0x1abd7ad858f9e2455c3271baac5a06f49ddf9f4c018da90edd1181d0d7b13684` | `configureFreeTier` `0xa1f18cec…`, `freeTierPool = 0.03 mUSDt` (`3%`), deploy gas `0.00065 ETH`; Safe ERC-4337 `#0`: `0x9611551F9c3eB30e8DB1b41ADD1e855ec1E3dE9e` |
 
 ---
 
@@ -166,7 +170,7 @@ bash scripts/onboard-worker.sh
 # Guided GPU Worker Onboarding (< 3 minutes) — Windows
 powershell -ExecutionPolicy Bypass -File scripts/onboard-worker.ps1
 
-# Verify the complete QA regression gate (Rust 35/35 + Foundry 8/8 + Node 12/12 + i18n 187/187)
+# Verify the complete QA regression gate (Rust 46/46 + Foundry 20/20 + Node 13/13 + i18n 258/258)
 powershell -ExecutionPolicy Bypass -File scripts/qa-regression.ps1
 ```
 
@@ -189,6 +193,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and our [Trust Network Operator / Class L
 
 - **GitHub Repository:** [https://github.com/MarcoCerux/magma](https://github.com/MarcoCerux/magma)
 - **Official Whitepaper v1.0:** [English](docs/WHITEPAPER-magma-protocol.en.md) | [Italiano](docs/WHITEPAPER-magma-protocol.md)
+- **External Security Audit Pack (`RM-08`):** [docs/AUDIT-PACK-v0.9.0.md](docs/AUDIT-PACK-v0.9.0.md)
 - **Operator Production Guide:** [docs/OPERATOR-VPS-GUIDE.md](docs/OPERATOR-VPS-GUIDE.md)
 - **Worker Pilot Onboarding (`< 3 min`):** [docs/WORKER-PILOT-ONBOARDING.md](docs/WORKER-PILOT-ONBOARDING.md)
 - **Google Antigravity & MCP Plugin:** [plugins/magma-compute/README.md](plugins/magma-compute/README.md)

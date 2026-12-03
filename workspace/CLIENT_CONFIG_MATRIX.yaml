@@ -42,7 +42,7 @@ toolchain_pins:
   solidity_foundry:
     solc_version: "0.8.24"
     optimizer: true
-    optimizer_runs: 200
+    optimizer_runs: 1
     via_ir: true
     foundry_suite_version: "1.10.0"
     foundry_commit: "083e22994195d6a7e3ad3104d0b57f478c9b9062"
@@ -307,6 +307,17 @@ product_versions:
     summary: "Freemium Unified Network (Option A+): per-network Free-Tier Acquisition Pool, EIP-170 bytecode optimization, Rust/Node anti-self-farming router & Try Free (8 GB Network) UI"
     qa_gate: "PASS"
     eip170_runtime_bytes: 23893
+
+  v0.9.1-audit-pack-sync:
+    branch: "main"
+    status: "active-audit-pack-ready"
+    release_date: "2026-12-03"
+    kaizen_cards:
+      - "KZ-022"
+      - "KZ-023"
+    summary: "Live Arbitrum Sepolia v0.9.0 Deployment (6/6 E2E + 3% Free-Tier Pool verified), Full Docs/Whitepapers/Landing Sync & RM-08 External Security Audit Pack"
+    eip170_runtime_bytes: 23893
+    audit_pack: "docs/AUDIT-PACK-v0.9.0.md"
 
 distribution_artifacts:
   magma-app-web:
@@ -642,7 +653,7 @@ clients:
   internal-staging:
     client_name: "Magma Internal Staging (Local Workstation)"
     environment: "local-dev-staging"
-    deployed_version: "v0.9.0-freemium-pool"
+    deployed_version: "v0.9.1-audit-pack-sync"
     branch: "main"
     sla_tier: "internal"
     trust_network:
@@ -702,7 +713,7 @@ clients:
   sepolia-alpha:
     client_name: "Magma Sepolia Alpha (Public Testnet)"
     environment: "public-testnet-sepolia"
-    deployed_version: "v0.9.0-freemium-pool"
+    deployed_version: "v0.9.1-audit-pack-sync"
     branch: "main"
     sla_tier: "testnet-alpha"
     trust_network:
@@ -761,7 +772,7 @@ clients:
   arbitrum-sepolia-gasless:
     client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.9.0-freemium-pool"
+    deployed_version: "v0.9.1-audit-pack-sync"
     branch: "main"
     sla_tier: "testnet-l2-gasless"
     trust_network:
@@ -770,10 +781,11 @@ clients:
       tier: "Verified"
       chain_id: 421614
       settlement_token: "MockUSDT (6 decimals, Arbitrum Sepolia)"
-      usdt_address: "0xDD0e2ccD94a2CF799A6cf7bc7AcFFab4b7f5D4e1"
-      escrow_address: "0x8be5B00a06C5B90361D26eC86ba287D52d25e74a"
-      first_e2e_settle_tx: "0x53fb24583638b4cae9ce0a2e087e8628e8f9e88b37cb6ea67cb43fa674c7ce7d"
-      arbiscan_escrow_url: "https://sepolia.arbiscan.io/address/0x8be5B00a06C5B90361D26eC86ba287D52d25e74a"
+      usdt_address: "0x7c09f2327eE588EF51Fa0850Cf5B88cF569a2a78"
+      escrow_address: "0x4E111568aA7b18FA85D4fd7D20DCf7D192f30E6D"
+      first_e2e_settle_tx: "0x1abd7ad858f9e2455c3271baac5a06f49ddf9f4c018da90edd1181d0d7b13684"
+      configure_free_tier_tx: "0xa1f18cec2ccc826e3389b413a453b147b811fb4fb2dd137835f0f79983b2d459"
+      arbiscan_escrow_url: "https://sepolia.arbiscan.io/address/0x4E111568aA7b18FA85D4fd7D20DCf7D192f30E6D"
       safe_smart_account_0: "0x9611551F9c3eB30e8DB1b41ADD1e855ec1E3dE9e"
     infrastructure:
       evm_rpc_url: "https://sepolia-rollup.arbitrum.io/rpc"
@@ -827,7 +839,7 @@ clients:
   arbitrum-sepolia-eoa:
     client_name: "Magma Arbitrum Sepolia EOA (L2 Explicit Tether WDK EOA)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.9.0-freemium-pool"
+    deployed_version: "v0.9.1-audit-pack-sync"
     branch: "main"
     sla_tier: "testnet-l2-eoa"
     trust_network:
@@ -836,10 +848,11 @@ clients:
       tier: "Verified"
       chain_id: 421614
       settlement_token: "MockUSDT (6 decimals, Arbitrum Sepolia)"
-      usdt_address: "0xDD0e2ccD94a2CF799A6cf7bc7AcFFab4b7f5D4e1"
-      escrow_address: "0x8be5B00a06C5B90361D26eC86ba287D52d25e74a"
-      first_e2e_settle_tx: "0x53fb24583638b4cae9ce0a2e087e8628e8f9e88b37cb6ea67cb43fa674c7ce7d"
-      arbiscan_escrow_url: "https://sepolia.arbiscan.io/address/0x8be5B00a06C5B90361D26eC86ba287D52d25e74a"
+      usdt_address: "0x7c09f2327eE588EF51Fa0850Cf5B88cF569a2a78"
+      escrow_address: "0x4E111568aA7b18FA85D4fd7D20DCf7D192f30E6D"
+      first_e2e_settle_tx: "0x1abd7ad858f9e2455c3271baac5a06f49ddf9f4c018da90edd1181d0d7b13684"
+      configure_free_tier_tx: "0xa1f18cec2ccc826e3389b413a453b147b811fb4fb2dd137835f0f79983b2d459"
+      arbiscan_escrow_url: "https://sepolia.arbiscan.io/address/0x4E111568aA7b18FA85D4fd7D20DCf7D192f30E6D"
     infrastructure:
       evm_rpc_url: "https://sepolia-rollup.arbitrum.io/rpc"
       explorer_url: "https://sepolia.arbiscan.io"

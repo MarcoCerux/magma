@@ -16,7 +16,7 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — tutti i prerequisiti pre-audit `KZ-019` + `KZ-021b` completati ✅; pronti per External Pilot Onboarding `RM-06` & External Security Audit `RM-08`)*
+*(Nessun task in corso — tutti i prerequisiti pre-audit & Audit Pack `KZ-019` + `KZ-021b` + `KZ-023` certificati ✅; pronti per External Pilot Onboarding `RM-06` & External Security Audit `RM-08`)*
 
 ---
 
@@ -26,7 +26,7 @@
 ---
 
 ## BACKLOG / NEXT
-*(Tutti i prerequisiti pre-audit completati in `v0.9.0-freemium-pool` — prossimo gate: External Security Audit & Mainnet L2 `RM-08`)*
+*(Tutti i prerequisiti pre-audit e l'External Security Audit Pack completati in `v0.9.1-audit-pack-sync` — prossimo gate: External Security Audit & Mainnet L2 `RM-08`)*
 
 ---
 
@@ -57,8 +57,10 @@
 | **KZ-020** | RM-07.9 | `v0.8.0-audit-ready` → **`v0.8.1-fair-routing`** (`main`) | `v0.8.1-fair-routing` | `2026-11-30 13:51` | `2026-11-30 13:59` | `8 min` | ✅ PASS *(40/40 Rust, <1e-9 parity)* |
 | **KZ-021a** | RM-07.10 | `v0.8.1-fair-routing` → **`v0.8.2-pricing-calibration`** (`main`) | `v0.8.2-pricing-calibration` | `2026-12-03 13:25` | `2026-12-03 13:32` | `7 min` | ✅ PASS *(0 diff Sol, 30× XL)* |
 | **KZ-021b** | RM-07.11 | `v0.8.2-pricing-calibration` → **`v0.9.0-freemium-pool`** (`main`) | `v0.9.0-freemium-pool` | `2026-12-03 13:34` | `2026-12-03 13:49` | `15 min` | ✅ PASS *(23,893 B EIP-170, 20/20 Forge)* |
+| **KZ-022** | RM-06 / RM-07.12 | `v0.9.0-freemium-pool` → **`v0.9.1-audit-pack-sync`** (`main`) | `v0.9.1-audit-pack-sync` | `2026-12-03 14:00` | `2026-12-03 14:33` | `~14 min` *(parallelo `22 min`)* | ✅ PASS *(6/6 L2, 148/148 site, 40/40 WP)* |
+| **KZ-023** | RM-08 | `v0.9.0-freemium-pool` → **`v0.9.1-audit-pack-sync`** (`main`) | `v0.9.1-audit-pack-sync` | `2026-12-03 14:06` | `2026-12-03 14:33` | `~8 min` *(parallelo `22 min`)* | ✅ PASS *(SHA-256 match, 0 diff Sol)* |
 
-*Totale Cicli `RM-01`..`RM-08` (**22 Kaizen Card chiuse**): **~250 min** di esecuzione attiva complessiva su **18 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio` → `v0.8.0-audit-ready` → `v0.8.1-fair-routing` → `v0.8.2-pricing-calibration` → `v0.9.0-freemium-pool`).*
+*Totale Cicli `RM-01`..`RM-08` (**24 Kaizen Card chiuse**): **~272 min** di esecuzione attiva complessiva su **19 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio` → `v0.8.0-audit-ready` → `v0.8.1-fair-routing` → `v0.8.2-pricing-calibration` → `v0.9.0-freemium-pool` → `v0.9.1-audit-pack-sync`).*
 
 ---
 
@@ -375,3 +377,31 @@
   - [x] **UI `/app` & `/operator`:** bottone `"Try Free (8 GB Network)"` su `/app` + pannello *Operator Growth Pool* su `/operator` (`freeTierActiveBps`, `freeTierBreakageBps`, saldo pool e conversioni `Free → Pro`), `258/258` IT/EN, `0` XSS
   - [x] **QA, Security, EIP-170 & Full Regression Gate PASS:** `0 P0`, `0 P1`, `0 P2`, `0` secret/PII — pronto per External Security Audit congiunto (`KZ-019` + `KZ-021b`) su `RM-08`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.9.0-freemium-pool` — `0 P0`, `0 P1`, `0 P2`, EIP-170 `23,893 / 24,576 B` `+683 B` margine, `20/20` Foundry + `512` fuzz runs + `0` Solc warnings, `46/46` Rust `0` warning, `13/13` Node, `258/258` IT/EN, `5/5` ABI selector verificati bit-per-bit, `0` XSS, `0` secret/PII).
+
+- **ID:** KZ-022
+- **Collegato a Roadmap:** RM-06 / RM-07.12
+- **Titolo:** Live Arbitrum Sepolia `v0.9.0-freemium-pool` Re-Deployment (`6/6` E2E TX + `3%` Free-Tier Pool on-chain) & Full Docs/Whitepapers/README/Landing Sync (`v0.9.1-audit-pack-sync`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.9.0-freemium-pool` → **`v0.9.1-audit-pack-sync`** (`main`, tag `v0.9.1-audit-pack-sync`)
+- **Tracciamento Temporale:** Avvio: `2026-12-03 14:00` | Fine: `2026-12-03 14:33` | Durata Attiva: `~14 min` *(parallelo `22 min` con `KZ-023`)*
+- **Ipotesi PDCA (Plan):** Se ri-deployamo `v0.9.0-freemium-pool` live su Arbitrum Sepolia (`421614`) verificando `6/6` TX E2E incluso l'accantonamento on-chain del `3%` Free-Tier Pool e sincronizziamo al 100% Whitepaper IT/EN `v1.1`, `README.md`, Landing Page `site/index.html` e CMDB, garantiremo una single source of truth auditabile e coerente prima dell'audit esterno entro `v0.9.1-audit-pack-sync`.
+- **Scope Tecnico:** Full-Stack L2 / Docs & CMDB (`contracts/script/`, `docs/WHITEPAPER-magma-protocol*.md`, `README.md`, `site/index.html`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_freemium_pool`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Re-deploy live su Arbitrum Sepolia (`421614`, costo `0.00065 ETH`): `MockUSDT 0x7c09f232...`, `MagmaComputeEscrow 0x4E111568...`
+  - [x] `6/6` E2E TX verificate on-chain: `configureFreeTier(3%,10%)` (`0xa1f18cec...`) + `verifyAndSettleProRata` (`0x1abd7ad8...`) con `freeTierPool = 30,000 µUSDt` e `Worker Vault = 775,257 µUSDt`
+  - [x] Sincronizzazione completa documentazione & CMDB (`v0.9.1-audit-pack-sync`): `WHITEPAPER` IT/EN `v1.1` (`40/40` heading `1:1`), `README.md`, `site/index.html` (`148/148` chiavi EN/IT, `0` XSS/`0` CDN/`0` `.crypto`) e `4/4` CMDB validi *(Nota follow-up operativo non bloccante: sync Google Slides Pitch Deck IT/EN rinviato per errore TLS Schannel locale sul download del tool `gslides`)*
+  - [x] **QA Gate: PASS definitivo (`0 P0, 0 P1, 0 P2`)** certificato su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.9.1-audit-pack-sync` — `0 P0`, `0 P1`, `0 P2`, `46/46` Rust `0` warning, `20/20` Foundry `512` fuzz runs + EIP-170 `23,893 / 24,576 B` `+683 B`, `13/13` Node, `258/258` Console i18n, `148/148` `site/index.html` EN/IT `0` XSS/`0` CDN/`0` `.crypto`, `40/40` Whitepaper IT/EN 1:1, `4/4` CMDB validi, `0` segreti/PII).
+
+- **ID:** KZ-023
+- **Collegato a Roadmap:** RM-08
+- **Titolo:** External Security Audit Pack (`docs/AUDIT-PACK-v0.9.0.md`) per `MagmaComputeEscrow.sol` (`v0.9.0-freemium-pool`, `23,893 B` EIP-170)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.9.0-freemium-pool` → **`v0.9.1-audit-pack-sync`** (`main`, tag `v0.9.1-audit-pack-sync`)
+- **Tracciamento Temporale:** Avvio: `2026-12-03 14:06` | Fine: `2026-12-03 14:33` | Durata Attiva: `~8 min` *(parallelo `22 min` con `KZ-022`)*
+- **Ipotesi PDCA (Plan):** Se confezioniamo un External Security Audit Pack auto-consistente (`docs/AUDIT-PACK-v0.9.0.md`) con hash SHA-256 frozen di `MagmaComputeEscrow.sol`, `10` invarianti formali, superficie ABI completa, `1,000` extended fuzz runs e indirizzi live Arbitrum Sepolia, ridurremo i tempi di onboarding degli auditor esterni e certificheremo `KZ-019` + `KZ-021b` in un unico passaggio entro `v0.9.1-audit-pack-sync`.
+- **Scope Tecnico:** Security / Smart Contract Audit Documentation (`docs/AUDIT-PACK-v0.9.0.md`, `contracts/MagmaComputeEscrow.sol` frozen) | **Feature Flag:** `N/A (External Security Audit Pack)`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Code freeze certificato con SHA-256 `BD3F6AD0957E0773B7D7C170A7BAA408DFE7F25FA673B5BA641AF14DAC54B5A8` verificato bit-per-bit (`0` diff sul codice Solidity, `23,893 / 24,576 B` EIP-170)
+  - [x] Specifica completa in `docs/AUDIT-PACK-v0.9.0.md`: `10` Formal Invariants (`INV-01`..`INV-10`), `36` external ABI selectors, `18` custom errors, `32` events e indirizzi & TX live Arbitrum Sepolia `v0.9.0`
+  - [x] `1,000` extended fuzz runs verificati con successo su Foundry
+  - [x] **QA Gate: PASS definitivo (`0 P0, 0 P1, 0 P2`)** certificato su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.9.1-audit-pack-sync` — `0 P0`, `0 P1`, `0 P2`, Audit Pack SHA-256 `BD3F6AD0957E...` match bit-per-bit, `0` diff Solidity, `1,000` extended fuzz runs, `20/20` Foundry + `512` fuzz runs, EIP-170 `23,893 / 24,576 B`, `0` segreti/PII).
