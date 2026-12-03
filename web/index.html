@@ -170,6 +170,22 @@
       padding: 8px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border);
       display: none; word-break: break-all;
     }
+    .free-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 8px 16px; background: rgba(0, 196, 167, 0.08); border-bottom: 1px solid rgba(0, 196, 167, 0.3);
+      font-size: 12px; font-family: var(--mono); color: #b2f5ea;
+    }
+    .free-upgrade-banner {
+      display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 10px 16px; background: rgba(255, 87, 34, 0.12); border-bottom: 1px solid rgba(255, 87, 34, 0.42);
+      font-size: 12.5px; color: #ffd1c2;
+    }
+    .free-subpanel {
+      border-top: 1px solid var(--border);
+      padding: 16px;
+      background: rgba(0, 196, 167, 0.03);
+      display: flex; flex-direction: column; gap: 14px;
+    }
     @media (max-width: 980px) {
       .plan-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -318,6 +334,9 @@
               <select id="planSelect" onchange="onPlanChange()" title="On-Chain Plan"></select>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="btnStartFree" class="btn btn-teal" onclick="toggleFreeMode()" data-i18n="btn_start_free">
+                ⚡ Prova Gratis (Rete 8 GB)
+              </button>
               <button id="btnBuyPass" class="btn btn-ghost" onclick="buyMagmaPass()">
                 1. Compra Pass 10 mUSDt (30gg)
               </button>
@@ -339,6 +358,18 @@
               <button id="btnThinkOn" class="sub-pill" onclick="setThinkingMode(true)">🧠 Deep Thinking</button>
             </div>
             <span id="noThinkingBadge" class="pill" style="display:none; font-size:11px;">Modalità Standard</span>
+          </div>
+
+          <!-- Free Tier Live Fair-Use Strip & Upgrade Banner (KZ-021b) -->
+          <div id="freeModeBar" class="free-bar">
+            <span id="freeModeBadge">Free Tier • 20/20 turni • max 512 tok • Class S/M</span>
+            <button type="button" class="btn btn-ghost" style="padding:4px 10px; font-size:11px;" onclick="toggleFreeMode()" data-i18n="btn_exit_free">Esci Free Mode</button>
+          </div>
+          <div id="freeUpgradeBanner" class="free-upgrade-banner">
+            <span id="freeUpgradeText"></span>
+            <button id="btnFreeUpgrade" type="button" class="btn btn-magma" style="padding:6px 12px; font-size:12px;" onclick="upgradeFromFreeMode()" data-i18n="btn_upgrade_starter">
+              Passa a Starter 10 USDt (200,000 CU • tutti i modelli)
+            </button>
           </div>
 
           <div id="chatMessages" class="messages">
@@ -627,6 +658,56 @@
             <tr><td colspan="9" style="color:var(--text-muted)" data-i18n="plan_loading">Caricamento listini on-chain...</td></tr>
           </tbody>
         </table>
+
+        <!-- KZ-021b: Free-Tier Growth Pool Sub-Panel (0% Deficit • Self-Funded) -->
+        <div class="free-subpanel">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <span class="panel-title" data-i18n="free_pool_title">🌱 Free-Tier Growth Pool (0% Deficit • Self-Funded)</span>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span id="freePoolBalancePill" class="pill teal">Pool: 0.00 mUSDt</span>
+              <button class="btn btn-ghost" style="padding:5px 10px; font-size:11.5px;" onclick="loadOperatorFreeTierStatus()" data-i18n="free_btn_refresh">↻ Aggiorna Pool</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="slider-row" style="margin-bottom:0;">
+              <label>
+                <span data-i18n="free_lbl_active_alloc">Active Fee Allocation (0–10%):</span>
+                <strong id="lblFreeActivePct" class="mono">3.0% (300 bps)</strong>
+              </label>
+              <input id="freeActivePctInput" type="range" min="0" max="10" step="0.5" value="3" oninput="updateFreeTierPreview()" />
+            </div>
+            <div class="slider-row" style="margin-bottom:0;">
+              <label>
+                <span data-i18n="free_lbl_breakage_alloc">Breakage Allocation (0–25%):</span>
+                <strong id="lblFreeBreakagePct" class="mono">10.0% (1000 bps)</strong>
+              </label>
+              <input id="freeBreakagePctInput" type="range" min="0" max="25" step="1" value="10" oninput="updateFreeTierPreview()" />
+            </div>
+          </div>
+
+          <div id="freeTierPreviewBar" class="plan-preview-bar">—</div>
+
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button id="btnSaveFreeConfig" class="btn btn-teal" onclick="saveFreeTierConfig()" data-i18n="free_btn_save">Salva Config Free-Tier</button>
+            <button id="btnSettleFreePool" class="btn btn-magma" onclick="settleFreeTierPoolOnChain()" data-i18n="free_btn_settle">💰 Liquida Free-Tier Pool (70/30)</button>
+            <div id="freeTierStatusBox" class="plan-status-box"></div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="free_th_worker">Worker Free-Tier</th>
+                <th data-i18n="free_th_cu">Free CU Erogate</th>
+                <th data-i18n="free_th_conv">Conversion Points</th>
+                <th data-i18n="free_th_share">Quota 70/30</th>
+              </tr>
+            </thead>
+            <tbody id="freeTierWorkersBody">
+              <tr><td colspan="4" style="color:var(--text-muted)" data-i18n="free_workers_empty">Nessuna CU Free erogata nell'epoca corrente.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div class="panel">
@@ -752,6 +833,12 @@
     let remainingCu = 200000;
     let consumedCu = 0;
     let totalTokens = 0;
+    let freeModeActive = false;
+    let freeTurnsRemaining = 20;
+    let freeTurnsLimit = 20;
+    let freeMaxTokens = 512;
+    let freeRefTokenMem = '';
+    let operatorFreeTierState = null;
     let initialBalances = null;
     let explorerUrl = '';
     let wdkEnabled = false;
@@ -826,6 +913,11 @@
       renderPlanSelect();
       renderOperatorPlans();
       updatePlanPreview();
+      updateFreeModeBadge();
+      updateFreeTierPreview();
+      if (operatorFreeTierState && operatorFreeTierState.ledger) {
+        renderFreeTierWorkers(operatorFreeTierState.ledger.workers || []);
+      }
       updateCuUi();
       pollTelemetry();
       refreshBalances();
@@ -911,7 +1003,7 @@
       };
       document.getElementById('topbarTitle').textContent = titles[id] || t('title_chat');
       if (cachedWalletInfo) renderNetworkWalletPill(cachedWalletInfo);
-      if (id === 'network') { refreshBalances(); loadPlans(); refreshP2PPeers(); }
+      if (id === 'network') { refreshBalances(); loadPlans(); loadOperatorFreeTierStatus(); refreshP2PPeers(); }
       if (id === 'stake') refreshStakeInfo();
     }
 
@@ -957,6 +1049,14 @@
         ctrl.classList.add('hidden');
         noBadge.style.display = 'inline-flex';
         thinkingEnabled = false;
+      }
+
+      if (freeModeActive) {
+        if (Number(m.mult || 1) > 4) {
+          showFreeUpgradeBanner(tf('free_upgrade_model_msg', { model: mName, cls: m.classLabel || 'Class L/XL' }));
+        } else if (freeTurnsRemaining > 0) {
+          hideFreeUpgradeBanner();
+        }
       }
     }
 
@@ -1405,6 +1505,279 @@
       }
     }
 
+    function updateFreeModeBadge() {
+      const bar = document.getElementById('freeModeBar');
+      const badge = document.getElementById('freeModeBadge');
+      const btnFree = document.getElementById('btnStartFree');
+      if (bar) bar.style.display = freeModeActive ? 'flex' : 'none';
+      if (badge) {
+        badge.textContent = tf('free_mode_badge_fmt', {
+          rem: freeTurnsRemaining,
+          limit: freeTurnsLimit,
+          maxTok: freeMaxTokens,
+        });
+      }
+      if (btnFree) {
+        btnFree.textContent = freeModeActive ? t('btn_free_active') : t('btn_start_free');
+        btnFree.className = freeModeActive ? 'btn btn-magma' : 'btn btn-teal';
+      }
+    }
+
+    function showFreeUpgradeBanner(msg) {
+      const banner = document.getElementById('freeUpgradeBanner');
+      const txt = document.getElementById('freeUpgradeText');
+      if (txt) txt.textContent = msg || t('free_upgrade_default_msg');
+      if (banner) banner.style.display = 'flex';
+    }
+
+    function hideFreeUpgradeBanner() {
+      const banner = document.getElementById('freeUpgradeBanner');
+      if (banner) banner.style.display = 'none';
+    }
+
+    async function toggleFreeMode() {
+      if (activeTaskId) {
+        appendMsg('system', t('free_err_close_paid_first'));
+        return;
+      }
+      freeModeActive = !freeModeActive;
+      if (freeModeActive) {
+        try {
+          const res = await apiFetch('/free/status');
+          if (res.ok) {
+            const d = await res.json();
+            if (d.rate_limit) {
+              freeTurnsRemaining = Number(d.rate_limit.remaining ?? 20);
+              freeTurnsLimit = Number(d.rate_limit.limit ?? 20);
+              freeMaxTokens = Number(d.rate_limit.maxTokens ?? 512);
+            }
+          }
+        } catch {}
+        document.getElementById('chatInput').disabled = false;
+        document.getElementById('btnSend').disabled = false;
+        document.getElementById('activeTaskLabel').textContent = t('free_active_label');
+        document.getElementById('activeWorkerLabel').textContent = t('free_active_worker_sub');
+        updateFreeModeBadge();
+        const selectedId = document.getElementById('modelSelect')?.value;
+        const m = modelCatalog.find((x) => x.id === selectedId);
+        if (m && Number(m.mult || 1) > 4) {
+          showFreeUpgradeBanner(tf('free_upgrade_model_msg', { model: modelName(m, selectedId), cls: m.classLabel || 'Class L/XL' }));
+        } else if (freeTurnsRemaining <= 0) {
+          showFreeUpgradeBanner(t('free_upgrade_limit_msg'));
+        } else {
+          hideFreeUpgradeBanner();
+        }
+        appendMsg('system', tf('msg_free_mode_started', { rem: freeTurnsRemaining, limit: freeTurnsLimit, maxTok: freeMaxTokens }));
+        document.getElementById('chatInput').focus();
+      } else {
+        hideFreeUpgradeBanner();
+        updateFreeModeBadge();
+        if (!activeTaskId) {
+          document.getElementById('chatInput').disabled = true;
+          document.getElementById('btnSend').disabled = true;
+          document.getElementById('activeTaskLabel').textContent = t('active_task_none');
+          document.getElementById('activeWorkerLabel').textContent = t('waiting_routing');
+        }
+      }
+    }
+
+    async function upgradeFromFreeMode() {
+      await buyMagmaPass();
+      if (freeModeActive) {
+        freeModeActive = false;
+        hideFreeUpgradeBanner();
+        updateFreeModeBadge();
+      }
+    }
+
+    function setFreeTierStatusBox(message, txHash = '', isError = false) {
+      const box = document.getElementById('freeTierStatusBox');
+      if (!box) return;
+      while (box.firstChild) box.removeChild(box.firstChild);
+      if (!message) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      box.style.borderColor = isError ? 'rgba(255,77,109,0.5)' : 'rgba(0,196,167,0.45)';
+      box.style.color = isError ? '#ffb3c1' : '#b2f5ea';
+      const span = document.createElement('span');
+      span.textContent = message;
+      box.appendChild(span);
+
+      const isTx = typeof txHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(txHash);
+      if (isTx) {
+        box.appendChild(document.createTextNode(' • TX: '));
+        if (explorerUrl && /^https?:\/\//i.test(explorerUrl)) {
+          const link = document.createElement('a');
+          link.href = `${explorerUrl}/tx/${txHash}`;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.style.color = 'var(--magma)';
+          link.style.textDecoration = 'underline';
+          link.textContent = `${txHash.slice(0, 12)}...${txHash.slice(-6)}`;
+          box.appendChild(link);
+        } else {
+          const txSpan = document.createElement('span');
+          txSpan.textContent = `${txHash.slice(0, 12)}...${txHash.slice(-6)}`;
+          box.appendChild(txSpan);
+        }
+      }
+    }
+
+    function updateFreeTierPreview() {
+      const activePct = Number(document.getElementById('freeActivePctInput')?.value || 0);
+      const breakPct = Number(document.getElementById('freeBreakagePctInput')?.value || 0);
+      const activeBps = Math.round(activePct * 100);
+      const breakBps = Math.round(breakPct * 100);
+      const lblA = document.getElementById('lblFreeActivePct');
+      const lblB = document.getElementById('lblFreeBreakagePct');
+      if (lblA) lblA.textContent = `${activePct.toFixed(1)}% (${activeBps} bps)`;
+      if (lblB) lblB.textContent = `${breakPct.toFixed(1)}% (${breakBps} bps)`;
+
+      const poolMicro = Number(operatorFreeTierState?.onchain?.pool_micro || 0);
+      const bar = document.getElementById('freeTierPreviewBar');
+      if (bar) {
+        bar.textContent = tf('free_preview_fmt', {
+          activePct: activePct.toFixed(1),
+          breakPct: breakPct.toFixed(1),
+          pool: fmtUsdt(poolMicro),
+        });
+      }
+    }
+
+    function renderFreeTierWorkers(workers) {
+      const body = document.getElementById('freeTierWorkersBody');
+      if (!body) return;
+      const loc = currentLang === 'it' ? 'it-IT' : 'en-US';
+      while (body.firstChild) body.removeChild(body.firstChild);
+
+      const list = Array.isArray(workers) ? workers : [];
+      if (list.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.style.color = 'var(--text-muted)';
+        td.textContent = t('free_workers_empty');
+        tr.appendChild(td);
+        body.appendChild(tr);
+        return;
+      }
+
+      for (const w of list) {
+        const tr = document.createElement('tr');
+
+        const tdAddr = document.createElement('td');
+        tdAddr.className = 'mono';
+        tdAddr.style.fontSize = '11.5px';
+        const addrStr = String(w.worker || '');
+        tdAddr.textContent = addrStr.length > 16 ? `${addrStr.slice(0, 10)}...${addrStr.slice(-4)}` : addrStr;
+        tr.appendChild(tdAddr);
+
+        const tdCu = document.createElement('td');
+        tdCu.className = 'mono';
+        tdCu.textContent = `${Number(w.free_cu || 0).toLocaleString(loc)} CU`;
+        tr.appendChild(tdCu);
+
+        const tdConv = document.createElement('td');
+        tdConv.className = 'mono';
+        tdConv.textContent = `${Number(w.conversion_points || 0).toLocaleString(loc)} (${Number(w.conversions || 0)} conv)`;
+        tr.appendChild(tdConv);
+
+        const tdShare = document.createElement('td');
+        tdShare.className = 'mono';
+        tdShare.textContent = `70%: ${Number(w.compute_share_pct || 0).toFixed(1)}% • 30%: ${Number(w.conversion_share_pct || 0).toFixed(1)}%`;
+        tr.appendChild(tdShare);
+
+        body.appendChild(tr);
+      }
+    }
+
+    async function loadOperatorFreeTierStatus() {
+      try {
+        const res = await apiFetch('/operator/free-tier/status');
+        if (!res.ok) return;
+        const d = await res.json();
+        if (!d.ok) return;
+        operatorFreeTierState = d;
+        const pill = document.getElementById('freePoolBalancePill');
+        if (pill) {
+          const tag = d.onchain?.onchain_supported ? '' : ' (off-chain preview)';
+          pill.textContent = `Pool: ${fmtUsdt(d.onchain?.pool_micro || 0)}${tag}`;
+        }
+        const inA = document.getElementById('freeActivePctInput');
+        const inB = document.getElementById('freeBreakagePctInput');
+        if (inA && typeof d.onchain?.active_bps === 'number') {
+          inA.value = String((d.onchain.active_bps / 100).toFixed(1));
+        }
+        if (inB && typeof d.onchain?.breakage_bps === 'number') {
+          inB.value = String((d.onchain.breakage_bps / 100).toFixed(0));
+        }
+        updateFreeTierPreview();
+        renderFreeTierWorkers(d.ledger?.workers || []);
+      } catch {}
+    }
+
+    async function saveFreeTierConfig() {
+      const btn = document.getElementById('btnSaveFreeConfig');
+      const activePct = Number(document.getElementById('freeActivePctInput')?.value || 0);
+      const breakPct = Number(document.getElementById('freeBreakagePctInput')?.value || 0);
+      const active_bps = Math.round(activePct * 100);
+      const breakage_bps = Math.round(breakPct * 100);
+      btn.disabled = true;
+      setFreeTierStatusBox(t('free_status_saving'), '', false);
+      try {
+        const res = await apiFetch('/operator/free-tier/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ active_bps, breakage_bps, min_settle_interval: 0 }),
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) {
+          setFreeTierStatusBox(d.error || 'Save config failed', '', true);
+          return;
+        }
+        await loadOperatorFreeTierStatus();
+        const msg = d.warning
+          ? `${t('free_saved_ok')} (${d.warning})`
+          : tf('free_saved_fmt', { activePct: activePct.toFixed(1), breakPct: breakPct.toFixed(1) });
+        setFreeTierStatusBox(msg, d.tx || '', false);
+      } catch (err) {
+        setFreeTierStatusBox(err.message || 'Config error', '', true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function settleFreeTierPoolOnChain() {
+      const btn = document.getElementById('btnSettleFreePool');
+      btn.disabled = true;
+      setFreeTierStatusBox(t('free_status_settling'), '', false);
+      try {
+        const res = await apiFetch('/operator/free-tier/settle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+        const d = await res.json();
+        if (!res.ok || !d.ok) {
+          setFreeTierStatusBox(d.error || 'Settle failed', '', true);
+          return;
+        }
+        await loadOperatorFreeTierStatus();
+        await refreshBalances();
+        setFreeTierStatusBox(
+          tf('free_settled_ok', { amount: fmtUsdt(d.settled_micro_usdt || 0) }),
+          d.tx || '',
+          false
+        );
+      } catch (err) {
+        setFreeTierStatusBox(err.message || 'Settle error', '', true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     function updateCuUi() {
       const loc = currentLang === 'it' ? 'it-IT' : 'en-US';
       const maxCu = Math.max(1, Number(planMaxCu || defaultStarterCu));
@@ -1425,20 +1798,23 @@
       btn.disabled = true;
       btn.textContent = t('btn_buying_pass');
       try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (freeRefTokenMem) headers['X-Magma-Free-Ref'] = freeRefTokenMem;
         const subRes = await apiFetch('/subscribe', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({ plan_id: targetPlanId }),
         });
         const subData = await subRes.json();
         if (!subRes.ok || !subData.ok) throw new Error(subData.error || 'Subscribe failed');
         const paidLabel = fmtUsdt(subData.price_usdt_micro || planPriceMicro);
         logTx(`subscribe(#${subData.plan_id || targetPlanId} • ${paidLabel})`, subData.tx_subscribe);
+        const convSuffix = subData.conversion_attributed ? ` ${t('msg_conversion_attributed')}` : '';
         appendMsg('system', tf('msg_plan_bought_fmt', {
           name: subData.plan_name || (plan ? plan.name : `#${targetPlanId}`),
           price: paidLabel,
           cu: Number(subData.included_cu || planMaxCu).toLocaleString(currentLang === 'it' ? 'it-IT' : 'en-US'),
-        }));
+        }) + convSuffix);
         await refreshBalances();
       } catch (err) {
         appendMsg('error', `${t('err_prefix')} ${err.message}`);
@@ -1514,14 +1890,18 @@
     }
 
     async function sendChat() {
-      if (!activeTaskId) return;
+      if (!activeTaskId && !freeModeActive) return;
       const input = document.getElementById('chatInput');
       const prompt = input.value.trim();
       if (!prompt) return;
 
+      const isFreeTurn = freeModeActive && !activeTaskId;
+      const selectedModelId = document.getElementById('modelSelect').value;
       const mode = document.getElementById('workloadSelect').value;
       const weight = mode === 'code' ? 5 : 1;
-      const label = (mode === 'code' ? 'Coding (5x)' : 'Chat (1x)') + (thinkingEnabled ? ' • 🧠 Thinking' : ' • ⚡ Fast');
+      const label = isFreeTurn
+        ? '⚡ Free Tier (Class S/M • max 512 tok)'
+        : (mode === 'code' ? 'Coding (5x)' : 'Chat (1x)') + (thinkingEnabled ? ' • 🧠 Thinking' : ' • ⚡ Fast');
 
       input.value = '';
       input.disabled = true;
@@ -1534,7 +1914,7 @@
 
       let thinkDetails = null;
       let thinkPre = null;
-      if (thinkingEnabled) {
+      if (!isFreeTurn && thinkingEnabled) {
         thinkDetails = document.createElement('details');
         thinkDetails.className = 'think-box';
         thinkDetails.open = true;
@@ -1558,17 +1938,33 @@
       box.scrollTop = box.scrollHeight;
 
       try {
-        const res = await apiFetch('/session/chat/stream', {
+        const endpoint = isFreeTurn ? '/free/chat/stream' : '/session/chat/stream';
+        const reqHeaders = { 'Content-Type': 'application/json' };
+        if (isFreeTurn && freeRefTokenMem) reqHeaders['X-Magma-Free-Ref'] = freeRefTokenMem;
+        const reqPayload = isFreeTurn
+          ? { model_id: selectedModelId, system: t('llm_system_prompt'), prompt }
+          : { task_id: activeTaskId, system: t('llm_system_prompt'), prompt, thinking: thinkingEnabled, workload: mode };
+
+        const res = await apiFetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            task_id: activeTaskId,
-            system: t('llm_system_prompt'),
-            prompt,
-            thinking: thinkingEnabled,
-            workload: mode
-          })
+          headers: reqHeaders,
+          body: JSON.stringify(reqPayload)
         });
+
+        if (!res.ok) {
+          let errBody = {};
+          try { errBody = await res.json(); } catch {}
+          if (isFreeTurn && (res.status === 402 || res.status === 429 || errBody.upgrade_required)) {
+            if (typeof errBody.remaining === 'number') freeTurnsRemaining = errBody.remaining;
+            if (typeof errBody.limit === 'number') freeTurnsLimit = errBody.limit;
+            updateFreeModeBadge();
+            showFreeUpgradeBanner(errBody.error || t('free_upgrade_limit_msg'));
+          }
+          throw new Error(errBody.error || `HTTP ${res.status}`);
+        }
+
+        const refHeader = res.headers.get('X-Magma-Free-Ref');
+        if (refHeader) freeRefTokenMem = refHeader;
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -1600,24 +1996,33 @@
                 thinkDetails.open = false;
                 thinkDetails.querySelector('summary').textContent = t('think_done');
               }
-              const tok = Number(ev.total_tokens || 1);
-              const tokPerCu = Number(ev.tokens_per_cu || currentTokensPerCu || 1000);
-              const cuCost = (typeof ev.cu_cost === 'number' && Number.isFinite(ev.cu_cost))
-                ? ev.cu_cost
-                : Math.max(1, Math.ceil((tok * weight * activeModelMultiplier) / tokPerCu));
-              totalTokens += tok;
-              if (typeof ev.session_max_cu === 'number' && ev.session_max_cu > 0) {
-                planMaxCu = ev.session_max_cu;
-              }
-              consumedCu = (typeof ev.session_consumed_cu === 'number' && Number.isFinite(ev.session_consumed_cu))
-                ? ev.session_consumed_cu
-                : (consumedCu + cuCost);
-              remainingCu = (typeof ev.session_remaining_cu === 'number' && Number.isFinite(ev.session_remaining_cu))
-                ? ev.session_remaining_cu
-                : Math.max(0, remainingCu - cuCost);
-              updateCuUi();
               const speedStr = ev.tok_per_sec ? ` • ${ev.tok_per_sec} tok/s` : '';
-              metaDiv.textContent = `${ev.model} • ${ev.elapsed_ms} ms${speedStr} • GPU ${ev.gpu_temp_c}°C • ${tok} tok × ${weight}x × ${activeModelMultiplier}x / ${tokPerCu} = -${cuCost} CU`;
+              if (isFreeTurn) {
+                if (typeof ev.remaining_free_turns === 'number') freeTurnsRemaining = ev.remaining_free_turns;
+                if (typeof ev.free_limit === 'number') freeTurnsLimit = ev.free_limit;
+                if (ev.free_ref_token) freeRefTokenMem = ev.free_ref_token;
+                updateFreeModeBadge();
+                if (freeTurnsRemaining <= 0) showFreeUpgradeBanner(t('free_upgrade_limit_msg'));
+                metaDiv.textContent = `⚡ Free Tier • ${ev.model} • ${ev.elapsed_ms} ms${speedStr} • GPU ${ev.gpu_temp_c}°C • ${ev.total_tokens} tok (-${ev.free_cu} Free CU) • ${freeTurnsRemaining}/${freeTurnsLimit}`;
+              } else {
+                const tok = Number(ev.total_tokens || 1);
+                const tokPerCu = Number(ev.tokens_per_cu || currentTokensPerCu || 1000);
+                const cuCost = (typeof ev.cu_cost === 'number' && Number.isFinite(ev.cu_cost))
+                  ? ev.cu_cost
+                  : Math.max(1, Math.ceil((tok * weight * activeModelMultiplier) / tokPerCu));
+                totalTokens += tok;
+                if (typeof ev.session_max_cu === 'number' && ev.session_max_cu > 0) {
+                  planMaxCu = ev.session_max_cu;
+                }
+                consumedCu = (typeof ev.session_consumed_cu === 'number' && Number.isFinite(ev.session_consumed_cu))
+                  ? ev.session_consumed_cu
+                  : (consumedCu + cuCost);
+                remainingCu = (typeof ev.session_remaining_cu === 'number' && Number.isFinite(ev.session_remaining_cu))
+                  ? ev.session_remaining_cu
+                  : Math.max(0, remainingCu - cuCost);
+                updateCuUi();
+                metaDiv.textContent = `${ev.model} • ${ev.elapsed_ms} ms${speedStr} • GPU ${ev.gpu_temp_c}°C • ${tok} tok × ${weight}x × ${activeModelMultiplier}x / ${tokPerCu} = -${cuCost} CU`;
+              }
             } else if (ev.type === 'error') {
               throw new Error(ev.error);
             }
@@ -2000,6 +2405,8 @@
       refreshBalances();
       refreshP2PPeers();
       refreshUpdaterStatus();
+      if (SURFACE === 'operator' || SURFACE === 'all') loadOperatorFreeTierStatus();
+      updateFreeTierPreview();
       if (SURFACE === 'stake') refreshStakeInfo();
       setInterval(pollTelemetry, 4000);
     })();

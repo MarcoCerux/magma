@@ -373,6 +373,8 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
     p === '/subscribe' ||
     p === '/route' ||
     p.startsWith('/session/') ||
+    p === '/free/status' ||
+    p === '/free/chat/stream' ||
     p === '/v1/models' ||
     p === '/v1/chat/completions' ||
     p === '/mcp'
@@ -382,7 +384,12 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
     expectedSurface = 'stake';
   } else if (p.startsWith('/worker/') || p === '/p2p/heartbeat') {
     expectedSurface = 'worker';
-  } else if (p === '/epoch/breakage' || p === '/p2p/spot-check' || p.startsWith('/operator/plans/')) {
+  } else if (
+    p === '/epoch/breakage' ||
+    p === '/p2p/spot-check' ||
+    p.startsWith('/operator/plans/') ||
+    p.startsWith('/operator/free-tier/')
+  ) {
     expectedSurface = 'operator';
   }
 

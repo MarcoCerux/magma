@@ -9,6 +9,7 @@
 //! - Spot-Check anti-downgrade con quarantena immediata e flag `slash_candidate` per `slashForFraud()`.
 
 use std::collections::HashMap;
+use std::net::IpAddr;
 
 use crate::net_http::json_escape;
 
@@ -195,6 +196,52 @@ pub struct SpotCheckResult {
     pub slash_candidate: bool,
 }
 
+/// Deriva la subnet normalizzata da un indirizzo IP (per difesa Anti-Self-Farming / Anti-Self-Referral):
+/// - IPv4 loopback (`127.x.y.z`) o IPv6 loopback (`::1`) -> `"loopback"`
+/// - IPv4 -> primi 3 ottetti `/24` (es. `"192.168.1.42"` -> `"192.168.1.0/24"`)
+/// - IPv6 -> primi 3 gruppi `/48` (es. `"2001:db8:abcd::1"` -> `"2001:db8:abcd::/48"`)
+pub fn derive_ip_subnet(ip: &str) -> String {
+    let trimmed = ip.trim();
+    if trimmed.is_empty() {
+        return "unknown".to_string();
+    }
+    // Rimuove eventuale bracket IPv6 o porta (`[2001:db8::1]:443` oppure `192.168.1.42:7800`)
+    let cleaned = if let Some(rest) = trimmed.strip_prefix('[') {
+        rest.split(']').next().unwrap_or(rest)
+    } else if trimmed.matches(':').count() == 1 {
+        trimmed.split(':').next().unwrap_or(trimmed)
+    } else {
+        trimmed
+    };
+
+    match cleaned.parse::<IpAddr>() {
+        Ok(IpAddr::V4(v4)) => {
+            if v4.is_loopback() {
+                "loopback".to_string()
+            } else {
+                let [a, b, c, _] = v4.octets();
+                format!("{a}.{b}.{c}.0/24")
+            }
+        }
+        Ok(IpAddr::V6(v6)) => {
+            if v6.is_loopback() {
+                "loopback".to_string()
+            } else if let Some(v4) = v6.to_ipv4_mapped() {
+                if v4.is_loopback() {
+                    "loopback".to_string()
+                } else {
+                    let [a, b, c, _] = v4.octets();
+                    format!("{a}.{b}.{c}.0/24")
+                }
+            } else {
+                let [g0, g1, g2, ..] = v6.segments();
+                format!("{g0:x}:{g1:x}:{g2:x}::/48")
+            }
+        }
+        Err(_) => cleaned.to_ascii_lowercase(),
+    }
+}
+
 /// Calcola il boost sub-lineare (logaritmico) da stake del Worker, cappato a `2.0x`
 /// per premiare il capitale in stake senza mai mandare in starvation i Worker a 0 capitale.
 pub fn sublinear_stake_boost(worker_staked_usdt: f64) -> f64 {
@@ -231,6 +278,8 @@ pub struct PeerRecord {
     pub active_jobs: u32,
     pub max_concurrent_jobs: u32,
     pub worker_staked_usdt: f64,
+    pub peer_ip: String,
+    pub peer_subnet: String,
     swrr_current_weight: f64,
 }
 
@@ -391,6 +440,8 @@ impl PeerRegistry {
             active_jobs,
             max_concurrent_jobs,
             worker_staked_usdt,
+            peer_ip,
+            peer_subnet,
             swrr_current_weight,
         ) = prev
             .map(|p| {
@@ -402,10 +453,23 @@ impl PeerRegistry {
                     p.active_jobs,
                     p.max_concurrent_jobs,
                     p.worker_staked_usdt,
+                    p.peer_ip.clone(),
+                    p.peer_subnet.clone(),
                     p.swrr_current_weight,
                 )
             })
-            .unwrap_or((0, 0, 0.0, String::new(), 0, 1, 0.0, 0.0));
+            .unwrap_or((
+                0,
+                0,
+                0.0,
+                String::new(),
+                0,
+                1,
+                0.0,
+                String::new(),
+                String::new(),
+                0.0,
+            ));
 
         let record = PeerRecord {
             worker: worker_trimmed.to_string(),
@@ -430,11 +494,25 @@ impl PeerRegistry {
             active_jobs,
             max_concurrent_jobs,
             worker_staked_usdt,
+            peer_ip,
+            peer_subnet,
             swrr_current_weight,
         };
 
         self.peers.insert(key, record);
         Ok(quarantine)
+    }
+
+    /// Registra l'IP remoto reale del Worker (da `TcpStream::peer_addr`) derivandone automaticamente la subnet.
+    pub fn set_worker_network(&mut self, worker: &str, peer_ip: impl Into<String>) -> bool {
+        let key = worker.trim().to_lowercase();
+        let Some(peer) = self.peers.get_mut(&key) else {
+            return false;
+        };
+        let ip = peer_ip.into();
+        peer.peer_subnet = derive_ip_subnet(&ip);
+        peer.peer_ip = ip;
+        true
     }
 
     /// Imposta lo stake USDt del Worker per il boost sub-lineare (`KZ-020`).

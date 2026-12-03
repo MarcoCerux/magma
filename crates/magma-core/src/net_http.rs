@@ -3,6 +3,7 @@
 //! Zero dipendenze esterne, nessuna interferenza di proxy locali su `127.0.0.1`,
 //! e compilazione istantanea per tutta l'architettura distribuita di Magma.
 
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::Duration;
@@ -80,9 +81,24 @@ fn http_request(
     })
 }
 
-/// Legge una richiesta HTTP completa dal socket (gestendo correttamente `Content-Length`).
-pub fn read_http_request(stream: &mut TcpStream) -> Result<(String, String, String), String> {
+/// Metadati completi di una richiesta HTTP/1.1 in ingresso, incluso l'IP remoto reale del socket.
+#[derive(Debug, Clone, Default)]
+pub struct HttpRequestMeta {
+    pub method: String,
+    pub path: String,
+    pub body: String,
+    pub remote_ip: String,
+    pub headers: HashMap<String, String>,
+}
+
+/// Legge una richiesta HTTP completa dal socket includendo `remote_ip` (da `peer_addr`) e header.
+pub fn read_http_request_with_meta(stream: &mut TcpStream) -> Result<HttpRequestMeta, String> {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+    let remote_ip = stream
+        .peer_addr()
+        .map(|addr| addr.ip().to_string())
+        .unwrap_or_else(|_| "unknown".to_string());
+
     let mut data = Vec::new();
     let mut chunk = [0u8; 4096];
     let mut header_end: Option<usize> = None;
@@ -120,17 +136,53 @@ pub fn read_http_request(stream: &mut TcpStream) -> Result<(String, String, Stri
     let head = String::from_utf8_lossy(&data[..pos]);
     let body = String::from_utf8_lossy(&data[pos..]).trim().to_string();
 
-    let first_line = head.lines().next().unwrap_or("");
+    let mut lines = head.lines();
+    let first_line = lines.next().unwrap_or("");
     let mut parts = first_line.split_whitespace();
     let method = parts.next().unwrap_or("").to_string();
     let path = parts.next().unwrap_or("").to_string();
 
-    Ok((method, path, body))
+    let mut headers = HashMap::new();
+    for line in lines {
+        if let Some((k, v)) = line.split_once(':') {
+            headers.insert(k.trim().to_ascii_lowercase(), v.trim().to_string());
+        }
+    }
+
+    Ok(HttpRequestMeta {
+        method,
+        path,
+        body,
+        remote_ip,
+        headers,
+    })
+}
+
+/// Legge una richiesta HTTP completa dal socket (gestendo correttamente `Content-Length`).
+pub fn read_http_request(stream: &mut TcpStream) -> Result<(String, String, String), String> {
+    let meta = read_http_request_with_meta(stream)?;
+    Ok((meta.method, meta.path, meta.body))
 }
 
 pub fn write_http_json(stream: &mut TcpStream, status: &str, json_body: &str) {
+    write_http_json_with_headers(stream, status, &[], json_body);
+}
+
+pub fn write_http_json_with_headers(
+    stream: &mut TcpStream,
+    status: &str,
+    extra_headers: &[(&str, &str)],
+    json_body: &str,
+) {
+    let mut extra = String::new();
+    for (k, v) in extra_headers {
+        extra.push_str(k);
+        extra.push_str(": ");
+        extra.push_str(v);
+        extra.push_str("\r\n");
+    }
     let resp = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{json_body}",
+        "HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{json_body}",
         json_body.len()
     );
     let _ = stream.write_all(resp.as_bytes());

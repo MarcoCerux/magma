@@ -59,6 +59,7 @@ try {
     }
     $NodeScripts = @(
         "qvac-runtime\config-loader.mjs",
+        "qvac-runtime\freemium-engine.mjs",
         "qvac-runtime\wdk-wallet.mjs",
         "qvac-runtime\wdk-gasless.mjs",
         "qvac-runtime\p2p-mesh.mjs",

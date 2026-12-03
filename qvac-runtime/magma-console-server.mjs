@@ -7,6 +7,7 @@
  *  - Blockchain Ethereum locale Anvil (`MagmaComputeEscrow.sol` + `MockUSDT.sol` via `cast.exe`)
  */
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -52,6 +53,16 @@ import {
   signWorkerHeartbeat,
 } from './p2p-mesh.mjs';
 import {
+  FREE_REF_TTL_SECS,
+  FairUseRateLimiter,
+  FreeTierLedger,
+  deriveIpSubnet,
+  isFreeTierModel,
+  selectFreeTierWorker,
+  signFreeRefCookie,
+  verifyFreeRefCookie,
+} from './freemium-engine.mjs';
+import {
   compareSemver,
   verifyReleaseManifest,
 } from './release-updater.mjs';
@@ -92,6 +103,7 @@ const harnessGatewayEnabled = clientConfig.isFeatureEnabled('ff_agent_harness_ga
 const psyCatalogEnabled = clientConfig.isFeatureEnabled('ff_qvac_psy_specialized_catalog');
 const planStudioEnabled = clientConfig.isFeatureEnabled('ff_operator_plan_studio');
 const fairRoutingEnabled = clientConfig.isFeatureEnabled('ff_weighted_fair_routing');
+const freemiumEnabled = clientConfig.isFeatureEnabled('ff_freemium_pool');
 const TOKENS_PER_CU =
   Number.isFinite(Number(clientConfig.customOverrides?.tokens_per_cu)) &&
   Number(clientConfig.customOverrides?.tokens_per_cu) > 0
@@ -339,6 +351,18 @@ const transcripts = new Map();
 const sessionCuUsage = new Map();
 const sessionPlanMeta = new Map();
 const p2pPool = new P2PWorkerPool();
+const FREE_ROUTING_SECRET = process.env.MAGMA_FREE_ROUTING_SECRET || crypto.randomBytes(32).toString('hex');
+const freeRateLimiter = new FairUseRateLimiter({
+  maxPerHour: Number(clientConfig.customOverrides?.freemium_rate_limit_per_hour || 20),
+  maxTokens: Number(clientConfig.customOverrides?.freemium_max_tokens || 512),
+  maxPromptChars: 4000,
+});
+const freeLedger = new FreeTierLedger();
+const runtimeFreeTierConfig = {
+  active_bps: 300,
+  breakage_bps: 1000,
+  min_settle_interval: 0,
+};
 let localHeartbeatNonce = 0;
 let cachedLocalWorkerStakeUsdt = 0;
 let cachedLocalWorkerStakeTs = 0;
@@ -381,6 +405,8 @@ async function syncLocalWorkerIntoPool() {
     transport_mode: process.env.MAGMA_P2P_TRANSPORT || 'direct-http',
     relay_url: process.env.MAGMA_HOLEPUNCH_RELAY_URL || '',
     peer_id: process.env.MAGMA_P2P_PEER_ID || 'local-primary',
+    peer_ip: '127.0.0.1',
+    peer_subnet: 'loopback',
     is_local: true,
   };
 
@@ -879,6 +905,97 @@ async function listSubscriptionPlans() {
   return plans;
 }
 
+function extractClientIp(req) {
+  const xff = req?.headers?.['x-forwarded-for'];
+  if (typeof xff === 'string' && xff.trim()) {
+    return xff.split(',')[0].trim();
+  }
+  return String(req?.socket?.remoteAddress || '127.0.0.1').trim();
+}
+
+function parseCookies(req) {
+  const raw = String(req?.headers?.cookie || '');
+  const map = {};
+  if (!raw) return map;
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k) map[k] = decodeURIComponent(v);
+  }
+  return map;
+}
+
+function extractFreeRefToken(req) {
+  const headerToken = req?.headers?.['x-magma-free-ref'];
+  if (typeof headerToken === 'string' && headerToken.trim()) {
+    return headerToken.trim();
+  }
+  const cookies = parseCookies(req);
+  return typeof cookies.magma_free_ref === 'string' ? cookies.magma_free_ref.trim() : '';
+}
+
+async function readOnChainFreeTierState() {
+  const fallback = {
+    onchain_supported: false,
+    active_bps: runtimeFreeTierConfig.active_bps,
+    breakage_bps: runtimeFreeTierConfig.breakage_bps,
+    min_settle_interval: runtimeFreeTierConfig.min_settle_interval,
+    pool_micro: 0,
+  };
+
+  try {
+    const poolMicro = await chainCallUint(ESCROW_ADDR, 'freeTierPool(uint256)(uint256)', ['1']);
+    let activeBps = runtimeFreeTierConfig.active_bps;
+    let breakageBps = runtimeFreeTierConfig.breakage_bps;
+    let minSettleInterval = runtimeFreeTierConfig.min_settle_interval;
+
+    for (const sig of [
+      'freeTierConfig(uint256)(uint16,uint16,uint64,uint64)',
+      'freeTierConfig(uint256)(uint16,uint16,uint64)',
+    ]) {
+      try {
+        if (wdkEnabled) {
+          const res = await wdkCallContract({ rpcUrl: RPC_URL, to: ESCROW_ADDR, abiSignature: sig, args: ['1'] });
+          const arr = Array.isArray(res) ? res : [];
+          if (arr.length >= 3) {
+            activeBps = Number(arr[0] || 0n);
+            breakageBps = Number(arr[1] || 0n);
+            minSettleInterval = Number(arr[2] || 0n);
+            break;
+          }
+        } else {
+          const raw = execFileSync(
+            CAST_BIN,
+            ['call', '--rpc-url', RPC_URL, ESCROW_ADDR, sig, '1'],
+            { encoding: 'utf8', timeout: 8000 }
+          ).trim();
+          const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          if (lines.length >= 3) {
+            activeBps = Number((lines[0] || '0').split(/\s+/)[0] || 0);
+            breakageBps = Number((lines[1] || '0').split(/\s+/)[0] || 0);
+            minSettleInterval = Number((lines[2] || '0').split(/\s+/)[0] || 0);
+            break;
+          }
+        }
+      } catch {
+        // try next signature variant
+      }
+    }
+
+    return {
+      onchain_supported: true,
+      active_bps: activeBps,
+      breakage_bps: breakageBps,
+      min_settle_interval: minSettleInterval,
+      pool_micro: Number(poolMicro || 0),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 async function readSubscriptionPool() {
   if (wdkEnabled) {
     const res = await wdkCallContract({
@@ -1294,6 +1411,7 @@ const server = http.createServer(async (req, res) => {
         agent_harness_gateway: harnessGatewayEnabled,
         operator_plan_studio: planStudioEnabled,
         weighted_fair_routing: fairRoutingEnabled,
+        freemium_pool: freemiumEnabled,
         tokens_per_cu: TOKENS_PER_CU,
         micro_usdt_per_cu: MICRO_USDT_PER_CU,
         default_starter_cu: DEFAULT_STARTER_CU,
@@ -1401,6 +1519,329 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, plan_id: planIdNum, active: nextActive, tx, plans });
     }
 
+    if (req.method === 'GET' && pathname === '/free/status') {
+      if (clientConfig.isFeatureEnabled('ff_role_separated_surfaces')) {
+        const guard = checkSurfaceAccess(req.headers['x-magma-surface'], pathname);
+        if (!guard.allowed) {
+          return sendJson(res, 403, { ok: false, error: guard.reason });
+        }
+      }
+      const ipSubnet = deriveIpSubnet(extractClientIp(req));
+      const existingToken = extractFreeRefToken(req);
+      const verified = existingToken ? verifyFreeRefCookie(FREE_ROUTING_SECRET, existingToken) : { valid: false };
+      const sessionId = verified.valid ? verified.payload.sid : '';
+      const status = freeRateLimiter.peekStatus({ ipSubnet, sessionId });
+      return sendJson(res, 200, {
+        ok: true,
+        freemium_enabled: freemiumEnabled,
+        rate_limit: status,
+        models: getActiveCatalog().filter(isFreeTierModel),
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/free/chat/stream') {
+      if (!freemiumEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_freemium_pool' });
+      }
+      const reqBody = JSON.parse((await readBody(req)) || '{}');
+      const {
+        model,
+        model_id,
+        system = 'Sei Magma su Tether QVAC. Rispondi in modo chiaro, preciso e conciso.',
+        prompt = '',
+        preferred_worker = '',
+        max_tokens = null,
+        client_fingerprint = '',
+      } = reqBody;
+
+      if (preferred_worker && String(preferred_worker).trim()) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'preferred_worker steering is forbidden on free tier',
+        });
+      }
+
+      const targetModelId = String(model_id || model || currentModelKey || 'GEMMA4_4B_MULTIMODAL_Q4_K_M').trim();
+      const activeCatalog = getActiveCatalog();
+      const modelMeta =
+        activeCatalog.find((m) => m.id === targetModelId) ||
+        CATALOG.find((m) => m.id === targetModelId) ||
+        null;
+      if (!modelMeta) {
+        return sendJson(res, 404, { ok: false, error: `Unknown model '${targetModelId}'` });
+      }
+
+      const clientIp = extractClientIp(req);
+      const ipSubnet = deriveIpSubnet(clientIp);
+      const existingToken = extractFreeRefToken(req);
+      const verified = existingToken ? verifyFreeRefCookie(FREE_ROUTING_SECRET, existingToken) : { valid: false };
+      const sessionId = verified.valid ? verified.payload.sid : crypto.randomBytes(12).toString('hex');
+
+      const lease = freeRateLimiter.checkAndConsume({
+        ipSubnet,
+        sessionId,
+        modelMeta,
+        requestedMaxTokens: max_tokens,
+        promptLen: String(prompt || '').trim().length,
+      });
+      if (!lease.ok) {
+        const extraHeaders = lease.retry_after_secs ? { 'Retry-After': String(lease.retry_after_secs) } : {};
+        return sendJson(res, lease.status || 429, lease, extraHeaders);
+      }
+
+      await syncLocalWorkerIntoPool();
+      const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
+      const sel = selectFreeTierWorker(p2pPool.listPeers({ maxTempC }), {
+        modelId: targetModelId,
+        clientSubnet: ipSubnet,
+        clientFingerprint: String(client_fingerprint || ''),
+        preferredWorker: '',
+        serverSecret: FREE_ROUTING_SECRET,
+        serverNonce: crypto.randomBytes(8).toString('hex'),
+        maxTempC,
+        allowLocalhostSelfRoute: true,
+      });
+      if (!sel.ok) {
+        return sendJson(res, sel.status || 503, { ok: false, error: sel.error });
+      }
+
+      if (!QVAC_PRESETS[targetModelId]) {
+        return sendJson(res, 503, {
+          ok: false,
+          error: `Model '${targetModelId}' is not loadable on this worker node (Anti-Model-Downgrade enforced).`,
+        });
+      }
+      await ensureModelLoaded(targetModelId);
+
+      // Build signed zero-PII attribution cookie (`magma_free_ref`, 7-day TTL)
+      const workerAddr = sel.worker.worker;
+      const mergedMap = new Map();
+      if (verified.valid && Array.isArray(verified.payload.w)) {
+        for (const [wAddr, wCu] of verified.payload.w) {
+          const k = String(wAddr || '').toLowerCase();
+          if (k && Number(wCu) > 0) mergedMap.set(k, [wAddr, Number(wCu)]);
+        }
+      }
+      const wKey = workerAddr.toLowerCase();
+      const prevEntry = mergedMap.get(wKey) || [workerAddr, 0];
+      mergedMap.set(wKey, [workerAddr, prevEntry[1] + 1]);
+      const signedRefToken = signFreeRefCookie(FREE_ROUTING_SECRET, {
+        sid: sessionId,
+        w: [...mergedMap.values()],
+      });
+
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+        'Set-Cookie': `magma_free_ref=${encodeURIComponent(signedRefToken)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${FREE_REF_TTL_SECS}`,
+        'X-Magma-Free-Ref': signedRefToken,
+      });
+
+      const writeEvent = (obj) => res.write(JSON.stringify(obj) + '\n');
+      const t0 = Date.now();
+      const supportsThinking = Boolean(modelMeta?.supportsThinking);
+      const effectivePrompt = supportsThinking ? `${prompt} /no_think` : prompt;
+
+      p2pPool.incrementWorkerLoad(workerAddr, 1);
+      try {
+        const run = completion({
+          modelId,
+          history: [
+            { role: 'system', content: system },
+            { role: 'user', content: effectivePrompt },
+          ],
+          stream: true,
+          captureThinking: false,
+          maxTokens: lease.effectiveMaxTokens,
+        });
+
+        let tokPerSec = 0;
+        let streamedChars = 0;
+        const maxApproxChars = lease.effectiveMaxTokens * 6;
+        for await (const ev of run.events) {
+          if (ev.type === 'contentDelta' && ev.text) {
+            if (streamedChars < maxApproxChars) {
+              writeEvent({ type: 'content', text: ev.text });
+              streamedChars += ev.text.length;
+            }
+          } else if (ev.type === 'completionStats' && ev.stats?.tokensPerSecond) {
+            tokPerSec = ev.stats.tokensPerSecond;
+          }
+        }
+
+        const final = await run.final;
+        const content = (final?.contentText || final?.raw?.fullText || '').trim();
+        const elapsed_ms = Date.now() - t0;
+        if (!tokPerSec && final?.stats?.tokensPerSecond) {
+          tokPerSec = final.stats.tokensPerSecond;
+        }
+
+        const pt = await countTokensSafe(`${system}\n${prompt}`);
+        const ct = Math.min(lease.effectiveMaxTokens, await countTokensSafe(content));
+        const total_tokens = pt + ct;
+        const free_cu = computeAuthoritativeCu({
+          totalTokens: total_tokens,
+          workload: 'chat',
+          modelMult: modelMeta?.mult || 1,
+          tokensPerCu: TOKENS_PER_CU,
+        });
+
+        // CRITICAL: record ONLY in FreeTierLedger (NEVER in paid sessionCuUsage!)
+        freeLedger.recordFreeCu(workerAddr, free_cu);
+
+        const gpu_temp_c = readGpuPassport().temp_c;
+        writeEvent({
+          type: 'done',
+          mode: 'free',
+          model: modelMeta ? (modelMeta.name.en || targetModelId) : targetModelId,
+          worker: workerAddr,
+          prompt_tokens: pt,
+          completion_tokens: ct,
+          total_tokens,
+          free_cu,
+          max_tokens: lease.effectiveMaxTokens,
+          remaining_free_turns: lease.remaining,
+          free_limit: lease.limit,
+          reset_at_secs: lease.resetAtSecs,
+          free_ref_token: signedRefToken,
+          elapsed_ms,
+          tok_per_sec: Number(tokPerSec.toFixed(1)),
+          gpu_temp_c,
+        });
+        res.end();
+        return;
+      } finally {
+        p2pPool.incrementWorkerLoad(workerAddr, -1);
+      }
+    }
+
+    if (req.method === 'GET' && pathname === '/operator/free-tier/status') {
+      if (clientConfig.isFeatureEnabled('ff_role_separated_surfaces')) {
+        const guard = checkSurfaceAccess(req.headers['x-magma-surface'], pathname);
+        if (!guard.allowed) {
+          return sendJson(res, 403, { ok: false, error: guard.reason });
+        }
+      }
+      const onchain = await readOnChainFreeTierState();
+      const settlement = freeLedger.computeSettlementPayload();
+      return sendJson(res, 200, {
+        ok: true,
+        freemium_enabled: freemiumEnabled,
+        onchain,
+        ledger: settlement.summary,
+        epoch_proof_root: settlement.epochProofRoot,
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/free-tier/config') {
+      if (!freemiumEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_freemium_pool' });
+      }
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const activeBps = Math.round(Number(body.active_bps));
+      const breakageBps = Math.round(Number(body.breakage_bps));
+      const minSettleInterval = Math.max(0, Math.round(Number(body.min_settle_interval || 0)));
+
+      if (!Number.isFinite(activeBps) || activeBps < 0 || activeBps > 1000) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid active_bps (must be 0..1000, i.e. 0%..10%).' });
+      }
+      if (!Number.isFinite(breakageBps) || breakageBps < 0 || breakageBps > 2500) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid breakage_bps (must be 0..2500, i.e. 0%..25%).' });
+      }
+
+      runtimeFreeTierConfig.active_bps = activeBps;
+      runtimeFreeTierConfig.breakage_bps = breakageBps;
+      runtimeFreeTierConfig.min_settle_interval = minSettleInterval;
+
+      let tx = null;
+      let onchainSupported = true;
+      let warning = '';
+      try {
+        tx = await chainSend(
+          'operator',
+          ESCROW_ADDR,
+          'configureFreeTier(uint256,uint16,uint16,uint64)',
+          ['1', String(activeBps), String(breakageBps), String(minSettleInterval)]
+        );
+      } catch (err) {
+        onchainSupported = false;
+        warning = `Saved in runtime config; on-chain configureFreeTier unavailable on current escrow deployment (${sanitizeSecretText(err?.message || 'pre-v0.9.0 contract')}).`;
+      }
+
+      return sendJson(res, 200, {
+        ok: true,
+        onchain_supported: onchainSupported,
+        active_bps: activeBps,
+        breakage_bps: breakageBps,
+        min_settle_interval: minSettleInterval,
+        tx,
+        warning,
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/free-tier/settle') {
+      if (!freemiumEnabled) {
+        return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_freemium_pool' });
+      }
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const onchain = await readOnChainFreeTierState();
+      const settlement = freeLedger.computeSettlementPayload();
+
+      if (settlement.computeWorkers.length === 0 && settlement.conversionWorkers.length === 0) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'No Free-Tier CU or conversion points recorded in current epoch yet.',
+        });
+      }
+
+      const requestedAmount = Number(body.amount_micro);
+      const settleAmountMicro =
+        Number.isFinite(requestedAmount) && requestedAmount > 0
+          ? Math.round(requestedAmount)
+          : Number(onchain.pool_micro || 0);
+
+      if (!onchain.onchain_supported) {
+        return sendJson(res, 400, {
+          ok: false,
+          onchain_supported: false,
+          error: 'On-chain settleFreeTierPool() requires v0.9.0 MagmaComputeEscrow deployment.',
+          epoch_proof_root: settlement.epochProofRoot,
+          ledger: settlement.summary,
+        });
+      }
+      if (settleAmountMicro <= 0) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: 'Free-Tier Pool on-chain balance is 0 mUSDt (self-funded from paid Active CU & Breakage).',
+        });
+      }
+
+      const tx = await chainSend(
+        'operator',
+        ESCROW_ADDR,
+        'settleFreeTierPool(uint256,uint256,address[],uint256[],address[],uint256[],bytes32)',
+        [
+          '1',
+          String(settleAmountMicro),
+          settlement.computeWorkers,
+          settlement.computeWeights.map(String),
+          settlement.conversionWorkers,
+          settlement.conversionWeights.map(String),
+          settlement.epochProofRoot,
+        ]
+      );
+      freeLedger.resetEpoch();
+
+      return sendJson(res, 200, {
+        ok: true,
+        settled_micro_usdt: settleAmountMicro,
+        epoch_proof_root: settlement.epochProofRoot,
+        ledger: settlement.summary,
+        tx,
+      });
+    }
+
     if (req.method === 'GET' && pathname === '/updater/status') {
       return sendJson(res, 200, {
         ok: true,
@@ -1453,7 +1894,10 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_multi_worker_p2p' });
       }
       const body = JSON.parse((await readBody(req)) || '{}');
-      const hbPayload = body.payload && typeof body.payload === 'object' ? body.payload : body;
+      const hbPayload = body.payload && typeof body.payload === 'object' ? { ...body.payload } : { ...body };
+      if (!hbPayload.peer_ip) {
+        hbPayload.peer_ip = extractClientIp(req);
+      }
       const signature = body.signature || '';
       const result = p2pPool.registerHeartbeat(hbPayload, signature, { requireSignature: true });
       return sendJson(res, result.status || (result.ok ? 200 : 400), result);
@@ -1664,12 +2108,35 @@ const server = http.createServer(async (req, res) => {
         String(plan.price_usdt_micro),
       ]);
       const tx_subscribe = await chainSend('client', ESCROW_ADDR, 'subscribe(uint256)', [String(plan.id)]);
+
+      // KZ-021b: Free-to-Paid Conversion Attribution Hook (reads signed `magma_free_ref` cookie/header)
+      let conversionAttributed = false;
+      const freeRefToken = extractFreeRefToken(req);
+      if (freeRefToken) {
+        const verified = verifyFreeRefCookie(FREE_ROUTING_SECRET, freeRefToken);
+        if (verified.valid && Array.isArray(verified.payload.w) && verified.payload.w.length > 0) {
+          const workerSubnets = new Map();
+          for (const p of p2pPool.listPeers()) {
+            if (p.worker) workerSubnets.set(p.worker.toLowerCase(), p.peer_subnet || 'unknown');
+          }
+          const convRes = freeLedger.recordConversion({
+            subscriber: ROLE_ADDRESSES.client,
+            subscriberSubnet: deriveIpSubnet(extractClientIp(req)),
+            attributedWorkers: verified.payload.w,
+            passPriceMicro: plan.price_usdt_micro,
+            workerSubnets,
+          });
+          conversionAttributed = Boolean(convRes?.attributed);
+        }
+      }
+
       return sendJson(res, 200, {
         ok: true,
         plan_id: plan.id,
         plan_name: plan.name,
         price_usdt_micro: plan.price_usdt_micro,
         included_cu: plan.included_cu,
+        conversion_attributed: conversionAttributed,
         tx_approve,
         tx_subscribe,
       });

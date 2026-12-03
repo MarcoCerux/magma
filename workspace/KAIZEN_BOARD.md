@@ -16,32 +16,17 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — pronto per Tranche 2 `KZ-021b` Opzione A+ su `RM-07.11`)*
+*(Nessun task in corso — tutti i prerequisiti pre-audit `KZ-019` + `KZ-021b` completati ✅; pronti per External Pilot Onboarding `RM-06` & External Security Audit `RM-08`)*
 
 ---
 
 ## READY FOR DEV
-*(Prossima in coda: `KZ-021b` — Freemium Unified Network `Opzione A+`, target `v0.9.0-freemium-pool`)*
+*(Nessun task in coda immediata — pronti per i prossimi Kaizen da Pilot VoC `RM-06` & External Security Audit `RM-08`)*
 
 ---
 
 ## BACKLOG / NEXT
-*(Tranche 2 — Decisione architetturale **`Opzione A+` approvata dal Founder**; avvio pianificato subito dopo la chiusura di `KZ-021a`)*
-
-- **ID:** KZ-021b
-- **Collegato a Roadmap:** RM-07.11 *(Priorità: `Pre-Audit Blocker prima di RM-08` | Decisione Approvata: **`Opzione A+`**)*
-- **Titolo:** Freemium Unified Network (`Free-Tier Acquisition Pool` autofinanziato Opzione A+ + Anti-Self-Farming + UI `Try Free`)
-- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.8.2-pricing-calibration` → target `v0.9.0-freemium-pool`
-- **Tracciamento Temporale:** Approvata `Opzione A+` — in attesa di avvio post `KZ-021a` | Durata: —
-- **Ipotesi PDCA (Plan):** Se introduciamo un piano Free rate-limited su laptop 8 GB (`Class S/M`) finanziato esclusivamente da un **Free-Tier Acquisition Pool** autofinanziato secondo architettura **`Opzione A+`** (`0` deficit, `0` token speculativi) con controlli Operator (`freeTierActiveBps 0–10%`, `freeTierBreakageBps 0–25%`), protezione anti-self-farming e payout `70%` Free CU + `30%` Conversion Attribution Bonus (`Free → Pro`), azzereremo la barriera di ingresso per nuovi utenti preparando `MagmaComputeEscrow.sol` a un **unico audit esterno** (`KZ-019` + `KZ-021b`) prima di `RM-08` entro `v0.9.0-freemium-pool`.
-- **Scope Tecnico:** Full-Stack Solidity + Rust + Node + UI (`contracts/MagmaComputeEscrow.sol`, `contracts/test/`, `crates/magma-core/`, `crates/magma-trust-node/`, `qvac-runtime/`, `web/`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_freemium_acquisition_pool`
-- **Criteri di Accettazione (Do & Check):**
-  - [x] **Approvazione RFC Architetturale (Gate 0):** il Founder ha approvato **`Opzione A+`** (bucket dedicato per-network `freeTierPool[networkId]` + solvency hardening integrato)
-  - [ ] **Smart Contract Solvency & Configurazione Operator (`Opzione A+`):** implementazione parametri Operator `freeTierActiveBps` (`0–10%`), `freeTierBreakageBps` (`0–25%`), garanzia matematica `0` deficit / `0` token speculativi, payout `70%` Free CU + `30%` Conversion Attribution Bonus (`Free → Pro`) e nuovi invarianti/fuzz test Foundry
-  - [ ] **Rust Anti-Self-Farming & Node Free Route:** routing rate-limited su `Class S/M` (8 GB) con difesa anti-self-farming (esclusione self-routing Worker/Client collegati, rate-limit identità/sessione) e route Free dedicata su Console/Gateway
-  - [ ] **UI `/app` & `/operator`:** bottone `"Try Free (8 GB Network)"` su `/app` + pannello *Operator Growth Pool* su `/operator` (`freeTierActiveBps`, `freeTierBreakageBps`, saldo pool e conversioni `Free → Pro`), 100% bilingue `IT`/`EN`, `0` XSS
-  - [ ] **QA, Security & Solvency Gate PASS:** suite completa Rust + Foundry (inclusi nuovi fuzz test solvency & freemium pool) + Node + i18n certificata pronta per audit esterno congiunto (`KZ-019` + `KZ-021b`) su `RM-08`
-- **Esito Post-Rilascio (Act):** [Da compilare a cura di `Data Analytics Agent`]
+*(Tutti i prerequisiti pre-audit completati in `v0.9.0-freemium-pool` — prossimo gate: External Security Audit & Mainnet L2 `RM-08`)*
 
 ---
 
@@ -71,8 +56,9 @@
 | **KZ-019** | RM-08 | `v0.7.1-plan-studio` → **`v0.8.0-audit-ready`** (`main`) | `v0.8.0-audit-ready` | `2026-11-30 12:00` | `2026-11-30 12:11` | `11 min` | ✅ PASS *(14/14 Forge + 256 fuzz)* |
 | **KZ-020** | RM-07.9 | `v0.8.0-audit-ready` → **`v0.8.1-fair-routing`** (`main`) | `v0.8.1-fair-routing` | `2026-11-30 13:51` | `2026-11-30 13:59` | `8 min` | ✅ PASS *(40/40 Rust, <1e-9 parity)* |
 | **KZ-021a** | RM-07.10 | `v0.8.1-fair-routing` → **`v0.8.2-pricing-calibration`** (`main`) | `v0.8.2-pricing-calibration` | `2026-12-03 13:25` | `2026-12-03 13:32` | `7 min` | ✅ PASS *(0 diff Sol, 30× XL)* |
+| **KZ-021b** | RM-07.11 | `v0.8.2-pricing-calibration` → **`v0.9.0-freemium-pool`** (`main`) | `v0.9.0-freemium-pool` | `2026-12-03 13:34` | `2026-12-03 13:49` | `15 min` | ✅ PASS *(23,893 B EIP-170, 20/20 Forge)* |
 
-*Totale Cicli `RM-01`..`RM-08` (**21 Kaizen Card chiuse**): **~235 min** di esecuzione attiva complessiva su **17 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio` → `v0.8.0-audit-ready` → `v0.8.1-fair-routing` → `v0.8.2-pricing-calibration`).*
+*Totale Cicli `RM-01`..`RM-08` (**22 Kaizen Card chiuse**): **~250 min** di esecuzione attiva complessiva su **18 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio` → `v0.8.0-audit-ready` → `v0.8.1-fair-routing` → `v0.8.2-pricing-calibration` → `v0.9.0-freemium-pool`).*
 
 ---
 
@@ -374,3 +360,18 @@
   - [x] Zero modifiche a `contracts/MagmaComputeEscrow.sol` (`0` diff Solidity, `0` regressioni ABI)
   - [x] Aggiornamento coerente di UI (`/app` + `/operator` calcolatore), i18n `IT`/`EN` (`228/228`) e documentazione + **QA Gate: PASS** (`40/40` Rust `0` warning, `14/14` Foundry `0` warning, `12/12` Node, `0` XSS/secret) su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.8.2-pricing-calibration` — `40/40` Rust `0` warning, `14/14` Foundry `0` warning, `0` modifiche a `MagmaComputeEscrow.sol`, `12/12` Node, `228/228` i18n, `Class XL 30×`, `$0.05/$0.20/$0.60/$1.50` per 1M token, `0` XSS/secret).
+
+- **ID:** KZ-021b
+- **Collegato a Roadmap:** RM-07.11 *(Tranche 2 — Priorità: `Pre-Audit Blocker prima di RM-08` | Decisione Approvata: **`Opzione A+`**)*
+- **Titolo:** Freemium Unified Network (`freeTierPool[networkId]` Opzione A+ + EIP-170 `< 24,576 B` + Rust `freemium.rs` + Node `freemium-engine.mjs` + UI `Try Free`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.8.2-pricing-calibration` → **`v0.9.0-freemium-pool`** (`main`, tag `v0.9.0-freemium-pool`)
+- **Tracciamento Temporale:** Avvio: `2026-12-03 13:34` | Fine: `2026-12-03 13:49` | Durata Attiva: `15 min`
+- **Ipotesi PDCA (Plan):** Se introduciamo un piano Free rate-limited su laptop 8 GB (`Class S/M`) finanziato esclusivamente dal **Free-Tier Acquisition Pool** per-network secondo architettura **`Opzione A+`** (`freeTierPool[networkId]` + `fundFreeTierPool`, `0` deficit, `0` token speculativi, bytecode EIP-170 `< 24,576 B`), controlli Operator (`freeTierActiveBps 0–10%`, `freeTierBreakageBps 0–25%`), Rust `freemium.rs` anti-self-farming, Node `freemium-engine.mjs` e payout `70%` Free CU + `30%` Conversion Attribution Bonus (`Free → Pro`), azzereremo la barriera di ingresso per nuovi utenti preparando `MagmaComputeEscrow.sol` a un **unico audit esterno** (`KZ-019` + `KZ-021b`) prima di `RM-08` entro `v0.9.0-freemium-pool`.
+- **Scope Tecnico:** Full-Stack Solidity + Rust + Node + UI (`contracts/MagmaComputeEscrow.sol`, `contracts/test/`, `crates/magma-core/src/freemium.rs`, `crates/magma-trust-node/`, `qvac-runtime/freemium-engine.mjs`, `qvac-runtime/magma-console-server.mjs`, `web/`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_freemium_pool`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] **Approvazione RFC Architetturale (Gate 0):** il Founder ha approvato **`Opzione A+`** (`freeTierPool[networkId]` + `fundFreeTierPool` + solvency hardening integrato)
+  - [x] **Smart Contract Solvency & EIP-170 (`Opzione A+`):** per-network `freeTierPool[networkId]` + `fundFreeTierPool`, parametri Operator `freeTierActiveBps` (`0–10%`), `freeTierBreakageBps` (`0–25%`), garanzia matematica `0` deficit / `0` token speculativi, payout `70%` Free CU + `30%` Conversion Attribution Bonus (`Free → Pro`), mitigazione **EIP-170 `23,893 / 24,576 B` (`+683 B` margine)**, `5/5` ABI selector verificati bit-per-bit e `20/20` Foundry + `512` fuzz runs + `0` Solc warnings
+  - [x] **Rust `freemium.rs` Anti-Self-Farming & Node `freemium-engine.mjs`:** routing rate-limited su `Class S/M` (8 GB) con difesa anti-self-farming (`46/46` Rust `0` warning, `13/13` Node) e route Free dedicata protetta da `ff_freemium_pool`
+  - [x] **UI `/app` & `/operator`:** bottone `"Try Free (8 GB Network)"` su `/app` + pannello *Operator Growth Pool* su `/operator` (`freeTierActiveBps`, `freeTierBreakageBps`, saldo pool e conversioni `Free → Pro`), `258/258` IT/EN, `0` XSS
+  - [x] **QA, Security, EIP-170 & Full Regression Gate PASS:** `0 P0`, `0 P1`, `0 P2`, `0` secret/PII — pronto per External Security Audit congiunto (`KZ-019` + `KZ-021b`) su `RM-08`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS** (`v0.9.0-freemium-pool` — `0 P0`, `0 P1`, `0 P2`, EIP-170 `23,893 / 24,576 B` `+683 B` margine, `20/20` Foundry + `512` fuzz runs + `0` Solc warnings, `46/46` Rust `0` warning, `13/13` Node, `258/258` IT/EN, `5/5` ABI selector verificati bit-per-bit, `0` XSS, `0` secret/PII).

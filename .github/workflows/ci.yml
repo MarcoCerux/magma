@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   rust:
-    name: Rust Pure-Std Workspace (35 tests)
+    name: Rust Pure-Std Workspace (46 tests)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -60,7 +60,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Syntax check all 12 runtime ESM modules (node --check)
+      - name: Syntax check all 13 runtime ESM modules (node --check)
         run: |
           set -euo pipefail
           SCRIPTS=(
@@ -69,6 +69,7 @@ jobs:
             "qvac-runtime/wdk-gasless.mjs"
             "qvac-runtime/p2p-mesh.mjs"
             "qvac-runtime/release-updater.mjs"
+            "qvac-runtime/freemium-engine.mjs"
             "qvac-runtime/openai-bridge.mjs"
             "qvac-runtime/magma-mcp-server.mjs"
             "qvac-runtime/wdk-keygen.mjs"

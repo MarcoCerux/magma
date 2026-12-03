@@ -48,6 +48,12 @@ contract MagmaComputeEscrow {
     /// @notice Granularity of subscription expiry breakage buckets (1-day epochs)
     uint64 public constant SUBSCRIPTION_EPOCH_SECS = 1 days;
 
+    /// @notice Freemium Pool (KZ-021b) hard bounds and split constants
+    uint16 public constant MAX_FREE_TIER_ACTIVE_BPS = 1_000;   // Max 10% of commercial task revenue
+    uint16 public constant MAX_FREE_TIER_BREAKAGE_BPS = 2_500; // Max 25% of expired subscription breakage
+    uint16 public constant FREE_TIER_COMPUTE_SHARE_BPS = 7_000; // 70% verified Free CU / 30% conversion bonus
+    uint256 public constant MAX_SETTLEMENT_WORKERS = 100;      // Gas/DoS cap per settlement batch
+
     IERC20 public immutable usdt;
     address public governance;
     address public pendingGovernance;
@@ -182,6 +188,13 @@ contract MagmaComputeEscrow {
         address dispatcher;              // Authorized sponsor/scheduler dispatching useful-work jobs
     }
 
+    struct FreeTierConfig {
+        uint16 activeBps;                // 0..1000 (0..10% of commercial settled tasks)
+        uint16 breakageBps;              // 0..2500 (0..25% of expired subscription breakage)
+        uint64 minSettlementInterval;    // Per-network minimum interval between Free Tier settlements
+        uint64 lastSettledAt;            // Last Free Tier settlement timestamp
+    }
+
     // -------------------------------------------------------------------------
     // Storage
     // -------------------------------------------------------------------------
@@ -193,6 +206,7 @@ contract MagmaComputeEscrow {
     uint256 public protocolAccruedFees;
     uint256 public bountyVaultBalance;
     uint64 public minBreakageInterval;
+    uint64 public globalMinFreeSettlementInterval;
 
     BountyPolicy public bountyPolicy;
 
@@ -215,11 +229,32 @@ contract MagmaComputeEscrow {
     mapping(uint256 => uint256) private _epochHeadIndex;
     mapping(uint256 => uint64) private _taskReturnEpoch;
 
+    /// @notice Per-network Freemium Pool (KZ-021b): isolated commercial/breakage revenue reserve for Free-Tier workers
+    mapping(uint256 => FreeTierConfig) public freeTierConfig;
+    mapping(uint256 => uint256) public freeTierPool;
+
     // -------------------------------------------------------------------------
     // Custom Errors
     // -------------------------------------------------------------------------
 
     error BreakageIntervalNotElapsed();
+    error InvalidFreeTierBps();
+    error WorkerShareTooLow();
+    error IntervalBelowGlobalMinimum();
+    error InvalidFreeTierAmount();
+    error EmptyEpochProofRoot();
+    error FreeSettlementIntervalNotElapsed();
+    error NoEligibleWorkers();
+    error ArrayMismatch();
+    error TooManyWorkers();
+    error ZeroWorker();
+    error NetworkInactive();
+    error Reentrancy();
+    error InvalidAmount();
+    error InvalidConfig();
+    error InvalidState();
+    error Unauthorized();
+    error TransferFailed();
 
     // -------------------------------------------------------------------------
     // Events
@@ -228,6 +263,21 @@ contract MagmaComputeEscrow {
     event GovernanceProposed(address indexed currentGovernance, address indexed pendingGovernance);
     event GovernanceTransferred(address indexed previousGovernance, address indexed newGovernance);
     event MinBreakageIntervalUpdated(uint64 interval);
+    event GlobalMinFreeSettlementIntervalUpdated(uint64 interval);
+    event FreeTierConfigured(
+        uint256 indexed networkId,
+        uint16 activeBps,
+        uint16 breakageBps,
+        uint64 minSettlementInterval
+    );
+    event FreeTierPoolFunded(uint256 indexed networkId, address indexed sponsor, uint256 amount);
+    event FreeTierPoolSettled(
+        uint256 indexed networkId,
+        uint256 totalAmount,
+        uint256 computePool,
+        uint256 conversionPool,
+        bytes32 epochProofRoot
+    );
 
     event TrustNetworkRegistered(
         uint256 indexed networkId,
@@ -315,20 +365,36 @@ contract MagmaComputeEscrow {
     // -------------------------------------------------------------------------
 
     modifier nonReentrant() {
-        require(_locked == 1, "Reentrancy");
-        _locked = 2;
+        _lock();
         _;
-        _locked = 1;
+        _unlock();
     }
 
     modifier onlyGovernance() {
-        require(msg.sender == governance, "Only governance");
+        _checkGovernance();
         _;
     }
 
     modifier onlyOperator(uint256 networkId) {
-        require(networks[networkId].operator == msg.sender, "Only network operator");
+        _checkOperator(networkId);
         _;
+    }
+
+    function _lock() internal {
+        if (_locked != 1) revert Reentrancy();
+        _locked = 2;
+    }
+
+    function _unlock() internal {
+        _locked = 1;
+    }
+
+    function _checkGovernance() internal view {
+        require(msg.sender == governance, "Only governance");
+    }
+
+    function _checkOperator(uint256 networkId) internal view {
+        require(networks[networkId].operator == msg.sender, "Only network operator");
     }
 
     // -------------------------------------------------------------------------
@@ -423,37 +489,10 @@ contract MagmaComputeEscrow {
     // -------------------------------------------------------------------------
 
     function delegateStake(uint256 networkId, uint256 amount) external nonReentrant {
-        TrustNetwork storage net = networks[networkId];
-        require(net.active, "Network inactive");
-        require(amount > 0, "Zero stake");
-
-        // Enforce minimum operator skin-in-the-game ratio (self-bond >= 15% of total stake)
-        uint256 newTotalStake = net.selfBond + net.delegatedStake + amount;
-        require(
-            net.selfBond * BPS_DENOMINATOR >= newTotalStake * MIN_SELF_BOND_RATIO_BPS,
-            "Exceeds operator self-bond ratio"
-        );
-
-        StakerPosition storage pos = stakers[networkId][msg.sender];
-        _harvestStakerToPending(net, pos);
-
+        if (!networks[networkId].active) revert NetworkInactive();
+        if (amount == 0) revert InvalidAmount();
         _safeTransferFrom(msg.sender, address(this), amount);
-
-        uint256 shares;
-        if (net.totalDelegatedShares == 0 || net.delegatedStake == 0) {
-            shares = amount;
-        } else {
-            shares = (amount * net.totalDelegatedShares) / net.delegatedStake;
-        }
-        require(shares > 0, "Zero shares");
-
-        net.delegatedStake += amount;
-        net.totalDelegatedShares += shares;
-        net.activeDelegatedShares += shares;
-        pos.shares += shares;
-        pos.rewardDebt = (pos.shares * net.accRewardPerShare) / ACC_PRECISION;
-
-        emit StakeDelegated(networkId, msg.sender, amount, shares);
+        _delegateInternal(networkId, msg.sender, amount);
     }
 
     function requestUnbonding(uint256 networkId, uint256 shares) external nonReentrant {
@@ -689,11 +728,33 @@ contract MagmaComputeEscrow {
             net.commercialVolumeDay += settledReward;
         }
 
-        // Exact split (e.g. 80% Worker / 9% Operator / 8% Stakers / 3% Protocol)
-        uint256 workerPayout = (settledReward * net.workerBps) / BPS_DENOMINATOR;
-        uint256 operatorFee = (settledReward * net.operatorBps) / BPS_DENOMINATOR;
-        uint256 stakerYield = (settledReward * net.stakerBps) / BPS_DENOMINATOR;
-        uint256 protocolFee = settledReward - workerPayout - operatorFee - stakerYield;
+        // Exact split (e.g. 80% Worker / 9% Operator / 8% Stakers / 3% Protocol), with optional Freemium Pool carve-out
+        uint256 workerPayout;
+        uint256 operatorFee;
+        uint256 stakerYield;
+        uint256 protocolFee;
+        uint16 freeActiveBps = t.fundingSource != FundingSource.EcosystemBounty
+            ? freeTierConfig[t.networkId].activeBps
+            : 0;
+
+        if (freeActiveBps == 0) {
+            workerPayout = (settledReward * net.workerBps) / BPS_DENOMINATOR;
+            operatorFee = (settledReward * net.operatorBps) / BPS_DENOMINATOR;
+            stakerYield = (settledReward * net.stakerBps) / BPS_DENOMINATOR;
+            protocolFee = settledReward - workerPayout - operatorFee - stakerYield;
+        } else {
+            protocolFee = (settledReward * PROTOCOL_BPS) / BPS_DENOMINATOR;
+            uint256 freeTierAlloc = (settledReward * freeActiveBps) / BPS_DENOMINATOR;
+            uint256 distributable = settledReward - protocolFee - freeTierAlloc;
+            uint256 netBps = BPS_DENOMINATOR - PROTOCOL_BPS;
+            workerPayout = (distributable * net.workerBps) / netBps;
+            operatorFee = (distributable * net.operatorBps) / netBps;
+            stakerYield = (distributable * net.stakerBps) / netBps;
+            protocolFee += distributable - workerPayout - operatorFee - stakerYield;
+            if (freeTierAlloc > 0) {
+                freeTierPool[t.networkId] += freeTierAlloc;
+            }
+        }
 
         // 1. Credit Worker Vault (redeemable on-demand, or auto-staked into Trust Network if enabled)
         _creditWorkerOrAutoStake(t.networkId, t.worker, workerPayout);
@@ -783,27 +844,33 @@ contract MagmaComputeEscrow {
         _debitExpiredBuckets(networkId, breakageAmount);
         net.subscriptionPool -= breakageAmount;
 
-        uint256 workerBonusPool = (breakageAmount * BREAKAGE_WORKER_BONUS_BPS) / BPS_DENOMINATOR;
-        uint256 stakerBoost = (breakageAmount * BREAKAGE_STAKER_BOOST_BPS) / BPS_DENOMINATOR;
-        uint256 operatorStability = (breakageAmount * BREAKAGE_OPERATOR_STABILITY_BPS) / BPS_DENOMINATOR;
-        uint256 protocolFee = breakageAmount - workerBonusPool - stakerBoost - operatorStability;
+        uint256 workerBonusPool;
+        uint256 stakerBoost;
+        uint256 operatorStability;
+        uint256 protocolFee;
+        uint16 freeBreakageBps = freeTierConfig[networkId].breakageBps;
 
-        uint256 totalWeight = 0;
-        for (uint256 i = 0; i < cuWeights.length; i++) {
-            totalWeight += cuWeights[i];
+        if (freeBreakageBps == 0) {
+            workerBonusPool = (breakageAmount * BREAKAGE_WORKER_BONUS_BPS) / BPS_DENOMINATOR;
+            stakerBoost = (breakageAmount * BREAKAGE_STAKER_BOOST_BPS) / BPS_DENOMINATOR;
+            operatorStability = (breakageAmount * BREAKAGE_OPERATOR_STABILITY_BPS) / BPS_DENOMINATOR;
+            protocolFee = breakageAmount - workerBonusPool - stakerBoost - operatorStability;
+        } else {
+            protocolFee = (breakageAmount * PROTOCOL_BPS) / BPS_DENOMINATOR;
+            uint256 freeTierAlloc = (breakageAmount * freeBreakageBps) / BPS_DENOMINATOR;
+            uint256 distributable = breakageAmount - protocolFee - freeTierAlloc;
+            uint256 netBps = BPS_DENOMINATOR - PROTOCOL_BPS;
+            workerBonusPool = (distributable * BREAKAGE_WORKER_BONUS_BPS) / netBps;
+            stakerBoost = (distributable * BREAKAGE_STAKER_BOOST_BPS) / netBps;
+            operatorStability = (distributable * BREAKAGE_OPERATOR_STABILITY_BPS) / netBps;
+            protocolFee += distributable - workerBonusPool - stakerBoost - operatorStability;
+            if (freeTierAlloc > 0) {
+                freeTierPool[networkId] += freeTierAlloc;
+            }
         }
 
-        if (totalWeight > 0 && activeWorkers.length > 0) {
-            uint256 distributed = 0;
-            for (uint256 i = 0; i < activeWorkers.length; i++) {
-                if (cuWeights[i] == 0) continue;
-                uint256 share = (i == activeWorkers.length - 1)
-                    ? workerBonusPool - distributed
-                    : (workerBonusPool * cuWeights[i]) / totalWeight;
-                distributed += share;
-                _creditWorkerOrAutoStake(networkId, activeWorkers[i], share);
-            }
-        } else {
+        uint256 totalWeight = _distributeProRataToWorkers(networkId, workerBonusPool, activeWorkers, cuWeights);
+        if (totalWeight == 0) {
             // If no active workers ran during the epoch, redirect to staker stability boost
             stakerBoost += workerBonusPool;
             workerBonusPool = 0;
@@ -879,7 +946,7 @@ contract MagmaComputeEscrow {
     // -------------------------------------------------------------------------
 
     function fundBountyVault(uint256 amount) external nonReentrant {
-        require(amount > 0, "Zero bounty funding");
+        if (amount == 0) revert InvalidAmount();
         _safeTransferFrom(msg.sender, address(this), amount);
         bountyVaultBalance += amount;
         emit BountyFunded(msg.sender, amount);
@@ -891,7 +958,7 @@ contract MagmaComputeEscrow {
         uint256 autoTaperVolumeLimit,
         address dispatcher
     ) external onlyGovernance {
-        require(dispatcher != address(0), "Zero dispatcher");
+        if (dispatcher == address(0)) revert InvalidConfig();
         bountyPolicy.dailyCap = dailyCap;
         bountyPolicy.minNetworkStake = minNetworkStake;
         bountyPolicy.autoTaperVolumeLimit = autoTaperVolumeLimit;
@@ -910,25 +977,22 @@ contract MagmaComputeEscrow {
         uint256 rewardAmount,
         uint64 leaseDuration
     ) external nonReentrant returns (uint256 taskId) {
-        require(msg.sender == bountyPolicy.dispatcher, "Only bounty dispatcher");
-        require(bountyVaultBalance >= rewardAmount, "Insufficient bounty vault");
+        if (msg.sender != bountyPolicy.dispatcher) revert Unauthorized();
+        if (bountyVaultBalance < rewardAmount) revert InvalidAmount();
 
         TrustNetwork storage net = networks[networkId];
-        require(totalNetworkStake(networkId) >= bountyPolicy.minNetworkStake, "Network below min stake");
+        if (totalNetworkStake(networkId) < bountyPolicy.minNetworkStake) revert InvalidState();
 
         uint256 today = block.timestamp / 1 days;
         if (bountyPolicy.currentDay != today) {
             bountyPolicy.currentDay = today;
             bountyPolicy.spentToday = 0;
         }
-        require(bountyPolicy.spentToday + rewardAmount <= bountyPolicy.dailyCap, "Daily bounty cap reached");
+        if (bountyPolicy.spentToday + rewardAmount > bountyPolicy.dailyCap) revert InvalidAmount();
 
         // Auto-tapering check: pause bounties if organic commercial volume already sustains this network
         if (bountyPolicy.autoTaperVolumeLimit > 0 && net.commercialVolumeDayTs == today) {
-            require(
-                net.commercialVolumeDay < bountyPolicy.autoTaperVolumeLimit,
-                "Auto-tapering: organic demand sufficient"
-            );
+            if (net.commercialVolumeDay >= bountyPolicy.autoTaperVolumeLimit) revert InvalidState();
         }
 
         bountyVaultBalance -= rewardAmount;
@@ -956,11 +1020,14 @@ contract MagmaComputeEscrow {
         uint64 minJobComputeUnits,
         uint8 priorityTier
     ) external onlyOperator(networkId) returns (uint256 planId) {
-        require(networks[networkId].active, "Network inactive");
-        require(priceUsdt > 0, "Price must be > 0");
-        require(billingPeriodSecs >= 1 days && billingPeriodSecs <= 365 days, "Invalid billing period");
-        require(includedComputeUnits > 0, "Included CU must be > 0");
-        require(allowedWorkloadMask > 0, "Must allow at least one workload");
+        if (!networks[networkId].active) revert NetworkInactive();
+        if (
+            priceUsdt == 0 ||
+            billingPeriodSecs < 1 days ||
+            billingPeriodSecs > 365 days ||
+            includedComputeUnits == 0 ||
+            allowedWorkloadMask == 0
+        ) revert InvalidConfig();
 
         planId = nextPlanId++;
         subscriptionPlans[planId] = SubscriptionPlan({
@@ -991,8 +1058,8 @@ contract MagmaComputeEscrow {
 
     function setSubscriptionPlanActive(uint256 planId, bool active) external {
         SubscriptionPlan storage plan = subscriptionPlans[planId];
-        require(plan.id != 0, "Plan not found");
-        require(networks[plan.networkId].operator == msg.sender, "Only network operator");
+        if (plan.id == 0) revert InvalidState();
+        _checkOperator(plan.networkId);
         plan.active = active;
         emit SubscriptionPlanStatusUpdated(planId, active);
     }
@@ -1004,10 +1071,10 @@ contract MagmaComputeEscrow {
      */
     function subscribe(uint256 planId) external nonReentrant returns (uint256 subscriptionId) {
         SubscriptionPlan storage plan = subscriptionPlans[planId];
-        require(plan.active, "Plan inactive");
+        if (!plan.active) revert InvalidState();
 
         TrustNetwork storage net = networks[plan.networkId];
-        require(net.active, "Network inactive");
+        if (!net.active) revert NetworkInactive();
         require(
             net.subscriptionPool + net.activeEscrowVolume + plan.priceUsdt <= maxEscrowCapacity(plan.networkId),
             "Exceeds Trust Network collateral capacity"
@@ -1042,13 +1109,12 @@ contract MagmaComputeEscrow {
      */
     function topUpSubscription(uint256 subscriptionId, uint64 extraComputeUnits) external nonReentrant {
         UserSubscription storage sub = subscriptions[subscriptionId];
-        require(sub.id != 0, "Subscription not found");
-        require(msg.sender == sub.subscriber, "Only subscriber");
-        require(block.timestamp <= sub.expiresAt, "Subscription expired");
-        require(extraComputeUnits > 0, "Zero extra CU");
+        if (sub.id == 0 || block.timestamp > sub.expiresAt) revert InvalidState();
+        if (msg.sender != sub.subscriber) revert Unauthorized();
+        if (extraComputeUnits == 0) revert InvalidAmount();
 
         SubscriptionPlan storage plan = subscriptionPlans[sub.planId];
-        require(plan.topUpPricePer1kCu > 0, "Top-up disabled on this plan");
+        if (plan.topUpPricePer1kCu == 0) revert InvalidConfig();
 
         uint256 costUsdt = (uint256(extraComputeUnits) * plan.topUpPricePer1kCu + 999) / 1_000;
         TrustNetwork storage net = networks[sub.networkId];
@@ -1079,8 +1145,7 @@ contract MagmaComputeEscrow {
         uint64 leaseDuration
     ) external nonReentrant onlyOperator(networkId) returns (uint256 taskId) {
         TrustNetwork storage net = networks[networkId];
-        require(rewardAmount > 0, "Zero reward");
-        require(net.subscriptionPool >= rewardAmount, "Insufficient subscription pool");
+        if (rewardAmount == 0 || net.subscriptionPool < rewardAmount) revert InvalidAmount();
 
         uint64 returnEpoch = _debitEpochBucketsFifo(networkId, rewardAmount);
         net.subscriptionPool -= rewardAmount;
@@ -1119,12 +1184,107 @@ contract MagmaComputeEscrow {
     }
 
     // -------------------------------------------------------------------------
+    // 5b. Per-Network Freemium Pool (KZ-021b — Option A+)
+    // -------------------------------------------------------------------------
+
+    function configureFreeTier(
+        uint256 networkId,
+        uint16 activeBps,
+        uint16 breakageBps,
+        uint64 minSettlementInterval
+    ) external onlyOperator(networkId) {
+        TrustNetwork storage net = networks[networkId];
+        if (!net.active) revert NetworkInactive();
+        if (activeBps > MAX_FREE_TIER_ACTIVE_BPS || breakageBps > MAX_FREE_TIER_BREAKAGE_BPS) {
+            revert InvalidFreeTierBps();
+        }
+        uint256 netBps = BPS_DENOMINATOR - PROTOCOL_BPS;
+        if ((uint256(net.workerBps) * (netBps - activeBps)) / netBps < 5_000) {
+            revert WorkerShareTooLow();
+        }
+        if (minSettlementInterval < globalMinFreeSettlementInterval) {
+            revert IntervalBelowGlobalMinimum();
+        }
+
+        FreeTierConfig storage cfg = freeTierConfig[networkId];
+        cfg.activeBps = activeBps;
+        cfg.breakageBps = breakageBps;
+        cfg.minSettlementInterval = minSettlementInterval;
+
+        emit FreeTierConfigured(networkId, activeBps, breakageBps, minSettlementInterval);
+    }
+
+    function fundFreeTierPool(uint256 networkId, uint256 amount) external nonReentrant {
+        if (!networks[networkId].active) revert NetworkInactive();
+        if (amount == 0) revert InvalidFreeTierAmount();
+        _safeTransferFrom(msg.sender, address(this), amount);
+        freeTierPool[networkId] += amount;
+        emit FreeTierPoolFunded(networkId, msg.sender, amount);
+    }
+
+    function settleFreeTierPool(
+        uint256 networkId,
+        uint256 amount,
+        address[] calldata computeWorkers,
+        uint256[] calldata computeWeights,
+        address[] calldata conversionWorkers,
+        uint256[] calldata conversionWeights,
+        bytes32 epochProofRoot
+    ) external nonReentrant onlyOperator(networkId) {
+        if (amount == 0 || amount > freeTierPool[networkId]) revert InvalidFreeTierAmount();
+        if (epochProofRoot == bytes32(0)) revert EmptyEpochProofRoot();
+
+        FreeTierConfig storage cfg = freeTierConfig[networkId];
+        uint64 effectiveInterval = cfg.minSettlementInterval >= globalMinFreeSettlementInterval
+            ? cfg.minSettlementInterval
+            : globalMinFreeSettlementInterval;
+        if (effectiveInterval > 0 && cfg.lastSettledAt > 0) {
+            if (block.timestamp < uint256(cfg.lastSettledAt) + uint256(effectiveInterval)) {
+                revert FreeSettlementIntervalNotElapsed();
+            }
+        }
+
+        (uint256 cWeight, uint256 cLast) = _sumWeightsAndValidate(computeWorkers, computeWeights);
+        (uint256 vWeight, uint256 vLast) = _sumWeightsAndValidate(conversionWorkers, conversionWeights);
+        if (cWeight == 0 && vWeight == 0) revert NoEligibleWorkers();
+
+        uint256 computePool;
+        uint256 conversionPool;
+        if (vWeight == 0) {
+            computePool = amount;
+        } else if (cWeight == 0) {
+            conversionPool = amount;
+        } else {
+            computePool = (amount * FREE_TIER_COMPUTE_SHARE_BPS) / BPS_DENOMINATOR;
+            conversionPool = amount - computePool;
+        }
+
+        // CEI: deduct pool & record timestamp before crediting worker vaults / auto-stake
+        freeTierPool[networkId] -= amount;
+        cfg.lastSettledAt = uint64(block.timestamp);
+
+        if (computePool > 0) {
+            _distributeWithWeight(networkId, computePool, computeWorkers, computeWeights, cWeight, cLast);
+        }
+        if (conversionPool > 0) {
+            _distributeWithWeight(networkId, conversionPool, conversionWorkers, conversionWeights, vWeight, vLast);
+        }
+
+        emit FreeTierPoolSettled(networkId, amount, computePool, conversionPool, epochProofRoot);
+    }
+
+    // -------------------------------------------------------------------------
     // 6. Protocol Governance & Treasury
     // -------------------------------------------------------------------------
 
     function setMinBreakageInterval(uint64 interval) external onlyGovernance {
         minBreakageInterval = interval;
         emit MinBreakageIntervalUpdated(interval);
+    }
+
+    function setGlobalMinFreeSettlementInterval(uint64 interval) external onlyGovernance {
+        globalMinFreeSettlementInterval = interval;
+        emit GlobalMinFreeSettlementIntervalUpdated(interval);
     }
 
     function proposeGovernance(address newGov) external onlyGovernance {
@@ -1255,6 +1415,55 @@ contract MagmaComputeEscrow {
         }
     }
 
+    function _sumWeightsAndValidate(
+        address[] calldata workers,
+        uint256[] calldata weights
+    ) internal pure returns (uint256 totalWeight, uint256 lastNonZeroIdx) {
+        uint256 len = workers.length;
+        if (len != weights.length) revert ArrayMismatch();
+        if (len > MAX_SETTLEMENT_WORKERS) revert TooManyWorkers();
+        for (uint256 i = 0; i < len; i++) {
+            uint256 w = weights[i];
+            if (w == 0) continue;
+            if (workers[i] == address(0)) revert ZeroWorker();
+            totalWeight += w;
+            lastNonZeroIdx = i;
+        }
+    }
+
+    function _distributeWithWeight(
+        uint256 networkId,
+        uint256 pool,
+        address[] calldata workers,
+        uint256[] calldata weights,
+        uint256 totalWeight,
+        uint256 lastNonZeroIdx
+    ) internal {
+        uint256 distributed = 0;
+        uint256 len = workers.length;
+        for (uint256 i = 0; i < len; i++) {
+            uint256 w = weights[i];
+            if (w == 0) continue;
+            uint256 share = (i == lastNonZeroIdx) ? pool - distributed : (pool * w) / totalWeight;
+            distributed += share;
+            _creditWorkerOrAutoStake(networkId, workers[i], share);
+        }
+    }
+
+    function _distributeProRataToWorkers(
+        uint256 networkId,
+        uint256 pool,
+        address[] calldata workers,
+        uint256[] calldata weights
+    ) internal returns (uint256 totalWeight) {
+        uint256 lastNonZeroIdx;
+        (totalWeight, lastNonZeroIdx) = _sumWeightsAndValidate(workers, weights);
+        if (totalWeight == 0 || pool == 0) {
+            return totalWeight;
+        }
+        _distributeWithWeight(networkId, pool, workers, weights, totalWeight, lastNonZeroIdx);
+    }
+
     function _expiryEpochFor(uint64 expiryTs) internal pure returns (uint64) {
         return uint64((uint256(expiryTs) + SUBSCRIPTION_EPOCH_SECS - 1) / SUBSCRIPTION_EPOCH_SECS);
     }
@@ -1291,7 +1500,7 @@ contract MagmaComputeEscrow {
             remaining -= take;
             lastTouchedEpoch = ep;
         }
-        require(remaining == 0, "Epoch bucket underflow");
+        if (remaining != 0) revert InvalidState();
         _pruneEmptyHeadEpochs(networkId);
     }
 
@@ -1335,19 +1544,17 @@ contract MagmaComputeEscrow {
         (bool success, bytes memory returndata) = address(usdt).call(
             abi.encodeWithSelector(IERC20.transfer.selector, to, amount)
         );
-        require(
-            success && (returndata.length == 0 || (returndata.length >= 32 && abi.decode(returndata, (bool)))),
-            "ERC20 transfer failed"
-        );
+        if (!success || (returndata.length != 0 && (returndata.length < 32 || !abi.decode(returndata, (bool))))) {
+            revert TransferFailed();
+        }
     }
 
     function _safeTransferFrom(address from, address to, uint256 amount) internal {
         (bool success, bytes memory returndata) = address(usdt).call(
             abi.encodeWithSelector(IERC20.transferFrom.selector, from, to, amount)
         );
-        require(
-            success && (returndata.length == 0 || (returndata.length >= 32 && abi.decode(returndata, (bool)))),
-            "ERC20 transferFrom failed"
-        );
+        if (!success || (returndata.length != 0 && (returndata.length < 32 || !abi.decode(returndata, (bool))))) {
+            revert TransferFailed();
+        }
     }
 }

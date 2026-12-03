@@ -14,15 +14,23 @@ use std::env;
 use std::io::Write;
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const CONSOLE_HTML: &str = include_str!("../../../web/index.html");
 
+use magma_core::freemium::{
+    derive_ip_subnet, select_free_tier_worker, sha256, sign_free_ref_token, verify_free_ref_token,
+    FairUseRateLimiter, FreeGateError, FreeRefPayload, FreeRefTouch, FreeTierAttributionLedger,
+    FREE_REF_TTL_SECS,
+};
+use magma_core::models::{builtin_qvac_catalog, ModelClass};
 use magma_core::net_http::{
     extract_json_bool, extract_json_f64, extract_json_string, extract_json_string_array,
-    extract_json_u64, http_post_json, json_escape, read_http_request, write_http_json,
+    extract_json_u64, http_post_json, json_escape, read_http_request_with_meta, write_http_json,
+    write_http_json_with_headers, HttpRequestMeta,
 };
 use magma_core::p2p::{
     PeerRecord, PeerRegistry, SignedHeartbeat, TransportKind, WorkerQuarantineState,
@@ -168,6 +176,25 @@ struct TrustNodeApp {
     cast_verifier: CastLedger,
     operator_pk: String,
     p2p_enabled: bool,
+    free_limiter: Mutex<FairUseRateLimiter>,
+    free_ledger: Mutex<FreeTierAttributionLedger>,
+    free_secret: Vec<u8>,
+    free_nonce: AtomicU64,
+    allow_localhost_self_route: bool,
+}
+
+fn build_free_secret() -> Vec<u8> {
+    if let Ok(sec) = env::var("MAGMA_FREE_HMAC_SECRET") {
+        if !sec.trim().is_empty() {
+            return sec.into_bytes();
+        }
+    }
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let seed = format!("magma-free-ephemeral|{}|{nanos}", std::process::id());
+    sha256(seed.as_bytes()).to_vec()
 }
 
 fn env_flag_enabled(key: &str) -> bool {
@@ -233,6 +260,11 @@ fn main() {
         cast_verifier: build_cast_verifier(),
         operator_pk: LocalDevAccounts::OPERATOR_PK.to_string(),
         p2p_enabled,
+        free_limiter: Mutex::new(FairUseRateLimiter::new()),
+        free_ledger: Mutex::new(FreeTierAttributionLedger::new()),
+        free_secret: build_free_secret(),
+        free_nonce: AtomicU64::new(1),
+        allow_localhost_self_route: env_flag_enabled("MAGMA_FREE_ALLOW_LOCALHOST"),
     });
 
     let listener =
@@ -243,8 +275,8 @@ fn main() {
     println!("  Settlement: {onchain_label}");
     println!("  Multi-Worker P2P: {p2p_label}");
     println!("==================================================================");
-    println!("  Endpoints: /health, /workers, /heartbeat, /route,");
-    println!("             /p2p/peers, /p2p/spot-check,");
+    println!("  Endpoints: /health, /workers, /heartbeat, /p2p/heartbeat, /route,");
+    println!("             /p2p/peers, /p2p/spot-check, /free/status, /free/route,");
     println!("             /session/open, /session/chat, /session/close\n");
 
     for stream in listener.incoming() {
@@ -256,12 +288,15 @@ fn main() {
 }
 
 fn handle_connection(mut stream: TcpStream, app: Arc<TrustNodeApp>) {
-    let (method, path, body) = match read_http_request(&mut stream) {
+    let meta = match read_http_request_with_meta(&mut stream) {
         Ok(v) => v,
         Err(_) => return,
     };
+    let method = meta.method.as_str();
+    let path = meta.path.as_str();
+    let body = meta.body.as_str();
 
-    match (method.as_str(), path.as_str()) {
+    match (method, path) {
         ("GET", "/") | ("GET", "/index.html") => {
             let resp = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{CONSOLE_HTML}",
@@ -314,10 +349,14 @@ fn handle_connection(mut stream: TcpStream, app: Arc<TrustNodeApp>) {
             write_http_json(&mut stream, "200 OK", &format!("[{}]", items.join(",")));
         }
         ("GET", "/p2p/peers") => handle_p2p_peers(&mut stream, &app),
-        ("POST", "/p2p/spot-check") => handle_p2p_spot_check(&mut stream, &body, &app),
-        ("POST", "/heartbeat") => handle_heartbeat(&mut stream, &body, &app),
+        ("POST", "/p2p/spot-check") => handle_p2p_spot_check(&mut stream, body, &app),
+        ("POST", "/heartbeat") | ("POST", "/p2p/heartbeat") => {
+            handle_heartbeat(&mut stream, body, &meta.remote_ip, &app)
+        }
+        ("GET", "/free/status") => handle_free_status(&mut stream, &meta, &app),
+        ("POST", "/free/route") => handle_free_route(&mut stream, &meta, &app),
         ("POST", "/route") => {
-            let model_id = extract_json_string(&body, "model").unwrap_or_default();
+            let model_id = extract_json_string(body, "model").unwrap_or_default();
             let candidates = {
                 let mut guard = app.registry.lock().unwrap();
                 guard.route_for_model_with_failover(&model_id, now_unix_secs())
@@ -355,9 +394,9 @@ fn handle_connection(mut stream: TcpStream, app: Arc<TrustNodeApp>) {
                 ),
             }
         }
-        ("POST", "/session/open") => handle_session_open(&mut stream, &body, &app),
-        ("POST", "/session/chat") => handle_session_chat(&mut stream, &body, &app),
-        ("POST", "/session/close") => handle_session_close(&mut stream, &body, &app),
+        ("POST", "/session/open") => handle_session_open(&mut stream, body, &app),
+        ("POST", "/session/chat") => handle_session_chat(&mut stream, body, &app),
+        ("POST", "/session/close") => handle_session_close(&mut stream, body, &app),
         _ => write_http_json(
             &mut stream,
             "404 Not Found",
@@ -366,7 +405,7 @@ fn handle_connection(mut stream: TcpStream, app: Arc<TrustNodeApp>) {
     }
 }
 
-fn handle_heartbeat(stream: &mut TcpStream, body: &str, app: &TrustNodeApp) {
+fn handle_heartbeat(stream: &mut TcpStream, body: &str, remote_ip: &str, app: &TrustNodeApp) {
     let now = now_unix_secs();
     let worker_hint = extract_json_string(body, "worker").unwrap_or_default();
     let fallback_nonce = if app.p2p_enabled {
@@ -440,13 +479,20 @@ fn handle_heartbeat(stream: &mut TcpStream, body: &str, app: &TrustNodeApp) {
     let count = hb.eligible_models.len();
     let transport_wire = hb.transport.as_wire_str();
 
-    let result = app.registry.lock().unwrap().register_p2p_heartbeat(
-        hb,
-        max_class,
-        sig_verified,
-        app.p2p_enabled,
-        now,
-    );
+    let result = {
+        let mut guard = app.registry.lock().unwrap();
+        let res = guard.register_p2p_heartbeat(
+            hb,
+            max_class,
+            sig_verified,
+            app.p2p_enabled,
+            now,
+        );
+        if res.is_ok() {
+            guard.p2p.set_worker_network(&worker_id, remote_ip);
+        }
+        res
+    };
 
     match result {
         Ok(quarantine) => {
@@ -507,7 +553,7 @@ fn handle_p2p_peers(stream: &mut TcpStream, app: &TrustNodeApp) {
                 "Quarantined"
             };
             format!(
-                "{{\"worker\":\"{}\",\"endpoint\":\"{}\",\"gpu\":\"{}\",\"vram_total_mib\":{},\"vram_free_mib\":{},\"temp_c\":{},\"ac_power\":{},\"tok_per_sec\":{:.1},\"eligible_models\":[{models}],\"hardware_fingerprint\":\"{}\",\"transport\":\"{}\",\"relay_url\":\"{}\",\"peer_id\":\"{}\",\"last_seen_secs\":{},\"last_nonce\":{},\"sig_verified\":{},\"quarantine\":\"{q_state}\",\"quarantine_reason\":\"{}\",\"slash_candidate\":{},\"spot_checks_passed\":{},\"spot_checks_failed\":{},\"routing_score\":{:.2},\"active_model\":\"{}\",\"active_jobs\":{},\"max_concurrent_jobs\":{},\"worker_staked_usdt\":{:.2}}}",
+                "{{\"worker\":\"{}\",\"endpoint\":\"{}\",\"gpu\":\"{}\",\"vram_total_mib\":{},\"vram_free_mib\":{},\"temp_c\":{},\"ac_power\":{},\"tok_per_sec\":{:.1},\"eligible_models\":[{models}],\"hardware_fingerprint\":\"{}\",\"transport\":\"{}\",\"relay_url\":\"{}\",\"peer_id\":\"{}\",\"last_seen_secs\":{},\"last_nonce\":{},\"sig_verified\":{},\"quarantine\":\"{q_state}\",\"quarantine_reason\":\"{}\",\"slash_candidate\":{},\"spot_checks_passed\":{},\"spot_checks_failed\":{},\"routing_score\":{:.2},\"active_model\":\"{}\",\"active_jobs\":{},\"max_concurrent_jobs\":{},\"worker_staked_usdt\":{:.2},\"peer_subnet\":\"{}\"}}",
                 json_escape(&p.worker),
                 json_escape(&p.endpoint),
                 json_escape(&p.gpu),
@@ -531,7 +577,8 @@ fn handle_p2p_peers(stream: &mut TcpStream, app: &TrustNodeApp) {
                 json_escape(&p.active_model),
                 p.active_jobs,
                 p.max_concurrent_jobs,
-                p.worker_staked_usdt
+                p.worker_staked_usdt,
+                json_escape(&p.peer_subnet)
             )
         })
         .collect();
@@ -582,6 +629,227 @@ fn handle_p2p_spot_check(stream: &mut TcpStream, body: &str, app: &TrustNodeApp)
             &format!("{{\"ok\":false,\"error\":\"{}\"}}", json_escape(&err)),
         ),
     }
+}
+
+fn resolve_model_class(model_id: &str) -> ModelClass {
+    builtin_qvac_catalog()
+        .into_iter()
+        .find(|m| m.id == model_id)
+        .map(|m| m.class)
+        .unwrap_or(ModelClass::Workstation)
+}
+
+fn extract_cookie_value(headers: &HashMap<String, String>, cookie_name: &str) -> Option<String> {
+    let raw = headers.get("cookie")?;
+    for part in raw.split(';') {
+        if let Some((k, v)) = part.trim().split_once('=') {
+            if k.trim() == cookie_name {
+                return Some(v.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn handle_free_status(stream: &mut TcpStream, meta: &HttpRequestMeta, app: &TrustNodeApp) {
+    let now = now_unix_secs();
+    let client_subnet = derive_ip_subnet(&meta.remote_ip);
+    let eligible_free_workers = {
+        let guard = app.registry.lock().unwrap();
+        guard
+            .p2p
+            .peers()
+            .into_iter()
+            .filter(|p| p.quarantine.is_healthy())
+            .filter(|p| now.saturating_sub(p.last_seen_secs) <= DEFAULT_PEER_TTL_SECS)
+            .filter(|p| p.ac_power && p.temp_c <= MAX_ROUTING_TEMP_C && p.has_free_slot())
+            .count()
+    };
+    let (per_device_limit, subnet_burst_limit, max_tokens_cap, max_prompt_chars) = {
+        let lim = app.free_limiter.lock().unwrap();
+        (
+            lim.per_device_limit,
+            lim.subnet_burst_limit,
+            lim.max_tokens_cap,
+            lim.max_prompt_chars,
+        )
+    };
+    let epoch = app
+        .free_ledger
+        .lock()
+        .unwrap()
+        .compute_epoch_payout_weights(now / 86_400);
+
+    write_http_json(
+        stream,
+        "200 OK",
+        &format!(
+            "{{\"ok\":true,\"tier\":\"free\",\"allowed_classes\":[\"EdgeFast\",\"LaptopGpu\"],\"max_req_per_hour\":{per_device_limit},\"subnet_burst_per_hour\":{subnet_burst_limit},\"max_tokens_cap\":{max_tokens_cap},\"max_prompt_chars\":{max_prompt_chars},\"eligible_free_workers\":{eligible_free_workers},\"client_subnet\":\"{}\",\"epoch_id\":{},\"epoch_proof_root\":\"{}\"}}",
+            json_escape(&client_subnet),
+            epoch.epoch_id,
+            epoch.epoch_proof_root
+        ),
+    );
+}
+
+fn handle_free_route(stream: &mut TcpStream, meta: &HttpRequestMeta, app: &TrustNodeApp) {
+    let now = now_unix_secs();
+    let body = meta.body.as_str();
+    let model = extract_json_string(body, "model").unwrap_or_else(|| "QWEN3_600M_INST_Q4".into());
+    let preferred_worker = extract_json_string(body, "preferred_worker")
+        .filter(|s| !s.trim().is_empty());
+
+    if preferred_worker.is_some() {
+        write_http_json(
+            stream,
+            "403 Forbidden",
+            "{\"routed\":false,\"error\":\"preferred_worker steering is forbidden on free tier\"}",
+        );
+        return;
+    }
+
+    let model_class = resolve_model_class(&model);
+    let requested_max_tokens = extract_json_u64(body, "max_tokens").unwrap_or(512) as u32;
+    let prompt_len = extract_json_u64(body, "prompt_chars")
+        .map(|n| n as usize)
+        .or_else(|| extract_json_string(body, "prompt").map(|p| p.chars().count()))
+        .unwrap_or(0);
+    let device_session = extract_json_string(body, "device_session")
+        .or_else(|| meta.headers.get("x-device-session").cloned())
+        .unwrap_or_default();
+    let client_fingerprint = extract_json_string(body, "client_fingerprint");
+    let client_subnet = derive_ip_subnet(&meta.remote_ip);
+
+    let lease = {
+        let mut limiter = app.free_limiter.lock().unwrap();
+        match limiter.check_and_consume(
+            &client_subnet,
+            &device_session,
+            model_class,
+            requested_max_tokens,
+            prompt_len,
+            now,
+        ) {
+            Ok(l) => l,
+            Err(FreeGateError::UpgradeRequired { requested_class }) => {
+                write_http_json(
+                    stream,
+                    "402 Payment Required",
+                    &format!(
+                        "{{\"routed\":false,\"upgrade_required\":true,\"model\":\"{}\",\"requested_class\":\"{requested_class:?}\",\"error\":\"Modello riservato ai piani Starter/Pro\"}}",
+                        json_escape(&model)
+                    ),
+                );
+                return;
+            }
+            Err(FreeGateError::RateLimitExceeded { retry_after_secs }) => {
+                let retry_str = retry_after_secs.to_string();
+                write_http_json_with_headers(
+                    stream,
+                    "429 Too Many Requests",
+                    &[("Retry-After", retry_str.as_str())],
+                    &format!(
+                        "{{\"routed\":false,\"rate_limited\":true,\"retry_after_secs\":{retry_after_secs},\"error\":\"Quota free tier esaurita\"}}"
+                    ),
+                );
+                return;
+            }
+            Err(FreeGateError::PromptTooLong {
+                max_chars,
+                actual_chars,
+            }) => {
+                write_http_json(
+                    stream,
+                    "400 Bad Request",
+                    &format!(
+                        "{{\"routed\":false,\"error\":\"Prompt troppo lungo ({actual_chars} > {max_chars} char)\"}}"
+                    ),
+                );
+                return;
+            }
+        }
+    };
+
+    let nonce = app.free_nonce.fetch_add(1, Ordering::SeqCst);
+    let selected = {
+        let guard = app.registry.lock().unwrap();
+        select_free_tier_worker(
+            &guard.p2p,
+            &model,
+            model_class,
+            None,
+            &client_subnet,
+            client_fingerprint.as_deref(),
+            app.allow_localhost_self_route,
+            &app.free_secret,
+            nonce,
+            MAX_ROUTING_TEMP_C,
+            now,
+            DEFAULT_PEER_TTL_SECS,
+        )
+    };
+
+    let worker = match selected {
+        Ok(w) => w,
+        Err(err) => {
+            write_http_json(
+                stream,
+                "503 Service Unavailable",
+                &format!(
+                    "{{\"routed\":false,\"model\":\"{}\",\"error\":\"{}\"}}",
+                    json_escape(&model),
+                    json_escape(&err)
+                ),
+            );
+            return;
+        }
+    };
+
+    let estimated_cu = (lease.effective_max_tokens as u64).max(1) * model_class.cu_multiplier();
+    {
+        let mut ledger = app.free_ledger.lock().unwrap();
+        ledger.record_free_cu(&worker.worker, &worker.peer_subnet, estimated_cu);
+    }
+
+    // Aggiorna o emette cookie anonimo zero-PII `magma_free_ref` (TTL 7 giorni)
+    let mut ref_payload = extract_cookie_value(&meta.headers, "magma_free_ref")
+        .and_then(|tok| verify_free_ref_token(&app.free_secret, &tok, now).ok())
+        .unwrap_or_else(|| FreeRefPayload {
+            sid: if device_session.trim().is_empty() {
+                format!("free-{now}-{nonce}")
+            } else {
+                device_session.clone()
+            },
+            iat: now,
+            exp: now.saturating_add(FREE_REF_TTL_SECS),
+            touches: Vec::new(),
+        });
+    ref_payload.touches.push(FreeRefTouch {
+        worker: worker.worker.clone(),
+        cu: estimated_cu,
+    });
+    let free_ref_token = sign_free_ref_token(&app.free_secret, &ref_payload);
+    let set_cookie = format!(
+        "magma_free_ref={free_ref_token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={FREE_REF_TTL_SECS}"
+    );
+
+    write_http_json_with_headers(
+        stream,
+        "200 OK",
+        &[("Set-Cookie", set_cookie.as_str())],
+        &format!(
+            "{{\"routed\":true,\"tier\":\"free\",\"model\":\"{}\",\"worker\":\"{}\",\"endpoint\":\"{}\",\"gpu\":\"{}\",\"transport\":\"{}\",\"remaining_turns\":{},\"effective_max_tokens\":{},\"reset_at_secs\":{},\"free_ref_token\":\"{}\"}}",
+            json_escape(&model),
+            json_escape(&worker.worker),
+            json_escape(&worker.endpoint),
+            json_escape(&worker.gpu),
+            worker.transport.as_wire_str(),
+            lease.remaining_turns,
+            lease.effective_max_tokens,
+            lease.reset_at_secs,
+            json_escape(&free_ref_token)
+        ),
+    );
 }
 
 fn handle_session_open(stream: &mut TcpStream, body: &str, app: &TrustNodeApp) {

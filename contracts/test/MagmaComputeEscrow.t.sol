@@ -742,6 +742,432 @@ contract MagmaComputeEscrowTest {
         }
     }
 
+    // -------------------------------------------------------------------------
+    // KZ-021b (v0.9.0-freemium-pool) — Per-Network Freemium Pool Tests (Option A+)
+    // -------------------------------------------------------------------------
+
+    function test_FreeTierDefaultZeroPreservesExact80_9_8_3Split() public {
+        (uint16 aBps, uint16 bBps, uint64 minInt, uint64 lastAt) = escrow.freeTierConfig(1);
+        assertEq(aBps, 0);
+        assertEq(bBps, 0);
+        assertEq(minInt, 0);
+        assertEq(lastAt, 0);
+        assertEq(escrow.freeTierPool(1), 0);
+
+        vm.startPrank(client);
+        usdt.approve(address(escrow), 10 * USDT);
+        uint256 taskId = escrow.createTask(1, keccak256("default-split-check"), 10 * USDT, 1 hours);
+        vm.stopPrank();
+
+        vm.prank(worker);
+        escrow.claimTask(taskId);
+        vm.prank(worker);
+        escrow.submitResult(taskId, keccak256("done-default"));
+        vm.prank(operator);
+        escrow.verifyAndSettle(taskId);
+
+        assertEq(escrow.freeTierPool(1), 0);
+        assertEq(escrow.workerVaultBalance(1, worker), 8 * USDT);
+        assertEq(escrow.pendingStakerRewards(1, staker), 640_000);
+        assertEq(escrow.protocolAccruedFees(), 300_000);
+
+        vm.prank(operator);
+        escrow.claimOperatorRewards(1);
+        assertEq(usdt.balanceOf(operator), 1_060_000);
+    }
+
+    function test_FreeTierFundingFromCommercialAndBreakageExcludesBounty() public {
+        // Configure 5% active commercial revenue + 20% expired breakage into Free Tier Pool
+        vm.prank(operator);
+        escrow.configureFreeTier(1, 500, 2_000, 0);
+
+        // 1. Commercial DirectClient task (100 USDt) -> 5 USDt into freeTierPool, 3% protocol preserved
+        vm.startPrank(client);
+        usdt.approve(address(escrow), 500 * USDT);
+        uint256 commTask = escrow.createTask(1, keccak256("comm-100"), 100 * USDT, 1 hours);
+        vm.stopPrank();
+
+        vm.prank(worker);
+        escrow.claimTask(commTask);
+        vm.prank(worker);
+        escrow.submitResult(commTask, keccak256("comm-out"));
+        vm.prank(operator);
+        escrow.verifyAndSettle(commTask);
+
+        assertEq(escrow.freeTierPool(1), 5 * USDT);
+        // Protocol gets 3.00 USDt + up to 2 wei integer-division dust
+        uint256 protoAfterComm = escrow.protocolAccruedFees();
+        assertLe(3 * USDT, protoAfterComm);
+        assertLe(protoAfterComm, 3 * USDT + 2);
+
+        // 2. EcosystemBounty task (100 USDt) MUST NOT feed freeTierPool (no circular subsidy!)
+        vm.startPrank(sponsor);
+        usdt.approve(address(escrow), 200 * USDT);
+        escrow.fundBountyVault(200 * USDT);
+        vm.stopPrank();
+        escrow.configureBountyPolicy(500 * USDT, 50_000 * USDT, 0, sponsor);
+
+        vm.prank(sponsor);
+        uint256 bountyTask = escrow.dispatchBountyTask(1, keccak256("bounty-100"), 100 * USDT, 1 hours);
+        vm.prank(worker);
+        escrow.claimTask(bountyTask);
+        vm.prank(worker);
+        escrow.submitResult(bountyTask, keccak256("bounty-out"));
+        vm.prank(operator);
+        escrow.verifyAndSettle(bountyTask);
+
+        assertEq(escrow.freeTierPool(1), 5 * USDT);
+
+        // 3. Expired Subscription Breakage (100 USDt) -> 20 USDt into freeTierPool (total 25 USDt)
+        uint256 t0 = 1_700_000_000;
+        vm.warp(t0);
+
+        vm.prank(operator);
+        uint256 planId = escrow.createSubscriptionPlan(1, "Pro 100", 100 * USDT, 30 days, 200_000, 60_000, 3, 1, 1);
+
+        vm.prank(client);
+        escrow.subscribe(planId);
+
+        vm.warp(t0 + 31 days);
+        address[] memory workers = new address[](1);
+        workers[0] = worker;
+        uint256[] memory weights = new uint256[](1);
+        weights[0] = 1_000;
+
+        vm.prank(operator);
+        escrow.settleEpochBreakage(1, 100 * USDT, workers, weights);
+        assertEq(escrow.freeTierPool(1), 25 * USDT);
+
+        // 4. Optional sponsor top-up (Option A+): fundFreeTierPool adds directly to Network #1 only
+        vm.startPrank(sponsor);
+        usdt.approve(address(escrow), 50 * USDT);
+        escrow.fundFreeTierPool(1, 50 * USDT);
+        vm.stopPrank();
+        assertEq(escrow.freeTierPool(1), 75 * USDT);
+    }
+
+    function test_FreeTierConfigBoundsAndEffectiveWorkerFloor() public {
+        // Only operator can configure
+        vm.prank(intruder);
+        vm.expectRevert(bytes("Only network operator"));
+        escrow.configureFreeTier(1, 500, 1_000, 0);
+
+        // Exceeding activeBps (> 1000) or breakageBps (> 2500) reverts
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.InvalidFreeTierBps.selector));
+        escrow.configureFreeTier(1, 1_001, 1_000, 0);
+
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.InvalidFreeTierBps.selector));
+        escrow.configureFreeTier(1, 500, 2_501, 0);
+
+        // Register a second network with minimum workerBps = 5200 (52%) to test effective >= 50% floor
+        address op2 = address(0x2222);
+        usdt.mint(op2, 20_000 * USDT);
+        vm.startPrank(op2);
+        usdt.approve(address(escrow), 20_000 * USDT);
+        uint256 net2 = escrow.registerTrustNetwork("Lean Split Net", MagmaComputeEscrow.TrustTier.Open, 5_200, 2_500, 2_000, 20_000 * USDT);
+
+        // activeBps = 500 -> effective worker share = 5200 * 9200 / 9700 = 4931 < 5000 -> MUST REVERT
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.WorkerShareTooLow.selector));
+        escrow.configureFreeTier(net2, 500, 1_000, 0);
+
+        // activeBps = 300 -> effective worker share = 5200 * 9400 / 9700 = 5039 >= 5000 -> PASS
+        escrow.configureFreeTier(net2, 300, 1_000, 0);
+        vm.stopPrank();
+
+        // Governance global floor for settlement interval
+        escrow.setGlobalMinFreeSettlementInterval(1 days);
+        assertEq(escrow.globalMinFreeSettlementInterval(), 1 days);
+
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.IntervalBelowGlobalMinimum.selector));
+        escrow.configureFreeTier(1, 500, 1_000, 12 hours);
+
+        vm.prank(operator);
+        escrow.configureFreeTier(1, 500, 1_000, 1 days);
+        (uint16 aBps, uint16 bBps, uint64 minInt, ) = escrow.freeTierConfig(1);
+        assertEq(aBps, 500);
+        assertEq(bBps, 1_000);
+        assertEq(minInt, 1 days);
+    }
+
+    function test_SettleFreeTierPool_70Compute_30Conversion_AndAutoStake() public {
+        address laptopA = address(0xA11A); // 8GB laptop with Auto-Stake ON
+        address laptopB = address(0xB22B); // 8GB laptop with Auto-Stake OFF
+        address referrerC = address(0xC33C); // Conversion attribution worker
+
+        vm.prank(laptopA);
+        escrow.setWorkerAutoStake(1, true);
+
+        // Sponsor seeds Network #1 Free Tier Pool with 150 USDt
+        vm.startPrank(sponsor);
+        usdt.approve(address(escrow), 150 * USDT);
+        escrow.fundFreeTierPool(1, 150 * USDT);
+        vm.stopPrank();
+
+        // Settlement #1: 100 USDt -> 70 USDt Compute (75/25 -> 52.50 laptopA auto-staked, 17.50 laptopB) + 30 USDt Conversion (referrerC)
+        address[] memory cWorkers = new address[](2);
+        cWorkers[0] = laptopA;
+        cWorkers[1] = laptopB;
+        uint256[] memory cWeights = new uint256[](2);
+        cWeights[0] = 300;
+        cWeights[1] = 100;
+
+        address[] memory vWorkers = new address[](1);
+        vWorkers[0] = referrerC;
+        uint256[] memory vWeights = new uint256[](1);
+        vWeights[0] = 1;
+
+        vm.prank(operator);
+        escrow.settleFreeTierPool(1, 100 * USDT, cWorkers, cWeights, vWorkers, vWeights, keccak256("free-epoch-1"));
+
+        assertEq(escrow.freeTierPool(1), 50 * USDT);
+        // laptopA auto-staked 52.50 USDt directly into delegated stake
+        assertEq(escrow.workerVaultBalance(1, laptopA), 0);
+        assertEq(escrow.totalNetworkStake(1), 100_000 * USDT + 52_500_000);
+        // laptopB & referrerC pull-redeem via SafeERC20
+        assertEq(escrow.workerVaultBalance(1, laptopB), 17_500_000);
+        assertEq(escrow.workerVaultBalance(1, referrerC), 30_000_000);
+
+        vm.prank(laptopB);
+        escrow.redeemWorkerEarnings(1);
+        assertEq(usdt.balanceOf(laptopB), 17_500_000);
+
+        vm.prank(referrerC);
+        escrow.redeemWorkerEarnings(1);
+        assertEq(usdt.balanceOf(referrerC), 30_000_000);
+
+        // Settlement #2: 50 USDt with NO conversions -> 100% redirects to verified compute workers!
+        address[] memory emptyW = new address[](0);
+        uint256[] memory emptyWt = new uint256[](0);
+        address[] memory singleC = new address[](1);
+        singleC[0] = laptopB;
+        uint256[] memory singleCWt = new uint256[](1);
+        singleCWt[0] = 500;
+
+        vm.prank(operator);
+        escrow.settleFreeTierPool(1, 50 * USDT, singleC, singleCWt, emptyW, emptyWt, keccak256("free-epoch-2"));
+
+        assertEq(escrow.freeTierPool(1), 0);
+        assertEq(escrow.workerVaultBalance(1, laptopB), 50 * USDT);
+    }
+
+    function test_SettleFreeTierPool_Guards_Interval_Cap_ZeroProof_SolvencyIsolation() public {
+        uint256 t0 = 1_700_000_000;
+        vm.warp(t0);
+
+        // Client buys 100 USDt subscription (must stay 100% isolated from Free Tier settlements)
+        vm.prank(operator);
+        uint256 planId = escrow.createSubscriptionPlan(1, "Starter", 100 * USDT, 30 days, 200_000, 60_000, 3, 1, 1);
+        vm.startPrank(client);
+        usdt.approve(address(escrow), 100 * USDT);
+        escrow.subscribe(planId);
+        vm.stopPrank();
+
+        // Fund 50 USDt into freeTierPool & enforce 7-day settlement interval via governance
+        vm.startPrank(sponsor);
+        usdt.approve(address(escrow), 50 * USDT);
+        escrow.fundFreeTierPool(1, 50 * USDT);
+        vm.stopPrank();
+        escrow.setGlobalMinFreeSettlementInterval(7 days);
+
+        address[] memory oneW = new address[](1);
+        oneW[0] = worker;
+        uint256[] memory oneWt = new uint256[](1);
+        oneWt[0] = 100;
+        address[] memory emptyW = new address[](0);
+        uint256[] memory emptyWt = new uint256[](0);
+
+        // Guard 1: Zero or exceeding amount
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.InvalidFreeTierAmount.selector));
+        escrow.settleFreeTierPool(1, 0, oneW, oneWt, emptyW, emptyWt, keccak256("p"));
+
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.InvalidFreeTierAmount.selector));
+        escrow.settleFreeTierPool(1, 50 * USDT + 1, oneW, oneWt, emptyW, emptyWt, keccak256("p"));
+
+        // Guard 2: Empty proof root
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.EmptyEpochProofRoot.selector));
+        escrow.settleFreeTierPool(1, 10 * USDT, oneW, oneWt, emptyW, emptyWt, bytes32(0));
+
+        // Guard 3: Too many workers (> 100)
+        address[] memory tooManyW = new address[](101);
+        uint256[] memory tooManyWt = new uint256[](101);
+        for (uint256 i = 0; i < 101; i++) {
+            tooManyW[i] = address(uint160(0x10000 + i));
+            tooManyWt[i] = 1;
+        }
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.TooManyWorkers.selector));
+        escrow.settleFreeTierPool(1, 10 * USDT, tooManyW, tooManyWt, emptyW, emptyWt, keccak256("p"));
+
+        // Guard 4: Zero address worker with positive weight
+        address[] memory zeroW = new address[](1);
+        zeroW[0] = address(0);
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.ZeroWorker.selector));
+        escrow.settleFreeTierPool(1, 10 * USDT, zeroW, oneWt, emptyW, emptyWt, keccak256("p"));
+
+        // Guard 5: Both worker lists empty
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.NoEligibleWorkers.selector));
+        escrow.settleFreeTierPool(1, 10 * USDT, emptyW, emptyWt, emptyW, emptyWt, keccak256("p"));
+
+        // Guard 6: Interval enforcement (first passes, 6d later reverts, 7d later passes)
+        vm.prank(operator);
+        escrow.settleFreeTierPool(1, 20 * USDT, oneW, oneWt, emptyW, emptyWt, keccak256("epoch-1"));
+
+        vm.warp(t0 + 6 days);
+        vm.prank(operator);
+        vm.expectRevert(abi.encodeWithSelector(MagmaComputeEscrow.FreeSettlementIntervalNotElapsed.selector));
+        escrow.settleFreeTierPool(1, 30 * USDT, oneW, oneWt, emptyW, emptyWt, keccak256("epoch-2-early"));
+
+        vm.warp(t0 + 7 days);
+        vm.prank(operator);
+        escrow.settleFreeTierPool(1, 30 * USDT, oneW, oneWt, emptyW, emptyWt, keccak256("epoch-2"));
+
+        // Solvency isolation: active subscriptionPool and collateral completely untouched!
+        assertEq(escrow.freeTierPool(1), 0);
+        (uint256 subPool, uint256 activeEscrow) = _getPoolAndEscrow(1);
+        assertEq(subPool, 100 * USDT);
+        assertEq(activeEscrow, 0);
+        assertEq(escrow.unexpiredSubscriptionPool(1), 100 * USDT);
+        assertEq(escrow.totalNetworkStake(1), 100_000 * USDT);
+    }
+
+    function testFuzz_FreeTierConservationAnd2to1SolvencyInvariant(
+        uint96 subPrice,
+        uint16 activeBps,
+        uint16 breakageBps,
+        uint16 usedBps
+    ) public {
+        uint256 price = (uint256(subPrice) % (20_000 * USDT)) + 10 * USDT;
+        uint16 aBps = uint16(uint256(activeBps) % 1_001);
+        uint16 bBps = uint16(uint256(breakageBps) % 2_501);
+        uint256 uBps = (uint256(usedBps) % 9_999) + 1;
+
+        uint256 t0 = 1_700_000_000;
+        vm.warp(t0);
+
+        address laptopA = address(0xA11A);
+        address laptopB = address(0xB22B);
+        address referrerC = address(0xC33C);
+
+        vm.startPrank(operator);
+        escrow.configureFreeTier(1, aBps, bBps, 0);
+        uint256 planId = escrow.createSubscriptionPlan(1, "Fuzz Plan", price, 30 days, 200_000, 60_000, 3, 1, 1);
+        vm.stopPrank();
+
+        usdt.mint(client, price);
+        vm.startPrank(client);
+        usdt.approve(address(escrow), price);
+        escrow.subscribe(planId);
+        vm.stopPrank();
+        _assertGlobalInvariants(1);
+
+        // Execute partial commercial session -> feeds freeTierPool by aBps
+        uint256 usedAmount = (price * uBps) / 10_000;
+        if (usedAmount == 0) usedAmount = 1;
+        if (usedAmount >= price) usedAmount = price - 1;
+
+        vm.prank(operator);
+        uint256 taskId = escrow.dispatchSubscriptionTask(1, keccak256("fuzz-free-session"), price, 1 hours);
+        vm.prank(worker);
+        escrow.claimTask(taskId);
+        vm.prank(worker);
+        escrow.submitResult(taskId, keccak256("fuzz-free-result"));
+        vm.prank(operator);
+        escrow.verifyAndSettleProRata(taskId, usedAmount);
+        _assertGlobalInvariants(1);
+
+        // Warp past expiry and settle breakage -> feeds freeTierPool by bBps
+        vm.warp(t0 + 31 days);
+        uint256 remainingBreakage = price - usedAmount;
+        address[] memory bWorkers = new address[](1);
+        bWorkers[0] = worker;
+        uint256[] memory bWeights = new uint256[](1);
+        bWeights[0] = 1_000;
+
+        vm.prank(operator);
+        escrow.settleEpochBreakage(1, remainingBreakage, bWorkers, bWeights);
+        _assertGlobalInvariants(1);
+
+        // Settle entire accumulated freeTierPool (exact 0-wei conservation check on distribution!)
+        uint256 poolBal = escrow.freeTierPool(1);
+        if (poolBal > 0) {
+            address[] memory cWorkers = new address[](2);
+            cWorkers[0] = laptopA;
+            cWorkers[1] = laptopB;
+            uint256[] memory cWeights = new uint256[](2);
+            cWeights[0] = 7;
+            cWeights[1] = 3;
+
+            address[] memory vWorkers = new address[](1);
+            vWorkers[0] = referrerC;
+            uint256[] memory vWeights = new uint256[](1);
+            vWeights[0] = 1;
+
+            vm.prank(operator);
+            escrow.settleFreeTierPool(1, poolBal, cWorkers, cWeights, vWorkers, vWeights, keccak256("fuzz-free-root"));
+
+            assertEq(escrow.freeTierPool(1), 0);
+            assertEq(
+                escrow.workerVaultBalance(1, laptopA) +
+                    escrow.workerVaultBalance(1, laptopB) +
+                    escrow.workerVaultBalance(1, referrerC),
+                poolBal
+            );
+        }
+
+        // Global contract balance conservation check (at most 2 wei integer share rounding dust from accRewardPerShare)
+        (uint256 subPool, uint256 activeEscrow) = _getPoolAndEscrow(1);
+        uint256 opRewards = _getOperatorRewards(1);
+        uint256 accounted = escrow.totalNetworkStake(1) +
+            opRewards +
+            escrow.pendingStakerRewards(1, staker) +
+            escrow.protocolAccruedFees() +
+            escrow.bountyVaultBalance() +
+            subPool +
+            activeEscrow +
+            escrow.freeTierPool(1) +
+            escrow.workerVaultBalance(1, worker) +
+            escrow.workerVaultBalance(1, laptopA) +
+            escrow.workerVaultBalance(1, laptopB) +
+            escrow.workerVaultBalance(1, referrerC);
+
+        uint256 actualBal = usdt.balanceOf(address(escrow));
+        assertLe(accounted, actualBal);
+        assertLe(actualBal - accounted, 2);
+        _assertGlobalInvariants(1);
+    }
+
+    function _getOperatorRewards(uint256 networkId) internal view returns (uint256 opRewards) {
+        (
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            opRewards,
+            ,
+            ,
+            ,
+            ,
+            ,
+        ) = escrow.networks(networkId);
+    }
+
     function _getPoolAndEscrow(uint256 networkId) internal view returns (uint256 subPool, uint256 activeEscrow) {
         (
             ,

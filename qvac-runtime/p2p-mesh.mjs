@@ -6,6 +6,7 @@
  * NEVER logs seed phrases or private keys.
  */
 import { HDNodeWallet, verifyMessage } from 'ethers';
+import { deriveIpSubnet } from './freemium-engine.mjs';
 
 export const DEFAULT_HEARTBEAT_TTL_SECS = 180;
 export const DEFAULT_MAX_CLOCK_SKEW_SECS = 120;
@@ -289,11 +290,32 @@ export class P2PWorkerPool {
       : Math.max(0, Math.floor(Number(payload.spot_checks_failed || 0)));
     const preservedSwrrWeight = existing ? Number(existing.swrr_current_weight || 0) : 0;
 
+    const incomingPeerIp =
+      payload.peer_ip !== undefined
+        ? String(payload.peer_ip || '').trim()
+        : existing
+          ? String(existing.peer_ip || '')
+          : payload.is_local
+            ? '127.0.0.1'
+            : '';
+    const incomingPeerSubnet =
+      payload.peer_subnet !== undefined && String(payload.peer_subnet).trim()
+        ? String(payload.peer_subnet).trim().toLowerCase()
+        : incomingPeerIp
+          ? deriveIpSubnet(incomingPeerIp)
+          : existing && existing.peer_subnet
+            ? existing.peer_subnet
+            : payload.is_local
+              ? 'loopback'
+              : 'unknown';
+
     const peer = {
       worker: String(payload.worker).trim(),
       endpoint: String(payload.endpoint || '').trim(),
       relay_url: String(payload.relay_url || '').trim(),
       peer_id: String(payload.peer_id || '').trim(),
+      peer_ip: incomingPeerIp,
+      peer_subnet: incomingPeerSubnet,
       transport_mode: transportMode,
       gpu: String(payload.gpu || 'Unknown GPU').trim(),
       vram_total_mib: vramTotal,
@@ -379,6 +401,8 @@ export class P2PWorkerPool {
       endpoint: peer.endpoint,
       relay_url: peer.relay_url,
       peer_id: peer.peer_id,
+      peer_ip: peer.peer_ip || '',
+      peer_subnet: peer.peer_subnet || (peer.is_local ? 'loopback' : 'unknown'),
       transport_mode: peer.transport_mode,
       gpu: peer.gpu,
       vram_total_mib: peer.vram_total_mib,
