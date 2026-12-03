@@ -1199,6 +1199,44 @@
       line-height: 1.5;
     }
 
+    .calc-mode-bar {
+      display: inline-flex;
+      gap: 6px;
+      padding: 4px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .calc-mode-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 8px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .calc-mode-btn:hover {
+      color: var(--text);
+    }
+
+    .calc-mode-btn.active {
+      background: linear-gradient(135deg, rgba(255, 87, 34, 0.2), rgba(0, 196, 167, 0.18));
+      border-color: rgba(0, 196, 167, 0.45);
+      color: var(--text);
+    }
+
+    .calc-panel.hidden {
+      display: none;
+    }
+
     /* Founding 10 Pilot Program Section */
     .pilot-box {
       background: linear-gradient(145deg, rgba(255, 87, 34, 0.1) 0%, rgba(17, 22, 34, 0.96) 45%, rgba(0, 196, 167, 0.1) 100%);
@@ -1917,17 +1955,23 @@
         <!-- Interactive USDt Real-Yield Simulator -->
         <div class="calc-shell" aria-label="Interactive USDt Real-Yield Simulator">
           <div class="calc-head">
-            <h3 data-i18n="calc_title">Interactive USDt Real-Yield Simulator</h3>
-            <span class="pill-tag pill-teal" data-i18n="calc_badge">Exact On-Chain Split Ratios • 1 CU = 1,000 Tokens</span>
+            <h3 data-i18n="calc_title">Interactive USDt Real-Yield &amp; Pricing Simulator</h3>
+            <span class="pill-tag pill-teal" data-i18n="calc_badge">Operator-Configurable Plans • Competitive $/1M Token Pricing</span>
           </div>
 
-          <div class="calc-grid">
+          <div class="calc-mode-bar" role="tablist" aria-label="Simulator Mode">
+            <button type="button" class="calc-mode-btn active" role="tab" aria-selected="true" data-calc-mode="pro" data-i18n="calc_mode_pro">Live Protocol (v0.8 Escrow)</button>
+            <button type="button" class="calc-mode-btn" role="tab" aria-selected="false" data-calc-mode="freemium" data-i18n="calc_mode_free">Freemium Unified (v0.9 RFC • 8 GB Laptops)</button>
+          </div>
+
+          <!-- Mode 1: Live v0.8 Protocol + Market Pricing -->
+          <div class="calc-grid calc-panel" id="calcPanelPro">
             <div>
               <div class="tier-pills" role="group" aria-label="GPU Hardware Tier">
-                <button type="button" class="tier-pill" data-mult="1" data-tier-label="Class S (1x CU)">Class S<small>4 GB • 1x CU</small></button>
-                <button type="button" class="tier-pill active" data-mult="4" data-tier-label="Class M (4x CU)">Class M<small>8–16 GB • 4x CU</small></button>
-                <button type="button" class="tier-pill" data-mult="12" data-tier-label="Class L (12x CU)">Class L<small>24–48 GB • 12x CU</small></button>
-                <button type="button" class="tier-pill" data-mult="30" data-tier-label="Class XL (30x CU)">Class XL<small>128 GB+ • 30x CU</small></button>
+                <button type="button" class="tier-pill" data-mult="1" data-rate="0.05" data-tokens="200M" data-tier-label="Class S (1x CU)">Class S<small>4 GB • $0.05/1M</small></button>
+                <button type="button" class="tier-pill active" data-mult="4" data-rate="0.20" data-tokens="50M" data-tier-label="Class M (4x CU)">Class M<small>8–16 GB • $0.20/1M</small></button>
+                <button type="button" class="tier-pill" data-mult="12" data-rate="0.60" data-tokens="16.7M" data-tier-label="Class L (12x CU)">Class L<small>24–48 GB • $0.60/1M</small></button>
+                <button type="button" class="tier-pill" data-mult="30" data-rate="1.50" data-tokens="6.7M" data-tier-label="Class XL (30x CU)">Class XL<small>128 GB+ • $1.50/1M</small></button>
               </div>
 
               <div class="slider-group">
@@ -1962,6 +2006,14 @@
                   <div class="calc-out-lbl" data-i18n="calc_out_worker">Estimated GPU Worker Payout (80% Active + 40% Breakage)</div>
                 </div>
                 <div class="calc-out-card">
+                  <div class="calc-out-val" id="outClientRate" style="color: var(--teal-soft);">$0.20 / 1M</div>
+                  <div class="calc-out-lbl" data-i18n="calc_out_rate">Client Rate (Market-Calibrated Plan)</div>
+                </div>
+                <div class="calc-out-card">
+                  <div class="calc-out-val" id="outClientTokens">50M tokens</div>
+                  <div class="calc-out-lbl" data-i18n="calc_out_tokens">Included per 10 USDt Monthly Pass</div>
+                </div>
+                <div class="calc-out-card">
                   <div class="calc-out-val" id="outOperator" style="color: var(--teal-soft);">270.00 USDt</div>
                   <div class="calc-out-lbl" data-i18n="calc_out_op">Operator Pool (9% / 27%)</div>
                 </div>
@@ -1969,17 +2021,74 @@
                   <div class="calc-out-val" id="outStaker" style="color: #7DD3FC;">270.00 USDt</div>
                   <div class="calc-out-lbl" data-i18n="calc_out_staker">USDt Staker Pool (8% / 30%)</div>
                 </div>
-                <div class="calc-out-card">
-                  <div class="calc-out-val" id="outTier">Class M (4x CU)</div>
-                  <div class="calc-out-lbl" data-i18n="calc_out_tier">Selected Hardware Multiplier</div>
-                </div>
-                <div class="calc-out-card">
-                  <div class="calc-out-val" id="outPasses">200 Passes</div>
-                  <div class="calc-out-lbl" data-i18n="calc_out_passes">Equivalent 10 USDt Client Passes</div>
-                </div>
               </div>
               <p class="calc-note" data-i18n="calc_note">
-                Illustrative simulation using exact SafeERC20 Escrow split ratios (80/9/8/3% active + 40/30/27/3% breakage). Actual earnings depend on verified Compute Units settled on-chain; zero speculative token emissions.
+                Illustrative simulation using exact SafeERC20 Escrow split ratios (80/9/8/3% active + 40/30/27/3% breakage) and operator-configurable 200,000 CU market pricing per 10 USDt Pass. Zero speculative token emissions.
+              </p>
+            </div>
+          </div>
+
+          <!-- Mode 2: Freemium Unified Model (v0.9 RFC) -->
+          <div class="calc-grid calc-panel hidden" id="calcPanelFreemium">
+            <div>
+              <div class="slider-group">
+                <div class="slider-label">
+                  <span data-i18n="free_users_lbl">Active Free-Tier Users (served by 8 GB Laptops)</span>
+                  <strong id="freeUsersVal">1,000</strong>
+                </div>
+                <input type="range" id="freeUsers" min="200" max="10000" step="200" value="1000" aria-label="Active Free Tier Users" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label">
+                  <span data-i18n="free_conv_lbl">Free → Pro Upgrade Conversion Rate</span>
+                  <strong id="freeConvVal">5%</strong>
+                </div>
+                <input type="range" id="freeConv" min="1" max="15" step="1" value="5" aria-label="Free to Pro Conversion Rate" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label">
+                  <span data-i18n="free_price_lbl">Pro Plan Price (31B/177B + Priority)</span>
+                  <strong id="freePriceVal">15 USDt</strong>
+                </div>
+                <input type="range" id="freePrice" min="10" max="30" step="5" value="15" aria-label="Pro Plan Monthly Price in USDt" />
+              </div>
+
+              <div class="slider-group" style="margin-bottom: 0;">
+                <div class="slider-label">
+                  <span data-i18n="free_laptops_lbl">Active 8 GB Laptop Workers Serving Free Tier</span>
+                  <strong id="freeLaptopsVal">10</strong>
+                </div>
+                <input type="range" id="freeLaptops" min="5" max="100" step="5" value="10" aria-label="Active 8 GB Laptop Workers" />
+              </div>
+            </div>
+
+            <div>
+              <div class="calc-outputs">
+                <div class="calc-out-card featured">
+                  <div class="calc-out-val" id="outLaptopEach">11.44 USDt / mo</div>
+                  <div class="calc-out-lbl" data-i18n="free_out_laptop">Avg Payout per 8 GB Laptop from Free Pool (+ extra Class M Pro jobs)</div>
+                </div>
+                <div class="calc-out-card">
+                  <div class="calc-out-val" id="outFreePool" style="color: var(--teal-soft);">114.38 USDt</div>
+                  <div class="calc-out-lbl" data-i18n="free_out_pool">Laptop Free Pool (10% Act + 25% Brk)</div>
+                </div>
+                <div class="calc-out-card">
+                  <div class="calc-out-val" id="outProWorkers">406.88 USDt</div>
+                  <div class="calc-out-lbl" data-i18n="free_out_pro">Pro Worker Pool (Class L/XL • 54.25%)</div>
+                </div>
+                <div class="calc-out-card">
+                  <div class="calc-out-val" id="outFreeOp" style="color: var(--teal-soft);">101.63 USDt</div>
+                  <div class="calc-out-lbl" data-i18n="free_out_op">Operator Pool (9% / 22%)</div>
+                </div>
+                <div class="calc-out-card">
+                  <div class="calc-out-val" id="outFreeRev" style="color: #7DD3FC;">50 Pro • 750 USDt</div>
+                  <div class="calc-out-lbl" data-i18n="free_out_rev">Pro Subscribers &amp; Monthly Gross Volume</div>
+                </div>
+              </div>
+              <p class="calc-note" data-i18n="free_note">
+                Proposed v0.9 RFC model (pre-audit): 8 GB consumer laptops power a rate-limited Free Tier and share a capped 15.25% Acquisition Pool (10% active + 25% breakage at 65% Pro utilization), split 70% pro-rata Free CU + 30% Free→Pro conversion attribution under randomized Trust Node routing (anti-self-farming, zero deficit).
               </p>
             </div>
           </div>
@@ -2231,19 +2340,31 @@
           role_staker_s: '8% Active • 30% Breakage',
           split_active_t: 'Active CU Settlement Split',
           split_break_t: 'Epoch Breakage Distribution',
-          calc_title: 'Interactive USDt Real-Yield Simulator',
-          calc_badge: 'Exact On-Chain Split Ratios • 1 CU = 1,000 Tokens',
+          calc_title: 'Interactive USDt Real-Yield & Pricing Simulator',
+          calc_badge: 'Operator-Configurable Plans • Competitive $/1M Token Pricing',
+          calc_mode_pro: 'Live Protocol (v0.8 Escrow)',
+          calc_mode_free: 'Freemium Unified (v0.9 RFC • 8 GB Laptops)',
           calc_vol_lbl: 'Trust Network Monthly Subscription Volume',
           calc_util_lbl: 'Active CU Utilization (rest = Epoch Breakage)',
           calc_share_lbl: 'Your GPU Share of Verified Network CU',
           calc_out_worker: 'Estimated GPU Worker Payout (80% Active + 40% Breakage)',
+          calc_out_rate: 'Client Rate (Market-Calibrated Plan)',
+          calc_out_tokens: 'Included per 10 USDt Monthly Pass',
           calc_out_op: 'Operator Pool (9% / 27%)',
           calc_out_staker: 'USDt Staker Pool (8% / 30%)',
-          calc_out_tier: 'Selected Hardware Multiplier',
-          calc_out_passes: 'Equivalent 10 USDt Client Passes',
-          calc_note: 'Illustrative simulation using exact SafeERC20 Escrow split ratios (80/9/8/3% active + 40/30/27/3% breakage). Actual earnings depend on verified Compute Units settled on-chain; zero speculative token emissions.',
+          calc_note: 'Illustrative simulation using exact SafeERC20 Escrow split ratios (80/9/8/3% active + 40/30/27/3% breakage) and operator-configurable 200,000 CU market pricing per 10 USDt Pass. Zero speculative token emissions.',
           calc_unit_mo: 'USDt / mo',
-          calc_unit_passes: 'Passes',
+          calc_unit_tokens: 'tokens',
+          free_users_lbl: 'Active Free-Tier Users (served by 8 GB Laptops)',
+          free_conv_lbl: 'Free → Pro Upgrade Conversion Rate',
+          free_price_lbl: 'Pro Plan Price (31B/177B + Priority)',
+          free_laptops_lbl: 'Active 8 GB Laptop Workers Serving Free Tier',
+          free_out_laptop: 'Avg Payout per 8 GB Laptop from Free Pool (+ extra Class M Pro jobs)',
+          free_out_pool: 'Laptop Free Pool (10% Act + 25% Brk)',
+          free_out_pro: 'Pro Worker Pool (Class L/XL • 54.25%)',
+          free_out_op: 'Operator Pool (9% / 22%)',
+          free_out_rev: 'Pro Subscribers & Monthly Gross Volume',
+          free_note: 'Proposed v0.9 RFC model (pre-audit): 8 GB consumer laptops power a rate-limited Free Tier and share a capped 15.25% Acquisition Pool (10% active + 25% breakage at 65% Pro utilization), split 70% pro-rata Free CU + 30% Free→Pro conversion attribution under randomized Trust Node routing (anti-self-farming, zero deficit).',
           pilot_pill: 'Open Cohort • Arbitrum Sepolia L2 → Mainnet',
           pilot_title: 'Join the Founding 10 Pilot Program',
           pilot_desc: 'We are onboarding the first 10 independent GPU Workers, Trust Network Operators, and AI Agent Builders to battle-test live Arbitrum Sepolia L2 settlement, Zero-ETH ERC-4337 onboarding, and Weighted Fair Routing ahead of Mainnet L2.',
@@ -2369,19 +2490,31 @@
           role_staker_s: '8% Attivo • 30% Breakage',
           split_active_t: 'Ripartizione Settlement CU Attive',
           split_break_t: 'Distribuzione Epoch Breakage',
-          calc_title: 'Simulatore Interattivo Real-Yield USDt',
-          calc_badge: 'Quote Esatte On-Chain • 1 CU = 1.000 Token',
+          calc_title: 'Simulatore Interattivo Real-Yield USDt & Pricing',
+          calc_badge: 'Piani Configurabili da Operator • Prezzi Competitivi $/1M Token',
+          calc_mode_pro: 'Protocollo Live (v0.8 Escrow)',
+          calc_mode_free: 'Freemium Unificato (v0.9 RFC • Laptop 8 GB)',
           calc_vol_lbl: 'Volume Mensile Abbonamenti della Trust Network',
           calc_util_lbl: 'Utilizzo CU Attive (resto = Epoch Breakage)',
           calc_share_lbl: 'Quota di CU Verificate Eseguite dalla Tua GPU',
           calc_out_worker: 'Stima Incasso GPU Worker (80% Attivo + 40% Breakage)',
+          calc_out_rate: 'Costo Client (Piano Calibrato a Mercato)',
+          calc_out_tokens: 'Inclusi nel Pass Mensile da 10 USDt',
           calc_out_op: 'Pool Operator (9% / 27%)',
           calc_out_staker: 'Pool USDt Staker (8% / 30%)',
-          calc_out_tier: 'Moltiplicatore Hardware Selezionato',
-          calc_out_passes: 'Equivalente Pass Client da 10 USDt',
-          calc_note: 'Simulazione illustrativa basata sulle quote esatte di SafeERC20 Escrow (80/9/8/3% attivo + 40/30/27/3% breakage). I ricavi reali dipendono dalle Compute Unit verificate liquidate on-chain; zero emissioni di token speculativi.',
+          calc_note: 'Simulazione illustrativa basata sulle quote esatte di SafeERC20 Escrow (80/9/8/3% attivo + 40/30/27/3% breakage) e calibrazione di mercato da 200.000 CU per Pass da 10 USDt configurabile via Plan Studio. Zero emissioni di token speculativi.',
           calc_unit_mo: 'USDt / mese',
-          calc_unit_passes: 'Pass',
+          calc_unit_tokens: 'token',
+          free_users_lbl: 'Utenti Free Attivi (serviti da Laptop 8 GB)',
+          free_conv_lbl: 'Tasso di Conversione Free → Pro',
+          free_price_lbl: 'Prezzo Piano Pro (31B/177B + Priorità)',
+          free_laptops_lbl: 'Laptop 8 GB Attivi sul Piano Free',
+          free_out_laptop: 'Incasso Medio per Laptop 8 GB dal Free Pool (+ extra job Pro Class M)',
+          free_out_pool: 'Laptop Free Pool (10% Att + 25% Brk)',
+          free_out_pro: 'Pool Worker Pro (Class L/XL • 54,25%)',
+          free_out_op: 'Pool Operator (9% / 22%)',
+          free_out_rev: 'Abbonati Pro & Volume Mensile Lordo',
+          free_note: 'Modello proposto v0.9 RFC (pre-audit): i laptop consumer da 8 GB erogano un piano Free con fair-use e condividono un Acquisition Pool a tetto fisso del 15,25% (10% attivo + 25% breakage al 65% utilizzo Pro), ripartito 70% CU Free pro-rata + 30% attribuzione conversioni Free→Pro con routing casuale anti-self-farming.',
           pilot_pill: 'Coorte Aperta • Arbitrum Sepolia L2 → Mainnet',
           pilot_title: 'Entra nel Founding 10 Pilot Program',
           pilot_desc: 'Stiamo selezionando i primi 10 GPU Worker, Trust Network Operator e AI Agent Builder indipendenti per testare sul campo il settlement su Arbitrum Sepolia L2, onboarding Zero-ETH ERC-4337 e Weighted Fair Routing prima del lancio Mainnet L2.',
@@ -2632,7 +2765,9 @@
       var currentLang = 'en';
       var currentTab = 'antigravity';
       var currentRole = 'client';
-      var currentTierLabel = 'Class M (4x CU)';
+      var currentTierRate = '0.20';
+      var currentTierTokens = '50M';
+      var currentCalcMode = 'pro';
 
       function safeGetStorage(key) {
         try {
@@ -2666,6 +2801,9 @@
       }
 
       function renderCalculator() {
+        var dict = I18N[currentLang] || I18N.en;
+
+        // Mode 1: Live v0.8 Escrow + Market-Calibrated Client Rates
         var vol = Number(document.getElementById('calcVol').value) || 2000;
         var utilPct = Number(document.getElementById('calcUtil').value) || 75;
         var sharePct = Number(document.getElementById('calcShare').value) || 15;
@@ -2677,18 +2815,43 @@
         var myWorkerPayout = workerTotalPool * (sharePct / 100);
         var operatorPool = activePool * 0.09 + breakagePool * 0.27;
         var stakerPool = activePool * 0.08 + breakagePool * 0.30;
-        var passes = Math.round(vol / 10);
 
-        var dict = I18N[currentLang] || I18N.en;
         document.getElementById('calcVolVal').textContent = vol.toLocaleString('en-US') + ' USDt';
         document.getElementById('calcUtilVal').textContent = utilPct + '%';
         document.getElementById('calcShareVal').textContent = sharePct + '%';
 
         document.getElementById('outWorker').textContent = formatUsdt(myWorkerPayout) + ' ' + dict.calc_unit_mo;
+        document.getElementById('outClientRate').textContent = '$' + currentTierRate + ' / 1M';
+        document.getElementById('outClientTokens').textContent = currentTierTokens + ' ' + dict.calc_unit_tokens;
         document.getElementById('outOperator').textContent = formatUsdt(operatorPool) + ' USDt';
         document.getElementById('outStaker').textContent = formatUsdt(stakerPool) + ' USDt';
-        document.getElementById('outTier').textContent = currentTierLabel;
-        document.getElementById('outPasses').textContent = passes.toLocaleString('en-US') + ' ' + dict.calc_unit_passes;
+
+        // Mode 2: Freemium Unified (v0.9 RFC)
+        var freeUsers = Number(document.getElementById('freeUsers').value) || 1000;
+        var convPct = Number(document.getElementById('freeConv').value) || 5;
+        var proPrice = Number(document.getElementById('freePrice').value) || 15;
+        var laptops = Number(document.getElementById('freeLaptops').value) || 10;
+
+        var proUsers = Math.max(1, Math.round(freeUsers * (convPct / 100)));
+        var grossRev = proUsers * proPrice;
+        var proActive = grossRev * 0.65;
+        var proBreakage = grossRev * 0.35;
+
+        var freePool = proActive * 0.10 + proBreakage * 0.25;
+        var eachLaptop = freePool / laptops;
+        var proWorkerPool = proActive * 0.70 + proBreakage * 0.25;
+        var freeOpPool = proActive * 0.09 + proBreakage * 0.22;
+
+        document.getElementById('freeUsersVal').textContent = freeUsers.toLocaleString('en-US');
+        document.getElementById('freeConvVal').textContent = convPct + '%';
+        document.getElementById('freePriceVal').textContent = proPrice + ' USDt';
+        document.getElementById('freeLaptopsVal').textContent = laptops.toLocaleString('en-US');
+
+        document.getElementById('outLaptopEach').textContent = formatUsdt(eachLaptop) + ' ' + dict.calc_unit_mo;
+        document.getElementById('outFreePool').textContent = formatUsdt(freePool) + ' USDt';
+        document.getElementById('outProWorkers').textContent = formatUsdt(proWorkerPool) + ' USDt';
+        document.getElementById('outFreeOp').textContent = formatUsdt(freeOpPool) + ' USDt';
+        document.getElementById('outFreeRev').textContent = proUsers.toLocaleString('en-US') + ' Pro • ' + grossRev.toLocaleString('en-US') + ' USDt';
       }
 
       function renderHarnessTab(tabKey) {
@@ -2785,18 +2948,36 @@
       }
 
       function initCalculator() {
+        var modeBtns = document.querySelectorAll('.calc-mode-btn');
+        var panelPro = document.getElementById('calcPanelPro');
+        var panelFree = document.getElementById('calcPanelFreemium');
+        for (var m = 0; m < modeBtns.length; m++) {
+          modeBtns[m].addEventListener('click', function (ev) {
+            currentCalcMode = ev.currentTarget.getAttribute('data-calc-mode') || 'pro';
+            for (var n = 0; n < modeBtns.length; n++) {
+              var isAct = modeBtns[n] === ev.currentTarget;
+              modeBtns[n].classList.toggle('active', isAct);
+              modeBtns[n].setAttribute('aria-selected', isAct ? 'true' : 'false');
+            }
+            panelPro.classList.toggle('hidden', currentCalcMode !== 'pro');
+            panelFree.classList.toggle('hidden', currentCalcMode !== 'freemium');
+            renderCalculator();
+          });
+        }
+
         var tierBtns = document.querySelectorAll('.tier-pill');
         for (var i = 0; i < tierBtns.length; i++) {
           tierBtns[i].addEventListener('click', function (ev) {
             for (var j = 0; j < tierBtns.length; j++) {
               tierBtns[j].classList.toggle('active', tierBtns[j] === ev.currentTarget);
             }
-            currentTierLabel = ev.currentTarget.getAttribute('data-tier-label') || 'Class M (4x CU)';
+            currentTierRate = ev.currentTarget.getAttribute('data-rate') || '0.20';
+            currentTierTokens = ev.currentTarget.getAttribute('data-tokens') || '50M';
             renderCalculator();
           });
         }
 
-        var sliders = ['calcVol', 'calcUtil', 'calcShare'];
+        var sliders = ['calcVol', 'calcUtil', 'calcShare', 'freeUsers', 'freeConv', 'freePrice', 'freeLaptops'];
         for (var s = 0; s < sliders.length; s++) {
           document.getElementById(sliders[s]).addEventListener('input', renderCalculator);
         }
