@@ -2738,10 +2738,12 @@
         }
       }
 
-      function applyLanguage(lang) {
+      function applyLanguage(lang, persist) {
         currentLang = lang === 'it' ? 'it' : 'en';
         document.documentElement.lang = currentLang;
-        safeSetStorage('magma_landing_lang', currentLang);
+        if (persist) {
+          safeSetStorage('magma_landing_lang_v2', currentLang);
+        }
 
         var dict = I18N[currentLang];
         var nodes = document.querySelectorAll('[data-i18n]');
@@ -2844,7 +2846,7 @@
         var langBtns = document.querySelectorAll('.lang-btn');
         for (var i = 0; i < langBtns.length; i++) {
           langBtns[i].addEventListener('click', function (ev) {
-            applyLanguage(ev.currentTarget.getAttribute('data-lang'));
+            applyLanguage(ev.currentTarget.getAttribute('data-lang'), true);
           });
         }
 
@@ -2866,13 +2868,11 @@
         initCalculator();
         initCopyButton();
 
-        var saved = safeGetStorage('magma_landing_lang');
+        var saved = safeGetStorage('magma_landing_lang_v2');
         if (saved === 'en' || saved === 'it') {
-          applyLanguage(saved);
-        } else if (navigator.language && navigator.language.toLowerCase().indexOf('it') === 0) {
-          applyLanguage('it');
+          applyLanguage(saved, false);
         } else {
-          applyLanguage('en');
+          applyLanguage('en', false);
         }
       }
 
