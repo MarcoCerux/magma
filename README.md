@@ -1,22 +1,29 @@
-# MAGMA (`magma.crypto`)
+<p align="center">
+  <a href="https://marcocerux.github.io/magma">
+    <img src="site/assets/logo-wordmark.svg" alt="MAGMA — Built for Tether QVAC + WDK" width="380" />
+  </a>
+</p>
+
+# MAGMA — Open Compute & AI Agent Execution Layer
 
 **Decentralized Compute, Trust & Autonomous Agent Execution Layer for Tether QVAC + WDK**
 
 [![Magma CI](https://github.com/MarcoCerux/magma/actions/workflows/ci.yml/badge.svg)](https://github.com/MarcoCerux/magma/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Version: v0.6.1-qvac-psy](https://img.shields.io/badge/Version-v0.6.1--qvac--psy-ff5722.svg)](https://github.com/MarcoCerux/magma/releases)
+[![Version: v0.8.0-audit-ready](https://img.shields.io/badge/Version-v0.8.0--audit--ready-ff5722.svg)](https://github.com/MarcoCerux/magma/releases)
 [![Rust Tests: 35/35](https://img.shields.io/badge/Rust%20pure--std-35%2F35%20PASS-00c4a7.svg)](Cargo.toml)
-[![Foundry Tests: 8/8](https://img.shields.io/badge/Foundry%20Solidity-8%2F8%20PASS-00c4a7.svg)](foundry.toml)
+[![Foundry Tests: 14/14](https://img.shields.io/badge/Foundry%20Solidity-14%2F14%20%2B%20256%20Fuzz%20PASS-00c4a7.svg)](foundry.toml)
 [![MCP: 2025-03-26](https://img.shields.io/badge/MCP-2025--03--26%20Dual--Transport-6f42c1.svg)](plugins/magma-compute/README.md)
 [![Stack: Tether QVAC + WDK](https://img.shields.io/badge/Tether-QVAC%20%2B%20WDK%20USDt-26a17b.svg)](docs/WHITEPAPER-magma-protocol.en.md)
+[![Live Site](https://img.shields.io/badge/Landing-GitHub%20Pages-00c4a7.svg)](https://marcocerux.github.io/magma)
 
-> **Freedom Compute:** Zero speculative tokens. 100% USDt settlement. Real Yield from verified AI compute. Apache-2.0 Open Source.
+> **Unite GPUs. Run Open AI. Earn Real USDt.** Zero speculative tokens. 100% USDt settlement. Real Yield from verified AI compute. Apache-2.0 Open Source.
 
 ---
 
 ## Why Magma?
 
-**Magma (`magma.crypto`)** turns idle consumer and workstation GPUs into verifiable, privacy-preserving AI compute networks settled natively in **USDt** — bridging **Tether QVAC** (local GPU/edge AI inference), **Tether WDK** (self-custodial BIP-39 & ERC-4337 Gasless EVM wallets), and **Holepunch** (NAT-friendly P2P transport) through a pure-`std` **Rust** core and **Solidity `^0.8.24`** (`SafeERC20`) smart contracts.
+**Magma** turns idle consumer and workstation GPUs into verifiable, privacy-preserving AI compute networks settled natively in **USDt** — bridging **Tether QVAC** (local GPU/edge AI inference), **Tether WDK** (self-custodial BIP-39 & ERC-4337 Gasless EVM wallets), and **Holepunch** (NAT-friendly P2P transport) through a pure-`std` **Rust** core and **Solidity `^0.8.24`** (`SafeERC20`) smart contracts.
 
 - **Kaizen Atomic Piecework (*Cottimo Atomico*):** Workers are paid **only** for formally claimed, deadline-met, cryptographically verified compute (`Open -> Claimed -> Submitted -> Settled`). Zero payout for unsolicited or abandoned jobs.
 - **100% USDt Real Yield (`80/9/8/3%` + `40/30/27/3%` Breakage):** Pro-rata Compute Unit (CU) settlement directly from escrowed subscription passes, Zero-Gas **Worker Vault** (`redeem`, `restake`, `autoStake`), and end-of-epoch breakage redistribution.

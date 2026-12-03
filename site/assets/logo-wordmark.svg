@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" width="420" height="120" role="img" aria-label="MAGMA — Unified Flux Wordmark">
+  <defs>
+    <linearGradient id="tealFlow" x1="14" y1="106" x2="54" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00B89C" />
+      <stop offset="55%" stop-color="#00D4B4" />
+      <stop offset="100%" stop-color="#2EE5CA" />
+    </linearGradient>
+    <linearGradient id="unityBridge" x1="44" y1="62" x2="84" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00D4B4" />
+      <stop offset="34%" stop-color="#00C4A7" />
+      <stop offset="58%" stop-color="#FF9100" />
+      <stop offset="100%" stop-color="#FF5722" />
+    </linearGradient>
+    <linearGradient id="amberFlow" x1="24" y1="106" x2="114" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF8C00" />
+      <stop offset="100%" stop-color="#FFB300" />
+    </linearGradient>
+    <linearGradient id="magmaPeak" x1="44" y1="19" x2="84" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF4518" />
+      <stop offset="55%" stop-color="#FF5E1A" />
+      <stop offset="100%" stop-color="#FF8800" />
+    </linearGradient>
+    <linearGradient id="tealRight" x1="76" y1="73" x2="93" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00B89C" />
+      <stop offset="100%" stop-color="#1CE0C2" />
+    </linearGradient>
+  </defs>
+
+  <!-- Unified Flux Mark -->
+  <g transform="translate(4, -2) scale(0.95)">
+    <g fill="none" stroke-width="6.2" stroke-linecap="butt" stroke-linejoin="round">
+      <path d="M 24 106 L 45.5 63" stroke="url(#amberFlow)" />
+      <path d="M 35 106 L 51.5 73" stroke="url(#amberFlow)" />
+      <path d="M 76.5 73 L 93 106" stroke="url(#tealRight)" />
+      <path d="M 82 62 L 104 106" stroke="url(#amberFlow)" />
+      <path d="M 68.5 89 L 84 58 Q 87 52, 90 58 L 114 106" stroke="url(#amberFlow)" />
+      <path d="M 14 106 L 38 58 Q 41 52, 44 58 L 55.5 81 Q 58.5 87, 61.5 81 L 84 36" stroke="url(#unityBridge)" />
+      <path d="M 14 106 L 38 58 Q 41 52, 44 58 L 52.5 75" stroke="url(#tealFlow)" />
+    </g>
+    <path
+      fill="url(#magmaPeak)"
+      fill-rule="evenodd"
+      d="M 49.5 19 L 43.5 31 L 61.5 67 Q 64 72, 66.5 67 L 84.5 31 L 78.5 19 L 64 48 Z
+         M 49.6 28.5 L 48.0 31.7 L 62.6 60.9 Q 64 63.7, 65.4 60.9 L 80.0 31.7 L 78.4 28.5 L 64 57.3 Z"
+    />
+  </g>
+
+  <!-- Wordmark + Endorsement -->
+  <text x="142" y="69" fill="#F1F5F9" font-family="system-ui, -apple-system, 'Segoe UI', Inter, Roboto, sans-serif" font-size="44" font-weight="800" letter-spacing="8">MAGMA</text>
+  <text x="144" y="95" fill="#2EE5CA" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="600" letter-spacing="2.2">BUILT FOR TETHER QVAC + WDK</text>
+</svg>

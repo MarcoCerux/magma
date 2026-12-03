@@ -1,37 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Magma Compute Logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="MAGMA — Unified Flux Logo">
   <defs>
-    <linearGradient id="magmaCore" x1="14" y1="14" x2="114" y2="114" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF5722" />
-      <stop offset="100%" stop-color="#FF9100" />
+    <!-- Trust Teal gradient (Decentralization & Freedom of Use) -->
+    <linearGradient id="tealFlow" x1="14" y1="106" x2="54" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00B89C" />
+      <stop offset="55%" stop-color="#00D4B4" />
+      <stop offset="100%" stop-color="#2EE5CA" />
     </linearGradient>
-    <linearGradient id="tealMesh" x1="18" y1="110" x2="110" y2="18" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#00C4A7" />
-      <stop offset="100%" stop-color="#26E6C9" />
+
+    <!-- Unity Bridge: Teal flowing into Volcanic Magma (Strength in Unity) -->
+    <linearGradient id="unityBridge" x1="44" y1="62" x2="84" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00D4B4" />
+      <stop offset="34%" stop-color="#00C4A7" />
+      <stop offset="58%" stop-color="#FF9100" />
+      <stop offset="100%" stop-color="#FF5722" />
+    </linearGradient>
+
+    <!-- Warm Amber parallel GPU compute streams -->
+    <linearGradient id="amberFlow" x1="24" y1="106" x2="114" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF8C00" />
+      <stop offset="100%" stop-color="#FFB300" />
+    </linearGradient>
+
+    <!-- Volcanic Magma Orange twin-peak AI crown -->
+    <linearGradient id="magmaPeak" x1="44" y1="19" x2="84" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF4518" />
+      <stop offset="55%" stop-color="#FF5E1A" />
+      <stop offset="100%" stop-color="#FF8800" />
+    </linearGradient>
+
+    <!-- Right inner teal stream -->
+    <linearGradient id="tealRight" x1="76" y1="73" x2="93" y2="106" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00B89C" />
+      <stop offset="100%" stop-color="#1CE0C2" />
     </linearGradient>
   </defs>
 
-  <!-- Outer rounded badge with ~10% safe margin (12px inset) -->
-  <rect x="12" y="12" width="104" height="104" rx="24" fill="#14161E" stroke="url(#tealMesh)" stroke-width="3.5" />
+  <!-- Parallel P2P GPU compute ribbons (open, unframed) -->
+  <g fill="none" stroke-width="6.2" stroke-linecap="butt" stroke-linejoin="round">
+    <!-- Left parallel inner amber streams (seamlessly tucked behind left teal fold) -->
+    <path d="M 24 106 L 45.5 63" stroke="url(#amberFlow)" />
+    <path d="M 35 106 L 51.5 73" stroke="url(#amberFlow)" />
 
-  <!-- Subtle GPU compute mesh links -->
-  <g stroke="url(#tealMesh)" stroke-width="2.2" stroke-linecap="round" opacity="0.85">
-    <line x1="34" y1="34" x2="64" y2="26" />
-    <line x1="94" y1="34" x2="64" y2="26" />
-    <line x1="34" y1="94" x2="64" y2="102" />
-    <line x1="94" y1="94" x2="64" y2="102" />
+    <!-- Right parallel inner streams (teal + amber, seamlessly tucked behind right amber fold) -->
+    <path d="M 76.5 73 L 93 106" stroke="url(#tealRight)" />
+    <path d="M 82 62 L 104 106" stroke="url(#amberFlow)" />
+
+    <!-- Right outer amber ribbon -->
+    <path d="M 68.5 89 L 84 58 Q 87 52, 90 58 L 114 106" stroke="url(#amberFlow)" />
+
+    <!-- Left outer teal ribbon -> smooth bottom valley fusion -> ascending into right volcanic horn -->
+    <path d="M 14 106 L 38 58 Q 41 52, 44 58 L 55.5 81 Q 58.5 87, 61.5 81 L 84 36" stroke="url(#unityBridge)" />
+    <!-- Crisp teal accent on left ascending leg -->
+    <path d="M 14 106 L 38 58 Q 41 52, 44 58 L 52.5 75" stroke="url(#tealFlow)" />
   </g>
 
-  <!-- Peripheral P2P GPU nodes -->
-  <circle cx="64" cy="26" r="4.5" fill="#00C4A7" />
-  <circle cx="34" cy="34" r="4" fill="#00C4A7" />
-  <circle cx="94" cy="34" r="4" fill="#00C4A7" />
-  <circle cx="34" cy="94" r="4" fill="#00C4A7" />
-  <circle cx="94" cy="94" r="4" fill="#00C4A7" />
-  <circle cx="64" cy="102" r="4.5" fill="#00C4A7" />
-
-  <!-- High-contrast central Magma M monogram -->
+  <!-- Central Volcanic Twin-Peak Crown with 100% transparent inner V-channel (evenodd) -->
   <path
-    d="M36 84V44h11l17 23 17-23h11v40H81V60.5L64 82.5 47 60.5V84H36z"
-    fill="url(#magmaCore)"
+    fill="url(#magmaPeak)"
+    fill-rule="evenodd"
+    d="M 49.5 19 L 43.5 31 L 61.5 67 Q 64 72, 66.5 67 L 84.5 31 L 78.5 19 L 64 48 Z
+       M 49.6 28.5 L 48.0 31.7 L 62.6 60.9 Q 64 63.7, 65.4 60.9 L 80.0 31.7 L 78.4 28.5 L 64 57.3 Z"
   />
 </svg>

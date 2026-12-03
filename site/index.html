@@ -5,21 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#090C12" />
-  <title>MAGMA (magma.crypto) — Decentralized GPU Compute &amp; Agent Execution Layer</title>
-  <meta name="description" content="Self-custodial USDt settlement via Tether WDK (ERC-4337), local-first AI on Tether QVAC &amp; QVAC Psy, Anti-Model-Downgrade enforcement, and native plugins for Google Antigravity, Cline, Aider &amp; LangGraph." />
-  <meta property="og:title" content="MAGMA (magma.crypto) — Decentralized GPU Compute &amp; Agent Execution Layer" />
-  <meta property="og:description" content="Built for Tether QVAC + WDK. 11 models (QVAC Psy + Gemma 4 + Qwen 3.5/3.8), Anti-Model-Downgrade HTTP 503, Pure USDt Real-Yield Tokenomics, Dual Web2 + IPFS/Web3." />
+  <title>MAGMA — Decentralized GPU Compute &amp; AI Agent Network</title>
+  <meta name="description" content="Unite independent GPUs into verifiable AI compute networks settled 100% in USDt via Tether WDK (ERC-4337). Local-first Tether QVAC &amp; QVAC Psy, Anti-Model-Downgrade HTTP 503, native MCP for Google Antigravity, Cline, Aider &amp; LangGraph." />
+  <meta property="og:title" content="MAGMA — Decentralized GPU Compute &amp; AI Agent Network" />
+  <meta property="og:description" content="Built for Tether QVAC + WDK. Zero speculative tokens, 100% USDt settlement, 11 models (QVAC Psy + Gemma 4 + Qwen 3.5/3.8), Anti-Model-Downgrade HTTP 503, Apache-2.0 Open Source." />
   <meta property="og:type" content="website" />
+  <meta property="og:image" content="https://marcocerux.github.io/magma/assets/og-card.jpg" />
+  <meta property="og:image:alt" content="MAGMA — Decentralized GPU Compute &amp; AI Agent Network (Built for Tether QVAC + WDK)" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="MAGMA — Decentralized GPU Compute &amp; AI Agent Network" />
+  <meta name="twitter:description" content="Zero Speculative Tokens • 100% USDt Settlement • Anti-Downgrade HTTP 503 • Built for Tether QVAC + WDK." />
+  <meta name="twitter:image" content="https://marcocerux.github.io/magma/assets/og-card.jpg" />
   <link rel="icon" type="image/svg+xml" href="./assets/logo.svg" />
   <style>
     :root {
       --bg: #090C12;
       --bg-elev: #0D121C;
       --surface: #111622;
-      --surface-2: #161D2C;
+      --surface-2: #161E2E;
       --border: #1E293B;
       --border-strong: #2B3B54;
       --ember: #FF5722;
+      --ember-bright: #FF7A2F;
+      --ember-amber: #FF9100;
       --ember-soft: #FF8A50;
       --teal: #00C4A7;
       --teal-soft: #2EE5CA;
@@ -32,8 +40,8 @@
       --radius-sm: 10px;
       --font-sans: system-ui, -apple-system, 'Segoe UI', Inter, Roboto, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      --max-w: 1180px;
-      --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.38);
+      --max-w: 1200px;
+      --shadow-card: 0 14px 36px rgba(0, 0, 0, 0.42);
     }
 
     *, *::before, *::after {
@@ -52,9 +60,12 @@
     body {
       margin: 0;
       background:
-        radial-gradient(900px 520px at 14% -4%, rgba(255, 87, 34, 0.16), transparent 62%),
-        radial-gradient(840px 480px at 86% 2%, rgba(0, 196, 167, 0.14), transparent 62%),
+        radial-gradient(960px 560px at 8% -6%, rgba(255, 87, 34, 0.19), transparent 60%),
+        radial-gradient(880px 520px at 92% 4%, rgba(0, 196, 167, 0.16), transparent 60%),
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
         var(--bg);
+      background-size: auto, auto, 48px 48px, 48px 48px, auto;
       color: var(--text);
       min-height: 100vh;
       overflow-x: hidden;
@@ -81,9 +92,9 @@
       position: sticky;
       top: 0;
       z-index: 60;
-      background: rgba(9, 12, 18, 0.82);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(9, 12, 18, 0.84);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
     }
 
@@ -92,7 +103,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      min-height: 68px;
+      min-height: 70px;
       padding: 10px 0;
       flex-wrap: wrap;
     }
@@ -100,11 +111,11 @@
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
       color: var(--text);
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      font-size: 1.05rem;
+      font-weight: 850;
+      letter-spacing: 0.12em;
+      font-size: 1.08rem;
       text-decoration: none;
     }
 
@@ -113,35 +124,34 @@
     }
 
     .brand img {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       display: block;
-      border-radius: 8px;
     }
 
     .domain-badge {
       font-family: var(--font-mono);
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: 0.02em;
+      font-size: 0.69rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
       color: var(--teal-soft);
       background: rgba(0, 196, 167, 0.1);
       border: 1px solid rgba(0, 196, 167, 0.35);
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
     }
 
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 22px;
+      gap: 20px;
       flex-wrap: wrap;
     }
 
     .nav-links a {
       color: var(--text-muted);
-      font-size: 0.9rem;
-      font-weight: 500;
+      font-size: 0.89rem;
+      font-weight: 550;
       transition: color 0.16s ease;
     }
 
@@ -171,7 +181,7 @@
       background: transparent;
       color: var(--text-muted);
       font-family: var(--font-mono);
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: 700;
       padding: 5px 10px;
       border-radius: 999px;
@@ -180,7 +190,7 @@
     }
 
     .lang-btn.active {
-      background: linear-gradient(135deg, rgba(255, 87, 34, 0.24), rgba(0, 196, 167, 0.24));
+      background: linear-gradient(135deg, rgba(255, 87, 34, 0.28), rgba(0, 196, 167, 0.28));
       color: var(--text);
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
     }
@@ -190,9 +200,9 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      font-weight: 600;
+      font-weight: 650;
       font-size: 0.92rem;
-      padding: 11px 18px;
+      padding: 12px 19px;
       border-radius: 11px;
       border: 1px solid var(--border-strong);
       background: var(--surface);
@@ -210,26 +220,26 @@
     }
 
     .btn-primary {
-      background: linear-gradient(135deg, #FF5722 0%, #FF7833 100%);
-      border-color: rgba(255, 138, 80, 0.55);
+      background: linear-gradient(135deg, #FF5722 0%, #FF8C00 100%);
+      border-color: rgba(255, 160, 80, 0.6);
       color: #FFFFFF;
-      box-shadow: 0 8px 24px rgba(255, 87, 34, 0.28);
+      box-shadow: 0 10px 28px rgba(255, 87, 34, 0.32);
     }
 
     .btn-primary:hover {
-      background: linear-gradient(135deg, #FF6433 0%, #FF8547 100%);
-      border-color: #FF9E6D;
-      box-shadow: 0 10px 28px rgba(255, 87, 34, 0.4);
+      background: linear-gradient(135deg, #FF6433 0%, #FF9B1A 100%);
+      border-color: #FFB067;
+      box-shadow: 0 12px 32px rgba(255, 87, 34, 0.45);
     }
 
     .btn-teal {
       background: rgba(0, 196, 167, 0.12);
-      border-color: rgba(0, 196, 167, 0.42);
+      border-color: rgba(0, 196, 167, 0.44);
       color: var(--teal-soft);
     }
 
     .btn-teal:hover {
-      background: rgba(0, 196, 167, 0.2);
+      background: rgba(0, 196, 167, 0.22);
       border-color: var(--teal-soft);
     }
 
@@ -239,16 +249,18 @@
       border-radius: 9px;
     }
 
-    /* Hero */
+    /* Flagship 2-Column Hero */
     .hero {
-      padding: 68px 0 46px;
+      padding: 58px 0 48px;
       position: relative;
     }
 
-    .hero-center {
-      max-width: 900px;
-      margin: 0 auto;
-      text-align: center;
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 36px;
+      align-items: center;
+      margin-bottom: 44px;
     }
 
     .live-pill {
@@ -256,13 +268,13 @@
       align-items: center;
       gap: 9px;
       font-family: var(--font-mono);
-      font-size: 0.78rem;
-      color: var(--text);
-      background: rgba(17, 22, 34, 0.9);
-      border: 1px solid rgba(0, 196, 167, 0.36);
+      font-size: 0.76rem;
+      color: var(--teal-soft);
+      background: rgba(17, 22, 34, 0.92);
+      border: 1px solid rgba(0, 196, 167, 0.38);
       padding: 7px 14px;
       border-radius: 999px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
       box-shadow: 0 0 28px rgba(0, 196, 167, 0.12);
     }
 
@@ -271,38 +283,177 @@
       height: 8px;
       border-radius: 50%;
       background: var(--teal);
-      box-shadow: 0 0 0 4px rgba(0, 196, 167, 0.22);
+      box-shadow: 0 0 0 4px rgba(0, 196, 167, 0.24);
       flex-shrink: 0;
     }
 
     h1 {
       margin: 0 0 18px;
-      font-size: clamp(2.15rem, 5vw, 3.65rem);
-      font-weight: 850;
-      line-height: 1.09;
-      letter-spacing: -0.03em;
-      background: linear-gradient(125deg, #FFFFFF 22%, #FF8A50 68%, #2EE5CA 100%);
+      font-size: clamp(2.25rem, 4.7vw, 3.65rem);
+      font-weight: 860;
+      line-height: 1.07;
+      letter-spacing: -0.035em;
+      background: linear-gradient(120deg, #FFFFFF 28%, #FFB36B 66%, #2EE5CA 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
     }
 
     .hero-subtitle {
-      margin: 0 auto 30px;
-      max-width: 760px;
-      font-size: clamp(1.02rem, 1.8vw, 1.18rem);
+      margin: 0 0 22px;
+      max-width: 640px;
+      font-size: clamp(1rem, 1.55vw, 1.13rem);
       color: var(--text-muted);
       line-height: 1.65;
+    }
+
+    .values-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 26px;
+    }
+
+    .value-chip {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text);
+      background: rgba(22, 30, 46, 0.85);
+      border: 1px solid var(--border-strong);
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .value-chip.v-ember {
+      border-color: rgba(255, 87, 34, 0.45);
+      color: #FFB08E;
+      background: rgba(255, 87, 34, 0.1);
+    }
+
+    .value-chip.v-teal {
+      border-color: rgba(0, 196, 167, 0.45);
+      color: var(--teal-soft);
+      background: rgba(0, 196, 167, 0.1);
     }
 
     .hero-ctas {
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 12px;
+      gap: 11px;
       flex-wrap: wrap;
-      margin-bottom: 44px;
     }
+
+    /* Hero Right Brand Stage */
+    .hero-stage {
+      background: linear-gradient(155deg, rgba(17, 22, 34, 0.96) 0%, rgba(9, 12, 18, 0.98) 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      padding: 28px 24px 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-stage::before {
+      content: "";
+      position: absolute;
+      inset: -40% -20% auto auto;
+      width: 260px;
+      height: 260px;
+      background: radial-gradient(circle, rgba(255, 87, 34, 0.22), transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-stage::after {
+      content: "";
+      position: absolute;
+      inset: auto auto -40% -20%;
+      width: 260px;
+      height: 260px;
+      background: radial-gradient(circle, rgba(0, 196, 167, 0.2), transparent 70%);
+      pointer-events: none;
+    }
+
+    .stage-emblem-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 8px 0 20px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .stage-logo {
+      width: 124px;
+      height: 124px;
+      filter: drop-shadow(0 0 26px rgba(255, 87, 34, 0.28)) drop-shadow(0 0 18px rgba(0, 196, 167, 0.22));
+      animation: magmaFloat 5.5s ease-in-out infinite;
+    }
+
+    @keyframes magmaFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stage-logo { animation: none; }
+    }
+
+    .stage-wordmark {
+      margin-top: 8px;
+      font-size: 1.55rem;
+      font-weight: 880;
+      letter-spacing: 0.22em;
+      color: var(--text);
+    }
+
+    .stage-tagline {
+      margin-top: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: var(--teal-soft);
+      text-transform: uppercase;
+    }
+
+    .stage-invariants {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      position: relative;
+      z-index: 1;
+      padding-top: 16px;
+      border-top: 1px solid rgba(30, 41, 59, 0.9);
+    }
+
+    .inv-item {
+      background: rgba(13, 18, 28, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+    }
+
+    .inv-k {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      margin-bottom: 3px;
+    }
+
+    .inv-v {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 750;
+      color: var(--text);
+    }
+
+    .inv-v.t-teal { color: var(--teal-soft); }
+    .inv-v.t-ember { color: var(--ember-soft); }
 
     /* KPI Strip */
     .kpi-grid {
@@ -312,7 +463,7 @@
     }
 
     .kpi-card {
-      background: rgba(17, 22, 34, 0.88);
+      background: rgba(17, 22, 34, 0.9);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 18px 16px;
@@ -328,7 +479,7 @@
       inset: 0 0 auto 0;
       height: 2px;
       background: linear-gradient(90deg, var(--ember), var(--teal));
-      opacity: 0.72;
+      opacity: 0.8;
     }
 
     .kpi-value {
@@ -341,15 +492,15 @@
     }
 
     .kpi-label {
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       color: var(--text-muted);
       font-weight: 500;
     }
 
     /* Sections */
     section {
-      padding: 64px 0;
-      border-top: 1px solid rgba(30, 41, 59, 0.72);
+      padding: 66px 0;
+      border-top: 1px solid rgba(30, 41, 59, 0.75);
     }
 
     .section-head {
@@ -364,7 +515,7 @@
     .eyebrow {
       display: inline-block;
       font-family: var(--font-mono);
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.1em;
@@ -379,16 +530,75 @@
     h2 {
       margin: 0 0 8px;
       font-size: clamp(1.55rem, 3vw, 2.25rem);
-      font-weight: 800;
-      letter-spacing: -0.02em;
+      font-weight: 820;
+      letter-spacing: -0.025em;
       color: var(--text);
     }
 
     .section-desc {
       margin: 0;
-      max-width: 720px;
+      max-width: 740px;
       color: var(--text-muted);
       font-size: 0.98rem;
+    }
+
+    /* How It Works 4-Step Visual Flow */
+    .flow-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      position: relative;
+    }
+
+    .flow-step {
+      background: linear-gradient(180deg, rgba(22, 30, 46, 0.8), var(--surface));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 20px;
+      position: relative;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .flow-step:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+
+    .flow-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--teal-soft);
+    }
+
+    .flow-step h3 {
+      margin: 2px 0 0;
+      font-size: 1.06rem;
+      font-weight: 760;
+      color: var(--text);
+    }
+
+    .flow-step p {
+      margin: 0;
+      font-size: 0.89rem;
+      color: var(--text-muted);
+      line-height: 1.56;
+    }
+
+    .flow-foot {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid rgba(30, 41, 59, 0.8);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--ember-soft);
     }
 
     /* Architecture Pillars */
@@ -712,7 +922,7 @@
       color: #E2E8F0;
     }
 
-    /* Tokenomics 4-Role Switcher */
+    /* Tokenomics 4-Role Switcher + Interactive Real-Yield Simulator */
     .role-switcher {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -851,6 +1061,187 @@
       margin-right: 5px;
     }
 
+    /* Interactive USDt Real-Yield Simulator */
+    .calc-shell {
+      margin-top: 24px;
+      background: linear-gradient(155deg, rgba(17, 22, 34, 0.96), rgba(11, 15, 24, 0.98));
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .calc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .calc-head h3 {
+      margin: 0;
+      font-size: 1.18rem;
+      font-weight: 780;
+    }
+
+    .calc-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .tier-pills {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .tier-pill {
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tier-pill small {
+      display: block;
+      margin-top: 3px;
+      font-size: 0.68rem;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .tier-pill.active {
+      border-color: var(--ember);
+      background: rgba(255, 87, 34, 0.14);
+      color: var(--text);
+    }
+
+    .tier-pill.active small {
+      color: #FFB08E;
+    }
+
+    .slider-group {
+      margin-bottom: 16px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .slider-label strong {
+      font-family: var(--font-mono);
+      color: var(--teal-soft);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--ember);
+      cursor: pointer;
+    }
+
+    .calc-outputs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .calc-out-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .calc-out-card.featured {
+      grid-column: span 2;
+      border-color: rgba(255, 87, 34, 0.45);
+      background: linear-gradient(135deg, rgba(255, 87, 34, 0.12), rgba(13, 18, 28, 0.96));
+    }
+
+    .calc-out-val {
+      font-family: var(--font-mono);
+      font-size: 1.48rem;
+      font-weight: 850;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+
+    .calc-out-card.featured .calc-out-val {
+      color: #FFB08E;
+      font-size: 1.75rem;
+    }
+
+    .calc-out-lbl {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .calc-note {
+      margin: 14px 0 0;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    /* Founding 10 Pilot Program Section */
+    .pilot-box {
+      background: linear-gradient(145deg, rgba(255, 87, 34, 0.1) 0%, rgba(17, 22, 34, 0.96) 45%, rgba(0, 196, 167, 0.1) 100%);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 32px 28px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .pilot-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .pilot-card {
+      background: rgba(13, 18, 28, 0.9);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pilot-card h3 {
+      margin: 4px 0 0;
+      font-size: 1.08rem;
+      font-weight: 760;
+    }
+
+    .pilot-card p {
+      margin: 0;
+      font-size: 0.89rem;
+      color: var(--text-muted);
+    }
+
+    .pilot-card .btn {
+      margin-top: auto;
+      width: 100%;
+    }
+
     /* Testnets Table */
     .table-wrap {
       overflow-x: auto;
@@ -923,7 +1314,7 @@
     /* Footer */
     footer {
       border-top: 1px solid var(--border);
-      background: rgba(7, 10, 15, 0.88);
+      background: rgba(7, 10, 15, 0.92);
       padding: 36px 0 46px;
     }
 
@@ -944,9 +1335,8 @@
     }
 
     .footer-brand img {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
+      width: 28px;
+      height: 28px;
     }
 
     .footer-links {
@@ -968,19 +1358,26 @@
     }
 
     /* Responsive */
-    @media (max-width: 980px) {
+    @media (max-width: 1020px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+        gap: 28px;
+      }
       .kpi-grid,
+      .flow-grid,
       .arch-grid,
       .tracks-grid,
       .role-switcher {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
-      .catalog-grid {
+      .catalog-grid,
+      .pilot-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       .tab-body,
       .role-detail,
-      .split-bars {
+      .split-bars,
+      .calc-grid {
         grid-template-columns: 1fr;
       }
     }
@@ -990,15 +1387,26 @@
         padding: 0 16px;
       }
       .hero {
-        padding: 44px 0 32px;
+        padding: 36px 0 32px;
       }
       .kpi-grid,
+      .flow-grid,
       .arch-grid,
       .catalog-grid,
+      .pilot-grid,
       .tracks-grid,
       .role-switcher,
-      .role-metrics {
+      .role-metrics,
+      .tier-pills,
+      .calc-outputs,
+      .stage-invariants {
         grid-template-columns: 1fr;
+      }
+      .calc-out-card.featured {
+        grid-column: span 1;
+      }
+      .pilot-box {
+        padding: 22px 18px;
       }
       .nav-links {
         order: 3;
@@ -1016,16 +1424,17 @@
   <header class="navbar">
     <div class="container nav-inner">
       <a class="brand" href="#top" aria-label="Magma Home">
-        <img src="./assets/logo.svg" alt="Magma logo" width="34" height="34" />
+        <img src="./assets/logo.svg" alt="Magma Unified Flux logo" width="36" height="36" />
         <span>MAGMA</span>
-        <span class="domain-badge">magma.crypto</span>
+        <span class="domain-badge">OPEN COMPUTE</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary Navigation">
-        <a href="#architecture" data-i18n="nav_arch">Architecture</a>
+        <a href="#how-it-works" data-i18n="nav_how">How It Works</a>
         <a href="#qvac-psy" data-i18n="nav_psy">QVAC Psy</a>
         <a href="#harnesses" data-i18n="nav_harnesses">Harnesses</a>
-        <a href="#tokenomics" data-i18n="nav_tokenomics">Tokenomics</a>
+        <a href="#tokenomics" data-i18n="nav_tokenomics">Real Yield</a>
+        <a href="#pilot" data-i18n="nav_pilot">Founding Pilot</a>
         <a href="#testnets" data-i18n="nav_testnets">Testnets</a>
       </nav>
 
@@ -1040,26 +1449,65 @@
   </header>
 
   <main id="top">
-    <!-- Hero -->
+    <!-- Flagship Hero -->
     <section class="hero" style="border-top: none;">
       <div class="container">
-        <div class="hero-center">
-          <div class="live-pill">
-            <span class="pulse-dot" aria-hidden="true"></span>
-            <span data-i18n="hero_pill">v0.7.0 • Apache-2.0 • 4/4 GitHub Actions CI Passing • Built for Tether QVAC + WDK</span>
+        <div class="hero-grid">
+          <div>
+            <div class="live-pill">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              <span data-i18n="hero_pill">v0.8.0-audit-ready • Apache-2.0 • Built for Tether QVAC + WDK</span>
+            </div>
+
+            <h1 data-i18n="hero_title">Unite GPUs. Run Open AI. Earn Real USDt.</h1>
+
+            <p class="hero-subtitle" data-i18n="hero_subtitle">
+              Turn independent consumer &amp; workstation GPUs into verifiable AI compute networks settled 100% in USDt via Tether WDK (ERC-4337). Local-first Tether QVAC &amp; QVAC Psy models, zero speculative tokens, and hard Anti-Model-Downgrade HTTP 503.
+            </p>
+
+            <div class="values-row" aria-label="Core Brand Values">
+              <span class="value-chip v-teal" data-i18n="val_decent">Decentralized P2P</span>
+              <span class="value-chip v-ember" data-i18n="val_ai">Local AI &amp; Agents</span>
+              <span class="value-chip" data-i18n="val_gpu">Parallel GPUs</span>
+              <span class="value-chip v-teal" data-i18n="val_freedom">Freedom of Use</span>
+              <span class="value-chip v-ember" data-i18n="val_unity">Strength in Unity</span>
+            </div>
+
+            <div class="hero-ctas">
+              <a class="btn btn-primary" href="#pilot" data-i18n="cta_pilot">Join Founding 10 Pilot →</a>
+              <a class="btn btn-teal" href="#harnesses" data-i18n="cta_agent">Connect AI Agent (/v1 • MCP)</a>
+              <a class="btn" href="https://github.com/MarcoCerux/magma/blob/main/docs/WHITEPAPER-magma-protocol.en.md" target="_blank" rel="noopener noreferrer" data-i18n="cta_wp_en">Whitepaper (EN)</a>
+              <a class="btn" href="https://github.com/MarcoCerux/magma/blob/main/docs/WHITEPAPER-magma-protocol.md" target="_blank" rel="noopener noreferrer" data-i18n="cta_wp_it">Whitepaper (IT)</a>
+            </div>
           </div>
 
-          <h1 data-i18n="hero_title">Decentralized GPU Compute &amp; Agent Execution Layer</h1>
+          <!-- Unified Flux Brand Stage -->
+          <aside class="hero-stage" aria-label="Magma Protocol Guarantees">
+            <div class="stage-emblem-wrap">
+              <img class="stage-logo" src="./assets/logo.svg" alt="MAGMA Unified Flux Emblem" width="124" height="124" />
+              <div class="stage-wordmark">MAGMA</div>
+              <div class="stage-tagline" data-i18n="stage_tag">Open Compute • Tether QVAC + WDK</div>
+            </div>
 
-          <p class="hero-subtitle" data-i18n="hero_subtitle">
-            Self-custodial USDt settlement via Tether WDK (ERC-4337), local-first AI on Tether QVAC &amp; QVAC Psy, Anti-Model-Downgrade enforcement, and native plugins for Google Antigravity, Cline, Aider &amp; LangGraph.
-          </p>
-
-          <div class="hero-ctas">
-            <a class="btn btn-primary" href="https://github.com/MarcoCerux/magma" target="_blank" rel="noopener noreferrer" data-i18n="cta_github">Explore on GitHub ↗</a>
-            <a class="btn btn-teal" href="https://github.com/MarcoCerux/magma/blob/main/docs/WHITEPAPER-magma-protocol.en.md" target="_blank" rel="noopener noreferrer" data-i18n="cta_wp_en">Read Whitepaper (EN)</a>
-            <a class="btn" href="https://github.com/MarcoCerux/magma/blob/main/docs/WHITEPAPER-magma-protocol.md" target="_blank" rel="noopener noreferrer" data-i18n="cta_wp_it">Whitepaper (IT)</a>
-          </div>
+            <div class="stage-invariants">
+              <div class="inv-item">
+                <div class="inv-k" data-i18n="inv1_k">Settlement</div>
+                <div class="inv-v t-teal" data-i18n="inv1_v">100% USDt • 0 Token</div>
+              </div>
+              <div class="inv-item">
+                <div class="inv-k" data-i18n="inv2_k">Model Integrity</div>
+                <div class="inv-v t-ember">HTTP 503 Guard</div>
+              </div>
+              <div class="inv-item">
+                <div class="inv-k" data-i18n="inv3_k">Onboarding</div>
+                <div class="inv-v t-teal" data-i18n="inv3_v">0 ETH • ERC-4337</div>
+              </div>
+              <div class="inv-item">
+                <div class="inv-k" data-i18n="inv4_k">Thermal Safety</div>
+                <div class="inv-v" data-i18n="inv4_v">HITL Guard &le; 78°C</div>
+              </div>
+            </div>
+          </aside>
         </div>
 
         <!-- KPI Strip -->
@@ -1069,8 +1517,8 @@
             <div class="kpi-label" data-i18n="kpi_rust">Pure-Std Rust Tests (Zero Unsafe)</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-value">8/8</div>
-            <div class="kpi-label" data-i18n="kpi_foundry">Foundry SafeERC20 Escrow Tests</div>
+            <div class="kpi-value">14/14</div>
+            <div class="kpi-label" data-i18n="kpi_foundry">Foundry SafeERC20 + 256 Fuzz Runs</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-value" data-i18n="kpi_models_val">11 Models</div>
@@ -1080,6 +1528,51 @@
             <div class="kpi-value" data-i18n="kpi_testnets_val">2 Live Testnets</div>
             <div class="kpi-label" data-i18n="kpi_testnets_lbl">Sepolia L1 + Arbitrum Sepolia L2</div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works in 30 Seconds -->
+    <section id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow eyebrow-teal" data-i18n="how_eyebrow">30-Second Protocol Flow</span>
+            <h2 data-i18n="how_title">How Decentralized AI Compute Settles in Pure USDt</h2>
+            <p class="section-desc" data-i18n="how_desc">
+              Four atomic steps connect AI agents and apps to independent GPU owners — zero custodial middlemen, zero silent model swaps, and cryptographic settlement on EVM L2.
+            </p>
+          </div>
+        </div>
+
+        <div class="flow-grid">
+          <article class="flow-step">
+            <div class="flow-num"><span>STEP 01</span><span>→</span></div>
+            <h3 data-i18n="how1_t">Agent or App Sends Prompt</h3>
+            <p data-i18n="how1_d">Call Magma via drop-in OpenAI /v1/* or Google Antigravity MCP with a 10 USDt Monthly Pass or pay-per-job Open Task.</p>
+            <div class="flow-foot">OpenAI /v1 • MCP 2025-03-26</div>
+          </article>
+
+          <article class="flow-step">
+            <div class="flow-num"><span>STEP 02</span><span>→</span></div>
+            <h3 data-i18n="how2_t">Trust Node Routes &amp; Verifies</h3>
+            <p data-i18n="how2_d">Checks signed EIP-191 Hardware Passports (+15% VRAM margin), applies Weighted Fair Routing, and blocks downgrades with HTTP 503.</p>
+            <div class="flow-foot">Anti-Downgrade 503 • Spot-Checks</div>
+          </article>
+
+          <article class="flow-step">
+            <div class="flow-num"><span>STEP 03</span><span>→</span></div>
+            <h3 data-i18n="how3_t">GPU Worker Runs QVAC Locally</h3>
+            <p data-i18n="how3_d">Independent consumer or workstation GPU runs Tether QVAC / QVAC Psy privately under HITL thermal guardrails (&le; 78°C).</p>
+            <div class="flow-foot">Tether QVAC • HITL Safe</div>
+          </article>
+
+          <article class="flow-step">
+            <div class="flow-num"><span>STEP 04</span><span>✓</span></div>
+            <h3 data-i18n="how4_t">Atomic USDt Escrow Payout</h3>
+            <p data-i18n="how4_d">Verified Compute Units settle pro-rata on SafeERC20 Escrow (80% Worker / 9% Operator / 8% Staker / 3% Protocol) via Tether WDK.</p>
+            <div class="flow-foot">SafeERC20 • 100% USDt Real Yield</div>
+          </article>
         </div>
       </div>
     </section>
@@ -1123,10 +1616,10 @@
           </article>
 
           <article class="card card-hover">
-            <span class="pill-tag pill-ember">Web2 + Web3 Native</span>
+            <span class="pill-tag pill-ember">Open Agent Stack</span>
             <h3 data-i18n="arch_c4_title">MCP &amp; OpenAI /v1/* Gateway</h3>
             <p data-i18n="arch_c4_desc">
-              Drop-in OpenAI API + MCP 2025-03-26 Streamable HTTP/Stdio plugin for Antigravity, Cline, Aider &amp; LangGraph — hosted identically on GitHub Pages and IPFS (magma.crypto).
+              Drop-in OpenAI API + MCP 2025-03-26 Streamable HTTP/Stdio plugin for Antigravity, Cline, Aider &amp; LangGraph — zero external dependencies, HTTPS &amp; IPFS-ready.
             </p>
           </article>
         </div>
@@ -1207,7 +1700,7 @@
             <h3 class="model-name">Gemma 4 E4B (Default)</h3>
             <div class="model-id">GEMMA4_4B_MULTIMODAL_Q4_K_M</div>
             <p data-i18n="m_gemma4">Flagship default Class M model on Magma: strong reasoning, tool use, and multimodal speed on RTX 3070 8 GB.</p>
-            <div class="model-meta"><span>VRAM ~5.4 GB</span><span>•</span><span>1.0x CU</span><span>•</span><span>Default</span></div>
+            <div class="model-meta"><span>VRAM ~5.4 GB</span><span>•</span><span>4x CU Tier</span><span>•</span><span>Default</span></div>
           </article>
 
           <article class="model-card" data-tier="class-m">
@@ -1218,7 +1711,7 @@
             <h3 class="model-name">Qwen 3.5 9B</h3>
             <div class="model-id">QWEN3_5_9B_MULTIMODAL_Q4_K_M</div>
             <p data-i18n="m_qwen35">Next-gen Qwen 3.5 9B multimodal preset for deep coding, structured JSON, and extended context on 8–12 GB GPUs.</p>
-            <div class="model-meta"><span>VRAM ~6.9 GB</span><span>•</span><span>1.35x CU</span><span>•</span><span>Coding</span></div>
+            <div class="model-meta"><span>VRAM ~6.9 GB</span><span>•</span><span>4x CU Tier</span><span>•</span><span>Coding</span></div>
           </article>
 
           <article class="model-card" data-tier="class-m">
@@ -1229,7 +1722,7 @@
             <h3 class="model-name">Qwen 3 8B</h3>
             <div class="model-id">QWEN3_8B_INST_Q4_K_M</div>
             <p data-i18n="m_qwen3">Battle-tested Qwen 3 8B with configurable thinking sub-levels and full backward compatibility for existing workflows.</p>
-            <div class="model-meta"><span>VRAM ~6.1 GB</span><span>•</span><span>1.2x CU</span><span>•</span><span>Thinking</span></div>
+            <div class="model-meta"><span>VRAM ~6.1 GB</span><span>•</span><span>4x CU Tier</span><span>•</span><span>Thinking</span></div>
           </article>
 
           <!-- Class L / XL Protected by Anti-Model-Downgrade HTTP 503 -->
@@ -1241,18 +1734,18 @@
             <h3 class="model-name">Gemma 4 31B</h3>
             <div class="model-id">GEMMA4_31B_INST_Q4_K_M</div>
             <p data-i18n="m_gemma31">High-capacity 31B reasoning model routed exclusively to verified Class L nodes; never silently downgraded to 4B/8B.</p>
-            <div class="model-meta"><span>VRAM 24 GB+</span><span>•</span><span>3.2x CU</span><span>•</span><span>HTTP 503 Guard</span></div>
+            <div class="model-meta"><span>VRAM 24 GB+</span><span>•</span><span>12x CU Tier</span><span>•</span><span>HTTP 503 Guard</span></div>
           </article>
 
           <article class="model-card is-protected" data-tier="class-lxl">
             <div class="model-top">
               <span class="pill-tag pill-danger">Class L/XL • Anti-Downgrade 503</span>
-              <span class="pill-tag">24–80 GB+ VRAM</span>
+              <span class="pill-tag">24–128 GB+ VRAM</span>
             </div>
             <h3 class="model-name">Qwen 3.8 27B &amp; Qwen 3.8 177B MoE</h3>
             <div class="model-id">QWEN3_8_27B_Q4_K_M • QWEN3_8_177B_MOE</div>
             <p data-i18n="m_qwen38">Frontier dense 27B and H100-class 177B Mixture-of-Experts models enforced via cryptographic P2P capability attestation.</p>
-            <div class="model-meta"><span>H100 / Multi-GPU</span><span>•</span><span>4x–9x CU</span><span>•</span><span>Zero Swap</span></div>
+            <div class="model-meta"><span>H100 / Multi-GPU</span><span>•</span><span>12x–30x CU</span><span>•</span><span>Zero Swap</span></div>
           </article>
         </div>
 
@@ -1296,15 +1789,15 @@
                 Connect Antigravity directly to local or P2P Magma Compute via POST /mcp or Stdio with 5 native verified tools and zero external cloud lock-in.
               </p>
               <ul class="tab-bullets" id="harBullets">
-                <li>Plugin manifest in plugins/magma-compute/ with SKILL.md + MCP server</li>
-                <li>5 tools: magma_list_models, magma_infer, magma_health_and_network, magma_spot_check, magma_wallet_status</li>
+                <li>Ready-to-load plugin in plugins/magma-compute/ with SKILL.md &amp; MCP server</li>
+                <li>5 native tools: magma_get_network_status, magma_list_models, magma_run_inference, magma_check_balances_and_vault, magma_run_spot_check</li>
                 <li>Signed X-Magma-* headers &amp; Anti-Model-Downgrade HTTP 503 compliance</li>
               </ul>
             </div>
 
             <div class="code-box">
               <div class="code-header">
-                <span class="code-filename" id="harFilename">mcp_config.json (Antigravity)</span>
+                <span class="code-filename" id="harFilename">mcp_config.json (Google Antigravity)</span>
                 <button type="button" class="copy-btn" id="copyCodeBtn" data-i18n="copy_btn">Copy</button>
               </div>
               <pre><code id="harCode"></code></pre>
@@ -1314,7 +1807,7 @@
       </div>
     </section>
 
-    <!-- Section 3: Pure USDt Real-Yield Tokenomics -->
+    <!-- Section 3: Pure USDt Real-Yield Tokenomics + Simulator -->
     <section id="tokenomics">
       <div class="container">
         <div class="section-head">
@@ -1322,7 +1815,7 @@
             <span class="eyebrow eyebrow-teal" data-i18n="tok_eyebrow">Section 03 • Pure USDt Real-Yield</span>
             <h2 data-i18n="tok_title">Zero Inflationary Token. 100% Real USDt Cashflow.</h2>
             <p class="section-desc" data-i18n="tok_desc">
-              Every compute unit is settled directly in USDt via SafeERC20 Escrow and Tether WDK. Select a network participant to inspect exact incentives and risk guards.
+              Every compute unit is settled directly in USDt via SafeERC20 Escrow and Tether WDK. Select a network participant or simulate monthly USDt cashflows below.
             </p>
           </div>
         </div>
@@ -1418,6 +1911,113 @@
               <span><i class="dot seg-op"></i>27% Operator</span>
               <span><i class="dot seg-proto"></i>3% Protocol</span>
             </div>
+          </div>
+        </div>
+
+        <!-- Interactive USDt Real-Yield Simulator -->
+        <div class="calc-shell" aria-label="Interactive USDt Real-Yield Simulator">
+          <div class="calc-head">
+            <h3 data-i18n="calc_title">Interactive USDt Real-Yield Simulator</h3>
+            <span class="pill-tag pill-teal" data-i18n="calc_badge">Exact On-Chain Split Ratios • 1 CU = 1,000 Tokens</span>
+          </div>
+
+          <div class="calc-grid">
+            <div>
+              <div class="tier-pills" role="group" aria-label="GPU Hardware Tier">
+                <button type="button" class="tier-pill" data-mult="1" data-tier-label="Class S (1x CU)">Class S<small>4 GB • 1x CU</small></button>
+                <button type="button" class="tier-pill active" data-mult="4" data-tier-label="Class M (4x CU)">Class M<small>8–16 GB • 4x CU</small></button>
+                <button type="button" class="tier-pill" data-mult="12" data-tier-label="Class L (12x CU)">Class L<small>24–48 GB • 12x CU</small></button>
+                <button type="button" class="tier-pill" data-mult="30" data-tier-label="Class XL (30x CU)">Class XL<small>128 GB+ • 30x CU</small></button>
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label">
+                  <span data-i18n="calc_vol_lbl">Trust Network Monthly Subscription Volume</span>
+                  <strong id="calcVolVal">2,000 USDt</strong>
+                </div>
+                <input type="range" id="calcVol" min="200" max="20000" step="200" value="2000" aria-label="Trust Network Monthly Volume in USDt" />
+              </div>
+
+              <div class="slider-group">
+                <div class="slider-label">
+                  <span data-i18n="calc_util_lbl">Active CU Utilization (rest = Epoch Breakage)</span>
+                  <strong id="calcUtilVal">75%</strong>
+                </div>
+                <input type="range" id="calcUtil" min="40" max="100" step="5" value="75" aria-label="Active CU Utilization Percentage" />
+              </div>
+
+              <div class="slider-group" style="margin-bottom: 0;">
+                <div class="slider-label">
+                  <span data-i18n="calc_share_lbl">Your GPU Share of Verified Network CU</span>
+                  <strong id="calcShareVal">15%</strong>
+                </div>
+                <input type="range" id="calcShare" min="5" max="50" step="5" value="15" aria-label="Worker Share of Verified Network CU" />
+              </div>
+            </div>
+
+            <div>
+              <div class="calc-outputs">
+                <div class="calc-out-card featured">
+                  <div class="calc-out-val" id="outWorker">210.00 USDt / mo</div>
+                  <div class="calc-out-lbl" data-i18n="calc_out_worker">Estimated GPU Worker Payout (80% Active + 40% Breakage)</div>
+                </div>
+                <div class="calc-out-card">
+                  <div class="calc-out-val" id="outOperator" style="color: var(--teal-soft);">270.00 USDt</div>
+                  <div class="calc-out-lbl" data-i18n="calc_out_op">Operator Pool (9% / 27%)</div>
+                </div>
+                <div class="calc-out-card">
+                  <div class="calc-out-val" id="outStaker" style="color: #7DD3FC;">270.00 USDt</div>
+                  <div class="calc-out-lbl" data-i18n="calc_out_staker">USDt Staker Pool (8% / 30%)</div>
+                </div>
+                <div class="calc-out-card">
+                  <div class="calc-out-val" id="outTier">Class M (4x CU)</div>
+                  <div class="calc-out-lbl" data-i18n="calc_out_tier">Selected Hardware Multiplier</div>
+                </div>
+                <div class="calc-out-card">
+                  <div class="calc-out-val" id="outPasses">200 Passes</div>
+                  <div class="calc-out-lbl" data-i18n="calc_out_passes">Equivalent 10 USDt Client Passes</div>
+                </div>
+              </div>
+              <p class="calc-note" data-i18n="calc_note">
+                Illustrative simulation using exact SafeERC20 Escrow split ratios (80/9/8/3% active + 40/30/27/3% breakage). Actual earnings depend on verified Compute Units settled on-chain; zero speculative token emissions.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Founding 10 Pilot Program -->
+    <section id="pilot">
+      <div class="container">
+        <div class="pilot-box">
+          <span class="pill-tag pill-ember" data-i18n="pilot_pill">Open Cohort • Arbitrum Sepolia L2 → Mainnet</span>
+          <h2 style="margin-top: 12px;" data-i18n="pilot_title">Join the Founding 10 Pilot Program</h2>
+          <p class="section-desc" data-i18n="pilot_desc">
+            We are onboarding the first 10 independent GPU Workers, Trust Network Operators, and AI Agent Builders to battle-test live Arbitrum Sepolia L2 settlement, Zero-ETH ERC-4337 onboarding, and Weighted Fair Routing ahead of Mainnet L2.
+          </p>
+
+          <div class="pilot-grid">
+            <article class="pilot-card">
+              <span class="pill-tag pill-ember">Supply • &lt; 3 Min Setup</span>
+              <h3 data-i18n="p1_t">Founding GPU Worker</h3>
+              <p data-i18n="p1_d">Run local Tether QVAC models on RTX 3070/4090 or H100 with HITL thermal guards (&le; 78°C) and automated Worker Vault payouts.</p>
+              <a class="btn btn-primary btn-sm" href="https://github.com/MarcoCerux/magma/blob/main/docs/WORKER-PILOT-ONBOARDING.md" target="_blank" rel="noopener noreferrer" data-i18n="p1_cta">Start &lt; 3 Min Worker Guide ↗</a>
+            </article>
+
+            <article class="pilot-card">
+              <span class="pill-tag pill-teal">Infra • Zero GPU VPS</span>
+              <h3 data-i18n="p2_t">Founding Trust Operator</h3>
+              <p data-i18n="p2_d">Deploy a 24/7 Docker Trust Node on any Linux VPS, publish custom subscription plans via Plan Studio, and run P2P Spot-Checks.</p>
+              <a class="btn btn-teal btn-sm" href="https://github.com/MarcoCerux/magma/issues/new?template=trust_network_operator.md" target="_blank" rel="noopener noreferrer" data-i18n="p2_cta">Apply as Founding Operator ↗</a>
+            </article>
+
+            <article class="pilot-card">
+              <span class="pill-tag">Demand • OpenAI &amp; MCP</span>
+              <h3 data-i18n="p3_t">Early AI Agent Builder</h3>
+              <p data-i18n="p3_d">Point Google Antigravity, Cline, Aider, or LangGraph at a verifiable P2P model catalog with HTTP 503 Anti-Model-Downgrade.</p>
+              <a class="btn btn-sm" href="https://github.com/MarcoCerux/magma/blob/main/plugins/magma-compute/README.md" target="_blank" rel="noopener noreferrer" data-i18n="p3_cta">Connect Agent via MCP / v1 ↗</a>
+            </article>
           </div>
         </div>
       </div>
@@ -1517,8 +2117,8 @@
   <footer>
     <div class="container footer-inner">
       <div class="footer-brand">
-        <img src="./assets/logo.svg" alt="Magma" width="26" height="26" />
-        <span data-i18n="footer_note">magma.crypto (Web3/IPFS) • marcocerux.github.io/magma (Web2) • Built for Tether QVAC + WDK</span>
+        <img src="./assets/logo.svg" alt="MAGMA Unified Flux" width="28" height="28" />
+        <span data-i18n="footer_note">MAGMA • Apache-2.0 Open Source • Built for Tether QVAC + WDK</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/MarcoCerux/magma/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache-2.0</a>
@@ -1538,23 +2138,49 @@
 
       var I18N = {
         en: {
-          nav_arch: 'Architecture',
+          nav_how: 'How It Works',
           nav_psy: 'QVAC Psy',
           nav_harnesses: 'Harnesses',
-          nav_tokenomics: 'Tokenomics',
+          nav_tokenomics: 'Real Yield',
+          nav_pilot: 'Founding Pilot',
           nav_testnets: 'Testnets',
-          hero_pill: 'v0.7.0 • Apache-2.0 • 4/4 GitHub Actions CI Passing • Built for Tether QVAC + WDK',
-          hero_title: 'Decentralized GPU Compute & Agent Execution Layer',
-          hero_subtitle: 'Self-custodial USDt settlement via Tether WDK (ERC-4337), local-first AI on Tether QVAC & QVAC Psy, Anti-Model-Downgrade enforcement, and native plugins for Google Antigravity, Cline, Aider & LangGraph.',
-          cta_github: 'Explore on GitHub ↗',
-          cta_wp_en: 'Read Whitepaper (EN)',
+          hero_pill: 'v0.8.0-audit-ready • Apache-2.0 • Built for Tether QVAC + WDK',
+          hero_title: 'Unite GPUs. Run Open AI. Earn Real USDt.',
+          hero_subtitle: 'Turn independent consumer & workstation GPUs into verifiable AI compute networks settled 100% in USDt via Tether WDK (ERC-4337). Local-first Tether QVAC & QVAC Psy models, zero speculative tokens, and hard Anti-Model-Downgrade HTTP 503.',
+          val_decent: 'Decentralized P2P',
+          val_ai: 'Local AI & Agents',
+          val_gpu: 'Parallel GPUs',
+          val_freedom: 'Freedom of Use',
+          val_unity: 'Strength in Unity',
+          cta_pilot: 'Join Founding 10 Pilot →',
+          cta_agent: 'Connect AI Agent (/v1 • MCP)',
+          cta_wp_en: 'Whitepaper (EN)',
           cta_wp_it: 'Whitepaper (IT)',
+          stage_tag: 'Open Compute • Tether QVAC + WDK',
+          inv1_k: 'Settlement',
+          inv1_v: '100% USDt • 0 Token',
+          inv2_k: 'Model Integrity',
+          inv3_k: 'Onboarding',
+          inv3_v: '0 ETH • ERC-4337',
+          inv4_k: 'Thermal Safety',
+          inv4_v: 'HITL Guard <= 78°C',
           kpi_rust: 'Pure-Std Rust Tests (Zero Unsafe)',
-          kpi_foundry: 'Foundry SafeERC20 Escrow Tests',
+          kpi_foundry: 'Foundry SafeERC20 + 256 Fuzz Runs',
           kpi_models_val: '11 Models',
           kpi_models_lbl: 'QVAC Psy + Gemma 4 + Qwen 3.5/3.8',
           kpi_testnets_val: '2 Live Testnets',
           kpi_testnets_lbl: 'Sepolia L1 + Arbitrum Sepolia L2',
+          how_eyebrow: '30-Second Protocol Flow',
+          how_title: 'How Decentralized AI Compute Settles in Pure USDt',
+          how_desc: 'Four atomic steps connect AI agents and apps to independent GPU owners — zero custodial middlemen, zero silent model swaps, and cryptographic settlement on EVM L2.',
+          how1_t: 'Agent or App Sends Prompt',
+          how1_d: 'Call Magma via drop-in OpenAI /v1/* or Google Antigravity MCP with a 10 USDt Monthly Pass or pay-per-job Open Task.',
+          how2_t: 'Trust Node Routes & Verifies',
+          how2_d: 'Checks signed EIP-191 Hardware Passports (+15% VRAM margin), applies Weighted Fair Routing, and blocks downgrades with HTTP 503.',
+          how3_t: 'GPU Worker Runs QVAC Locally',
+          how3_d: 'Independent consumer or workstation GPU runs Tether QVAC / QVAC Psy privately under HITL thermal guardrails (<= 78°C).',
+          how4_t: 'Atomic USDt Escrow Payout',
+          how4_d: 'Verified Compute Units settle pro-rata on SafeERC20 Escrow (80% Worker / 9% Operator / 8% Staker / 3% Protocol) via Tether WDK.',
           arch_eyebrow: 'Protocol Architecture',
           arch_title: 'Local-First Sovereignty Meets Trustless USDt Settlement',
           arch_desc: 'Magma connects consumer GPUs and H100 clusters into verifiable Trust Networks — zero custodial intermediaries, zero inflationary tokens, and strict cryptographic & thermal guarantees.',
@@ -1565,7 +2191,7 @@
           arch_c3_title: 'Self-Custodial USDt Settlement',
           arch_c3_desc: 'Role-deterministic wallet routing (Zero Silent Fallback) across SafeAccountV0_3_0 gasless Paymaster or explicit WDK EOA, settled on audited SafeERC20 Escrow.',
           arch_c4_title: 'MCP & OpenAI /v1/* Gateway',
-          arch_c4_desc: 'Drop-in OpenAI API + MCP 2025-03-26 Streamable HTTP/Stdio plugin for Antigravity, Cline, Aider & LangGraph — hosted identically on GitHub Pages and IPFS (magma.crypto).',
+          arch_c4_desc: 'Drop-in OpenAI API + MCP 2025-03-26 Streamable HTTP/Stdio plugin for Antigravity, Cline, Aider & LangGraph — zero external dependencies, HTTPS & IPFS-ready.',
           psy_eyebrow: 'Section 01 • Model Catalog',
           psy_title: 'Tether QVAC Psy & Multi-Tier Catalog',
           psy_desc: '11 curated models across vertical QVAC Psy specialists, local consumer GPUs (Class M), and multi-GPU / H100 tiers (Class L/XL) with strict Anti-Model-Downgrade protection.',
@@ -1594,7 +2220,7 @@
           copied_btn: 'Copied!',
           tok_eyebrow: 'Section 03 • Pure USDt Real-Yield',
           tok_title: 'Zero Inflationary Token. 100% Real USDt Cashflow.',
-          tok_desc: 'Every compute unit is settled directly in USDt via SafeERC20 Escrow and Tether WDK. Select a network participant to inspect exact incentives and risk guards.',
+          tok_desc: 'Every compute unit is settled directly in USDt via SafeERC20 Escrow and Tether WDK. Select a network participant or simulate monthly USDt cashflows below.',
           role_client_t: 'Client / AI Agent',
           role_client_s: '10 USDt Pass • Pro-Rata CU',
           role_worker_t: 'GPU Worker',
@@ -1605,6 +2231,31 @@
           role_staker_s: '8% Active • 30% Breakage',
           split_active_t: 'Active CU Settlement Split',
           split_break_t: 'Epoch Breakage Distribution',
+          calc_title: 'Interactive USDt Real-Yield Simulator',
+          calc_badge: 'Exact On-Chain Split Ratios • 1 CU = 1,000 Tokens',
+          calc_vol_lbl: 'Trust Network Monthly Subscription Volume',
+          calc_util_lbl: 'Active CU Utilization (rest = Epoch Breakage)',
+          calc_share_lbl: 'Your GPU Share of Verified Network CU',
+          calc_out_worker: 'Estimated GPU Worker Payout (80% Active + 40% Breakage)',
+          calc_out_op: 'Operator Pool (9% / 27%)',
+          calc_out_staker: 'USDt Staker Pool (8% / 30%)',
+          calc_out_tier: 'Selected Hardware Multiplier',
+          calc_out_passes: 'Equivalent 10 USDt Client Passes',
+          calc_note: 'Illustrative simulation using exact SafeERC20 Escrow split ratios (80/9/8/3% active + 40/30/27/3% breakage). Actual earnings depend on verified Compute Units settled on-chain; zero speculative token emissions.',
+          calc_unit_mo: 'USDt / mo',
+          calc_unit_passes: 'Passes',
+          pilot_pill: 'Open Cohort • Arbitrum Sepolia L2 → Mainnet',
+          pilot_title: 'Join the Founding 10 Pilot Program',
+          pilot_desc: 'We are onboarding the first 10 independent GPU Workers, Trust Network Operators, and AI Agent Builders to battle-test live Arbitrum Sepolia L2 settlement, Zero-ETH ERC-4337 onboarding, and Weighted Fair Routing ahead of Mainnet L2.',
+          p1_t: 'Founding GPU Worker',
+          p1_d: 'Run local Tether QVAC models on RTX 3070/4090 or H100 with HITL thermal guards (<= 78°C) and automated Worker Vault payouts.',
+          p1_cta: 'Start < 3 Min Worker Guide ↗',
+          p2_t: 'Founding Trust Operator',
+          p2_d: 'Deploy a 24/7 Docker Trust Node on any Linux VPS, publish custom subscription plans via Plan Studio, and run P2P Spot-Checks.',
+          p2_cta: 'Apply as Founding Operator ↗',
+          p3_t: 'Early AI Agent Builder',
+          p3_d: 'Point Google Antigravity, Cline, Aider, or LangGraph at a verifiable P2P model catalog with HTTP 503 Anti-Model-Downgrade.',
+          p3_cta: 'Connect Agent via MCP / v1 ↗',
           net_eyebrow: 'Section 04 • On-Chain Proof & Open-Source',
           net_title: 'Verified Live Testnets & Contributor Tracks',
           net_desc: 'Inspect live SafeERC20 Escrow deployments and verified E2E USDt settlement transactions directly on Etherscan and Arbiscan, then pick a contributor track.',
@@ -1622,26 +2273,52 @@
           tr4_t: 'Class L/XL & H100 Clusters',
           tr4_d: 'Multi-GPU serving for Gemma 4 31B and Qwen 3.8 27B/177B MoE with QVAC Psy vertical benchmarks.',
           tr_cta: 'Open Contributor Issue ↗',
-          footer_note: 'magma.crypto (Web3/IPFS) • marcocerux.github.io/magma (Web2) • Built for Tether QVAC + WDK'
+          footer_note: 'MAGMA • Apache-2.0 Open Source • Built for Tether QVAC + WDK'
         },
         it: {
-          nav_arch: 'Architettura',
+          nav_how: 'Come Funziona',
           nav_psy: 'QVAC Psy',
           nav_harnesses: 'Harness',
-          nav_tokenomics: 'Tokenomics',
+          nav_tokenomics: 'Real Yield',
+          nav_pilot: 'Pilot 10',
           nav_testnets: 'Testnet',
-          hero_pill: 'v0.7.0 • Apache-2.0 • 4/4 GitHub Actions CI Verdi • Creato per Tether QVAC + WDK',
-          hero_title: 'Layer Decentralizzato di GPU Compute & Esecuzione Agenti',
-          hero_subtitle: 'Settlement self-custodial in USDt tramite Tether WDK (ERC-4337), AI local-first su Tether QVAC & QVAC Psy, protezione Anti-Model-Downgrade e plugin nativi per Google Antigravity, Cline, Aider & LangGraph.',
-          cta_github: 'Esplora su GitHub ↗',
+          hero_pill: 'v0.8.0-audit-ready • Apache-2.0 • Creato per Tether QVAC + WDK',
+          hero_title: 'Unisci le GPU. Esegui AI Libera. Guadagna USDt Reali.',
+          hero_subtitle: 'Trasforma GPU consumer e workstation indipendenti in reti di calcolo AI verificabili liquidate al 100% in USDt via Tether WDK (ERC-4337). Modelli local-first Tether QVAC & QVAC Psy, zero token speculativi e blocco Anti-Model-Downgrade HTTP 503.',
+          val_decent: 'Decentralizzazione P2P',
+          val_ai: 'AI Locale & Agenti',
+          val_gpu: 'GPU Parallele',
+          val_freedom: 'Libertà di Utilizzo',
+          val_unity: "Forza dell'Unione",
+          cta_pilot: 'Entra nel Founding 10 Pilot →',
+          cta_agent: 'Collega Agente AI (/v1 • MCP)',
           cta_wp_en: 'Whitepaper (EN)',
-          cta_wp_it: 'Leggi Whitepaper (IT)',
+          cta_wp_it: 'Whitepaper (IT)',
+          stage_tag: 'Open Compute • Tether QVAC + WDK',
+          inv1_k: 'Settlement',
+          inv1_v: '100% USDt • 0 Token',
+          inv2_k: 'Integrità Modello',
+          inv3_k: 'Onboarding',
+          inv3_v: '0 ETH • ERC-4337',
+          inv4_k: 'Sicurezza Termica',
+          inv4_v: 'Guardia HITL <= 78°C',
           kpi_rust: 'Test Rust Pure-Std (Zero Unsafe)',
-          kpi_foundry: 'Test Foundry SafeERC20 Escrow',
+          kpi_foundry: 'Foundry SafeERC20 + 256 Fuzz Runs',
           kpi_models_val: '11 Modelli',
           kpi_models_lbl: 'QVAC Psy + Gemma 4 + Qwen 3.5/3.8',
           kpi_testnets_val: '2 Testnet Live',
           kpi_testnets_lbl: 'Sepolia L1 + Arbitrum Sepolia L2',
+          how_eyebrow: 'Flusso di Protocollo in 30 Secondi',
+          how_title: 'Come il Calcolo AI Decentralizzato Si Liquida in USDt Puri',
+          how_desc: 'Quattro passaggi atomici collegano agenti AI e app a proprietari di GPU indipendenti — zero intermediari custodiali, zero downgrade silenziosi e settlement crittografico su EVM L2.',
+          how1_t: "L'Agente o l'App Invia il Prompt",
+          how1_d: 'Chiama Magma tramite endpoint drop-in OpenAI /v1/* o plugin MCP Google Antigravity con Pass Mensile da 10 USDt o Open Task a consumo.',
+          how2_t: 'Il Trust Node Instrada e Verifica',
+          how2_d: 'Controlla i Passaporti Hardware firmati EIP-191 (+15% margine VRAM), applica Weighted Fair Routing e blocca i downgrade con HTTP 503.',
+          how3_t: 'Il GPU Worker Esegue QVAC in Locale',
+          how3_d: 'GPU consumer o workstation indipendenti eseguono Tether QVAC / QVAC Psy in privato con protezione termica HITL (<= 78°C).',
+          how4_t: 'Payout Atomico in USDt su Escrow',
+          how4_d: 'Le Compute Unit verificate vengono liquidate pro-rata su SafeERC20 Escrow (80% Worker / 9% Operator / 8% Staker / 3% Protocollo) via Tether WDK.',
           arch_eyebrow: 'Architettura di Protocollo',
           arch_title: 'Sovranità Local-First e Settlement USDt Trustless',
           arch_desc: 'Magma unisce GPU consumer e cluster H100 in Trust Network verificabili — zero intermediari custodiali, zero token inflattivi e garanzie crittografiche e termiche rigorose.',
@@ -1652,7 +2329,7 @@
           arch_c3_title: 'Settlement USDt Self-Custodial',
           arch_c3_desc: 'Routing deterministico per ruolo (Zero Silent Fallback) tra SafeAccountV0_3_0 Paymaster gasless o WDK EOA esplicito, su SafeERC20 Escrow verificato.',
           arch_c4_title: 'Gateway MCP & OpenAI /v1/*',
-          arch_c4_desc: 'API OpenAI drop-in + plugin MCP 2025-03-26 Streamable HTTP/Stdio per Antigravity, Cline, Aider & LangGraph — pubblicato identicamente su GitHub Pages e IPFS (magma.crypto).',
+          arch_c4_desc: 'API OpenAI drop-in + plugin MCP 2025-03-26 Streamable HTTP/Stdio per Antigravity, Cline, Aider & LangGraph — zero dipendenze esterne, HTTPS e IPFS-ready.',
           psy_eyebrow: 'Sezione 01 • Catalogo Modelli',
           psy_title: 'Catalogo Tether QVAC Psy & Multi-Tier',
           psy_desc: '11 modelli selezionati tra specialisti verticali QVAC Psy, GPU consumer locali (Class M) e cluster multi-GPU / H100 (Class L/XL) con protezione Anti-Model-Downgrade.',
@@ -1681,7 +2358,7 @@
           copied_btn: 'Copiato!',
           tok_eyebrow: 'Sezione 03 • Real-Yield Puro in USDt',
           tok_title: 'Zero Token Inflattivo. 100% Flussi Reali in USDt.',
-          tok_desc: 'Ogni unità di calcolo viene liquidata direttamente in USDt tramite SafeERC20 Escrow e Tether WDK. Seleziona un ruolo per verificare incentivi e protezioni.',
+          tok_desc: 'Ogni unità di calcolo viene liquidata direttamente in USDt tramite SafeERC20 Escrow e Tether WDK. Seleziona un ruolo o simula i flussi mensili in USDt qui sotto.',
           role_client_t: 'Client / Agente AI',
           role_client_s: 'Pass 10 USDt • CU Pro-Rata',
           role_worker_t: 'GPU Worker',
@@ -1692,6 +2369,31 @@
           role_staker_s: '8% Attivo • 30% Breakage',
           split_active_t: 'Ripartizione Settlement CU Attive',
           split_break_t: 'Distribuzione Epoch Breakage',
+          calc_title: 'Simulatore Interattivo Real-Yield USDt',
+          calc_badge: 'Quote Esatte On-Chain • 1 CU = 1.000 Token',
+          calc_vol_lbl: 'Volume Mensile Abbonamenti della Trust Network',
+          calc_util_lbl: 'Utilizzo CU Attive (resto = Epoch Breakage)',
+          calc_share_lbl: 'Quota di CU Verificate Eseguite dalla Tua GPU',
+          calc_out_worker: 'Stima Incasso GPU Worker (80% Attivo + 40% Breakage)',
+          calc_out_op: 'Pool Operator (9% / 27%)',
+          calc_out_staker: 'Pool USDt Staker (8% / 30%)',
+          calc_out_tier: 'Moltiplicatore Hardware Selezionato',
+          calc_out_passes: 'Equivalente Pass Client da 10 USDt',
+          calc_note: 'Simulazione illustrativa basata sulle quote esatte di SafeERC20 Escrow (80/9/8/3% attivo + 40/30/27/3% breakage). I ricavi reali dipendono dalle Compute Unit verificate liquidate on-chain; zero emissioni di token speculativi.',
+          calc_unit_mo: 'USDt / mese',
+          calc_unit_passes: 'Pass',
+          pilot_pill: 'Coorte Aperta • Arbitrum Sepolia L2 → Mainnet',
+          pilot_title: 'Entra nel Founding 10 Pilot Program',
+          pilot_desc: 'Stiamo selezionando i primi 10 GPU Worker, Trust Network Operator e AI Agent Builder indipendenti per testare sul campo il settlement su Arbitrum Sepolia L2, onboarding Zero-ETH ERC-4337 e Weighted Fair Routing prima del lancio Mainnet L2.',
+          p1_t: 'Founding GPU Worker',
+          p1_d: 'Esegui modelli locali Tether QVAC su RTX 3070/4090 o H100 con guardia termica HITL (<= 78°C) e incassi automatici nel Worker Vault.',
+          p1_cta: 'Avvia Guida Worker < 3 Min ↗',
+          p2_t: 'Founding Trust Operator',
+          p2_d: 'Avvia un Trust Node Docker H24 su qualsiasi VPS Linux, pubblica piani custom con Plan Studio ed esegui Spot-Check P2P.',
+          p2_cta: 'Candidati come Operator ↗',
+          p3_t: 'Early AI Agent Builder',
+          p3_d: 'Collega Google Antigravity, Cline, Aider o LangGraph a un catalogo P2P verificabile con blocco Anti-Model-Downgrade HTTP 503.',
+          p3_cta: 'Collega Agente via MCP / v1 ↗',
           net_eyebrow: 'Sezione 04 • Prove On-Chain & Open-Source',
           net_title: 'Testnet Live Verificate & Track Open-Source',
           net_desc: 'Verifica i contratti SafeERC20 Escrow e le transazioni E2E in USDt direttamente su Etherscan e Arbiscan, poi scegli una track di contribuzione.',
@@ -1709,7 +2411,7 @@
           tr4_t: 'Class L/XL & Cluster H100',
           tr4_d: 'Serving multi-GPU per Gemma 4 31B e Qwen 3.8 27B/177B MoE con benchmark verticali QVAC Psy.',
           tr_cta: 'Apri Issue Contributor ↗',
-          footer_note: 'magma.crypto (Web3/IPFS) • marcocerux.github.io/magma (Web2) • Creato per Tether QVAC + WDK'
+          footer_note: 'MAGMA • Apache-2.0 Open Source • Creato per Tether QVAC + WDK'
         }
       };
 
@@ -1723,7 +2425,7 @@
             summary: 'Connect Antigravity directly to local or P2P Magma Compute via POST /mcp or Stdio with 5 native verified tools and zero cloud lock-in.',
             bullets: [
               'Ready-to-load plugin in plugins/magma-compute/ with SKILL.md & MCP server',
-              '5 native tools: magma_list_models, magma_infer, magma_health_and_network, magma_spot_check, magma_wallet_status',
+              '5 native tools: magma_get_network_status, magma_list_models, magma_run_inference, magma_check_balances_and_vault, magma_run_spot_check',
               'RFC 9112 chunked HTTP/1.1 framing + Anti-Model-Downgrade HTTP 503 guarantees'
             ]
           },
@@ -1733,7 +2435,7 @@
             summary: 'Collega Antigravity direttamente a Magma Compute locale o P2P via POST /mcp o Stdio con 5 tool nativi verificati e zero lock-in cloud.',
             bullets: [
               'Plugin pronto in plugins/magma-compute/ con SKILL.md e server MCP',
-              '5 tool nativi: magma_list_models, magma_infer, magma_health_and_network, magma_spot_check, magma_wallet_status',
+              '5 tool nativi: magma_get_network_status, magma_list_models, magma_run_inference, magma_check_balances_and_vault, magma_run_spot_check',
               'Framing HTTP/1.1 chunked conforme RFC 9112 + garanzia Anti-Model-Downgrade HTTP 503'
             ]
           }
@@ -1747,7 +2449,7 @@
             summary: 'Point any OpenAI-compatible SDK or coding harness to http://127.0.0.1:7710/v1 with SSE token streaming and cryptographic model proof headers.',
             bullets: [
               'Exposes GET /v1/models and POST /v1/chat/completions (streaming & JSON)',
-              'Returns X-Magma-Model-Id, X-Magma-Node-Class, and X-Magma-Settlement-Mode headers',
+              'Returns X-Magma-Model-Class, X-Magma-CU-Used, and X-Magma-Anti-Downgrade receipt headers',
               'Aliases supported: magma-default, gemma4, medpsy, translatepsy, visionpsy, qwen3.5-9b, qwen3-8b'
             ]
           },
@@ -1757,14 +2459,14 @@
             summary: 'Punta qualsiasi SDK o coding harness compatibile OpenAI su http://127.0.0.1:7710/v1 con streaming SSE e header crittografici di verifica modello.',
             bullets: [
               'Espone GET /v1/models e POST /v1/chat/completions (streaming SSE e JSON)',
-              'Restituisce header X-Magma-Model-Id, X-Magma-Node-Class e X-Magma-Settlement-Mode',
+              'Restituisce header X-Magma-Model-Class, X-Magma-CU-Used e X-Magma-Anti-Downgrade',
               'Alias supportati: magma-default, gemma4, medpsy, translatepsy, visionpsy, qwen3.5-9b, qwen3-8b'
             ]
           }
         },
         operator: {
           filename: 'docker-compose.operator.yml (H24 Node)',
-          code: '# 1) Configure externalized WDK seed & profile (.env)\ncp .env.example .env\n\n# 2) Launch Trust Network Operator / Worker H24 (< 3 min)\ndocker compose -f docker-compose.operator.yml up -d\n\n# 3) Or Arbitrum Sepolia L2 Role-Deterministic mode (Windows)\n.\\scripts\\start-arbitrum-sepolia.ps1 -WalletMode gasless',
+          code: '# 1) Generate non-custodial Tether WDK seed (.env)\nnode qvac-runtime/wdk-keygen.mjs --network arbitrum-sepolia\n\n# 2) Launch Trust Network Operator H24 (Zero GPU VPS)\ndocker compose -f docker-compose.operator.yml up -d\n\n# 3) Or guided GPU Worker onboarding (< 3 min)\nbash scripts/onboard-worker.sh',
           en: {
             badge: 'Docker H24 • < 3 Min Onboarding • Zero Silent Fallback',
             heading: 'GPU Worker & Trust Network Operator Stack',
@@ -1930,6 +2632,7 @@
       var currentLang = 'en';
       var currentTab = 'antigravity';
       var currentRole = 'client';
+      var currentTierLabel = 'Class M (4x CU)';
 
       function safeGetStorage(key) {
         try {
@@ -1956,6 +2659,36 @@
           li.textContent = items[i];
           listEl.appendChild(li);
         }
+      }
+
+      function formatUsdt(num) {
+        return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function renderCalculator() {
+        var vol = Number(document.getElementById('calcVol').value) || 2000;
+        var utilPct = Number(document.getElementById('calcUtil').value) || 75;
+        var sharePct = Number(document.getElementById('calcShare').value) || 15;
+
+        var activePool = vol * (utilPct / 100);
+        var breakagePool = vol - activePool;
+
+        var workerTotalPool = activePool * 0.80 + breakagePool * 0.40;
+        var myWorkerPayout = workerTotalPool * (sharePct / 100);
+        var operatorPool = activePool * 0.09 + breakagePool * 0.27;
+        var stakerPool = activePool * 0.08 + breakagePool * 0.30;
+        var passes = Math.round(vol / 10);
+
+        var dict = I18N[currentLang] || I18N.en;
+        document.getElementById('calcVolVal').textContent = vol.toLocaleString('en-US') + ' USDt';
+        document.getElementById('calcUtilVal').textContent = utilPct + '%';
+        document.getElementById('calcShareVal').textContent = sharePct + '%';
+
+        document.getElementById('outWorker').textContent = formatUsdt(myWorkerPayout) + ' ' + dict.calc_unit_mo;
+        document.getElementById('outOperator').textContent = formatUsdt(operatorPool) + ' USDt';
+        document.getElementById('outStaker').textContent = formatUsdt(stakerPool) + ' USDt';
+        document.getElementById('outTier').textContent = currentTierLabel;
+        document.getElementById('outPasses').textContent = passes.toLocaleString('en-US') + ' ' + dict.calc_unit_passes;
       }
 
       function renderHarnessTab(tabKey) {
@@ -2028,6 +2761,7 @@
 
         renderHarnessTab(currentTab);
         renderRole(currentRole);
+        renderCalculator();
       }
 
       function initFilters() {
@@ -2045,6 +2779,24 @@
               cards[k].classList.toggle('hidden', !show);
             }
           });
+        }
+      }
+
+      function initCalculator() {
+        var tierBtns = document.querySelectorAll('.tier-pill');
+        for (var i = 0; i < tierBtns.length; i++) {
+          tierBtns[i].addEventListener('click', function (ev) {
+            for (var j = 0; j < tierBtns.length; j++) {
+              tierBtns[j].classList.toggle('active', tierBtns[j] === ev.currentTarget);
+            }
+            currentTierLabel = ev.currentTarget.getAttribute('data-tier-label') || 'Class M (4x CU)';
+            renderCalculator();
+          });
+        }
+
+        var sliders = ['calcVol', 'calcUtil', 'calcShare'];
+        for (var s = 0; s < sliders.length; s++) {
+          document.getElementById(sliders[s]).addEventListener('input', renderCalculator);
         }
       }
 
@@ -2111,6 +2863,7 @@
         }
 
         initFilters();
+        initCalculator();
         initCopyButton();
 
         var saved = safeGetStorage('magma_landing_lang');
