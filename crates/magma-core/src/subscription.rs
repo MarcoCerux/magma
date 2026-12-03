@@ -76,6 +76,7 @@ pub struct SubscriptionPlan {
 
 impl SubscriptionPlan {
     /// Esempio 1: Piano Consumer stile Antigravity/Chat+Code da 10 USDt/mese (modelli Class S & M).
+    /// Calibrazione Opzione 1A (`KZ-021a`): 200k CU incluse ($0.05/1k CU), top-up $0.06/1k CU.
     pub fn example_consumer_starter(plan_id: u64, network_id: u64) -> Self {
         Self {
             plan_id,
@@ -83,8 +84,8 @@ impl SubscriptionPlan {
             name: "Starter Chat & Code (10 USDt/mese)".into(),
             price_micro_usdt: 10 * MICRO_USDT_PER_UNIT,
             billing_period_secs: 30 * 24 * 3600,
-            included_compute_units: 10_000,
-            top_up_micro_usdt_per_1k_cu: 1_200_000, // 1.20 USDt / 1.000 CU extra
+            included_compute_units: 200_000, // $0.05 / 1.000 CU incluse
+            top_up_micro_usdt_per_1k_cu: 60_000, // $0.06 / 1.000 CU extra
             allowed_workloads: WorkloadMask::from_kinds(&[
                 WorkloadKind::InteractiveChat,
                 WorkloadKind::CodingAgent,
@@ -97,6 +98,7 @@ impl SubscriptionPlan {
     }
 
     /// Esempio 2: Piano Heavy Specializzato (niente chat, fino a modelli Cluster/Workstation).
+    /// Calibrazione Opzione 1A (`KZ-021a`): 6.25M CU incluse ($0.04/1k CU), top-up $0.045/1k CU.
     pub fn example_heavy_forge(plan_id: u64, network_id: u64) -> Self {
         Self {
             plan_id,
@@ -104,8 +106,8 @@ impl SubscriptionPlan {
             name: "Heavy Forge Batch & LoRA (250 USDt/mese)".into(),
             price_micro_usdt: 250 * MICRO_USDT_PER_UNIT,
             billing_period_secs: 30 * 24 * 3600,
-            included_compute_units: 400_000,
-            top_up_micro_usdt_per_1k_cu: 700_000, // 0.70 USDt / 1.000 CU extra (sconto volume)
+            included_compute_units: 6_250_000, // $0.04 / 1.000 CU incluse
+            top_up_micro_usdt_per_1k_cu: 45_000, // $0.045 / 1.000 CU extra (sconto volume)
             allowed_workloads: WorkloadMask::from_kinds(&[
                 WorkloadKind::BatchInference,
                 WorkloadKind::LoraTraining,
@@ -298,6 +300,24 @@ mod tests {
     #[test]
     fn consumer_plan_weights_chat_vs_coding_and_supports_top_up() {
         let plan = SubscriptionPlan::example_consumer_starter(1, 1);
+        assert_eq!(plan.price_micro_usdt, 10_000_000);
+        assert_eq!(plan.included_compute_units, 200_000);
+        assert_eq!(plan.top_up_micro_usdt_per_1k_cu, 60_000);
+
+        // Verifica coerenza tariffaria Opzione 1A ($0.05 / 1k CU inclusi):
+        // 1M token = 1_000 unità base (1k tok/unità) * cu_multiplier per classe
+        let included_micro_usdt_per_1k_cu =
+            plan.price_micro_usdt / (plan.included_compute_units / 1_000);
+        assert_eq!(included_micro_usdt_per_1k_cu, 50_000); // $0.05 / 1k CU
+        let cost_per_1m_tokens = |class: ModelClass| -> MicroUsdt {
+            let cu_for_1m = calculate_weighted_cu(1_000, WorkloadKind::InteractiveChat, class);
+            (cu_for_1m * included_micro_usdt_per_1k_cu) / 1_000
+        };
+        assert_eq!(cost_per_1m_tokens(ModelClass::EdgeFast), 50_000); // $0.05 / 1M Class S
+        assert_eq!(cost_per_1m_tokens(ModelClass::LaptopGpu), 200_000); // $0.20 / 1M Class M
+        assert_eq!(cost_per_1m_tokens(ModelClass::Workstation), 600_000); // $0.60 / 1M Class L
+        assert_eq!(cost_per_1m_tokens(ModelClass::ClusterSharded), 1_500_000); // $1.50 / 1M Class XL
+
         let mut sub = UserSubscription::activate(10, "0xAlice", plan, 1_000);
 
         // Chat leggera: 20 unità * peso 1 = 20 CU
@@ -307,25 +327,34 @@ mod tests {
         // Coding agent pesante: 500 unità * peso 5 = 2_500 CU
         let code_cu = sub.consume(WorkloadKind::CodingAgent, 500, 1_200).unwrap();
         assert_eq!(code_cu, 2_500);
-        assert_eq!(sub.remaining_included_cu, 7_480);
+        assert_eq!(sub.remaining_included_cu, 197_480);
 
-        // Prova richiesta più grande dei crediti rimasti -> errore
-        let err = sub.consume(WorkloadKind::CodingAgent, 2_000, 1_300).unwrap_err();
+        // Prova richiesta più grande dei crediti rimasti (40_000 * 5 = 200_000 CU > 197_480 CU) -> errore
+        let err = sub.consume(WorkloadKind::CodingAgent, 40_000, 1_300).unwrap_err();
         assert!(matches!(err, SubscriptionError::InsufficientCredits { .. }));
 
-        // Top-up di 5.000 CU extra -> costa 6.00 USDt (1.20 USDt / 1k CU)
-        let top_up_cost = sub.apply_top_up(5_000).unwrap();
-        assert_eq!(top_up_cost, 6_000_000);
+        // Top-up di 50.000 CU extra -> costa 3.00 USDt ($0.06 / 1k CU)
+        let top_up_cost = sub.apply_top_up(50_000).unwrap();
+        assert_eq!(top_up_cost, 3_000_000);
 
-        // Ora la richiesta da 10.000 CU passa consumando 7.480 inclusi + 2.520 top-up
-        sub.consume(WorkloadKind::CodingAgent, 2_000, 1_400).unwrap();
+        // Ora la richiesta da 200.000 CU passa consumando 197.480 inclusi + 2.520 top-up
+        sub.consume(WorkloadKind::CodingAgent, 40_000, 1_400).unwrap();
         assert_eq!(sub.remaining_included_cu, 0);
-        assert_eq!(sub.remaining_top_up_cu, 2_480);
+        assert_eq!(sub.remaining_top_up_cu, 47_480);
     }
 
     #[test]
     fn heavy_specialized_network_rejects_chat_and_tiny_jobs() {
         let heavy = SubscriptionPlan::example_heavy_forge(2, 2);
+        assert_eq!(heavy.price_micro_usdt, 250_000_000);
+        assert_eq!(heavy.included_compute_units, 6_250_000);
+        assert_eq!(heavy.top_up_micro_usdt_per_1k_cu, 45_000);
+        assert_eq!(
+            heavy.price_micro_usdt / (heavy.included_compute_units / 1_000),
+            40_000 // $0.04 / 1k CU incluse
+        );
+        assert_eq!(heavy.quote_top_up(100_000).unwrap(), 4_500_000); // $4.50 a $0.045 / 1k CU
+
         let mut sub = UserSubscription::activate(11, "0xEnterprise", heavy, 1_000);
 
         // La rete Heavy rifiuta le chat interattive
@@ -350,6 +379,6 @@ mod tests {
         // Accetta un vero job LoRA (500 unità * peso 20 = 10_000 CU)
         let lora_cu = sub.consume(WorkloadKind::LoraTraining, 500, 1_300).unwrap();
         assert_eq!(lora_cu, 10_000);
-        assert_eq!(sub.remaining_included_cu, 390_000);
+        assert_eq!(sub.remaining_included_cu, 6_240_000);
     }
 }

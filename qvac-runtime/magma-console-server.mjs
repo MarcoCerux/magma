@@ -30,6 +30,8 @@ import {
 import {
   checkSurfaceAccess,
   computeAuthoritativeCu,
+  getDefaultStarterCu,
+  getMicroUsdtPerCu,
   loadClientConfig,
   loadDotEnv,
   loadRuntimeAccounts,
@@ -95,6 +97,8 @@ const TOKENS_PER_CU =
   Number(clientConfig.customOverrides?.tokens_per_cu) > 0
     ? Number(clientConfig.customOverrides.tokens_per_cu)
     : 1000;
+const MICRO_USDT_PER_CU = getMicroUsdtPerCu(clientConfig);
+const DEFAULT_STARTER_CU = getDefaultStarterCu(clientConfig);
 const ACCOUNTS = loadRuntimeAccounts(process.env, { wdkEnabled, gaslessEnabled });
 
 const ROLE_ADDRESSES = wdkEnabled
@@ -310,16 +314,16 @@ const CATALOG = [
     id: 'QWEN3_8_FLASH_NEXT_177B_MULTIMODAL_UD_Q4_K_XL_SHARD',
     name: { it: 'Qwen 3.8 Flash-Next 177B MoE (Cluster XL)', en: 'Qwen 3.8 Flash-Next 177B MoE (Cluster XL)' },
     cls: 'ClusterXL',
-    classLabel: 'Class XL • 32x CU',
+    classLabel: 'Class XL • 30x CU',
     vram: 110000,
     vramLabel: '~110 GB VRAM',
-    mult: 32,
+    mult: 30,
     supportsThinking: true,
     family: 'Qwen 3.8',
     vertical: 'cluster-frontier',
     description: {
-      it: 'Modello frontier MoE Class XL multi-GPU (~110 GB VRAM, 32x CU). Bloccato con HTTP 503 Anti-Model-Downgrade su nodi consumer 8 GB.',
-      en: 'Frontier multi-GPU Class XL MoE model (~110 GB VRAM, 32x CU). Blocked with HTTP 503 Anti-Model-Downgrade on 8 GB consumer nodes.',
+      it: 'Modello frontier MoE Class XL multi-GPU (~110 GB VRAM, 30x CU). Bloccato con HTTP 503 Anti-Model-Downgrade su nodi consumer 8 GB.',
+      en: 'Frontier multi-GPU Class XL MoE model (~110 GB VRAM, 30x CU). Blocked with HTTP 503 Anti-Model-Downgrade on 8 GB consumer nodes.',
     },
   },
 ];
@@ -1082,6 +1086,16 @@ const server = http.createServer(async (req, res) => {
       const created = Math.floor(Date.now() / 1000);
       const completionId = `chatcmpl-magma-${Date.now()}`;
 
+      // Resolve dynamic µUSDt/CU rate from active session plan when available, fallback to calibrated MICRO_USDT_PER_CU (50 µUSDt/CU)
+      let activeMicroUsdtPerCu = MICRO_USDT_PER_CU;
+      if (sessionPlanMeta.size > 0) {
+        let lastPlanMeta = null;
+        for (const pm of sessionPlanMeta.values()) lastPlanMeta = pm;
+        if (lastPlanMeta && lastPlanMeta.maxCu > 0 && lastPlanMeta.maxBudgetMicro > 0) {
+          activeMicroUsdtPerCu = Math.max(1, Math.round(lastPlanMeta.maxBudgetMicro / lastPlanMeta.maxCu));
+        }
+      }
+
       p2pPool.incrementWorkerLoad(ROLE_ADDRESSES.worker, 1);
       try {
         const run = completion({
@@ -1107,7 +1121,7 @@ const server = http.createServer(async (req, res) => {
             modelClass: meta?.cls || w.max_class,
             thinkingMode: effectiveThinkingMode,
             cuUsed: preCu,
-            usdtMicroCost: preCu * 1000,
+            usdtMicroCost: preCu * activeMicroUsdtPerCu,
             workerId: w.worker,
             profileName: clientConfig.profileName,
           });
@@ -1173,7 +1187,7 @@ const server = http.createServer(async (req, res) => {
           modelMult: meta?.mult || 1,
           tokensPerCu: TOKENS_PER_CU,
         });
-        const usdtMicroCost = cuUsed * 1000;
+        const usdtMicroCost = cuUsed * activeMicroUsdtPerCu;
         const magmaHeaders = buildMagmaTransparencyHeaders({
           modelId: parsed.model,
           modelClass: meta?.cls || w.max_class,
@@ -1281,6 +1295,8 @@ const server = http.createServer(async (req, res) => {
         operator_plan_studio: planStudioEnabled,
         weighted_fair_routing: fairRoutingEnabled,
         tokens_per_cu: TOKENS_PER_CU,
+        micro_usdt_per_cu: MICRO_USDT_PER_CU,
+        default_starter_cu: DEFAULT_STARTER_CU,
         peers_healthy: peersHealthy,
         explorer_url: EXPLORER_URL,
         role_separated_surfaces: clientConfig.isFeatureEnabled('ff_role_separated_surfaces'),
@@ -1292,6 +1308,8 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, {
         ok: true,
         tokens_per_cu: TOKENS_PER_CU,
+        micro_usdt_per_cu: MICRO_USDT_PER_CU,
+        default_starter_cu: DEFAULT_STARTER_CU,
         operator_plan_studio: planStudioEnabled,
         plans,
       });
@@ -1306,7 +1324,7 @@ const server = http.createServer(async (req, res) => {
         price_usdt,
         billing_days = 30,
         included_cu,
-        topup_price_per_1k_cu = 1.2,
+        topup_price_per_1k_cu = 0.06,
         allowed_workload_mask = 3,
         min_job_cu = 0,
         priority_tier = 1,
@@ -1677,7 +1695,7 @@ const server = http.createServer(async (req, res) => {
             id: planIdNum >= 1 ? planIdNum : 1,
             name: 'Starter',
             price_usdt_micro: fallbackBudget,
-            included_cu: 10000,
+            included_cu: DEFAULT_STARTER_CU,
           };
 
       const w = readGpuPassport();
@@ -1802,12 +1820,12 @@ const server = http.createServer(async (req, res) => {
         transcripts.set(sessionKey, `${prev}U:${prompt}\nA:${content}\n`);
 
         const planMeta = sessionPlanMeta.get(sessionKey) || {
-          maxCu: 10000,
+          maxCu: DEFAULT_STARTER_CU,
           maxBudgetMicro: 10000000,
           planId: 1,
           planName: 'Starter',
         };
-        const sessionMaxCu = Math.max(1, Number(planMeta.maxCu || 10000));
+        const sessionMaxCu = Math.max(1, Number(planMeta.maxCu || DEFAULT_STARTER_CU));
 
         const usage = sessionCuUsage.get(sessionKey) || { consumedCu: 0, totalTokens: 0 };
         usage.consumedCu += cu_cost;
@@ -1850,12 +1868,12 @@ const server = http.createServer(async (req, res) => {
       // Metering CU autoritativo lato server (ignora qualsiasi consumed_cu inviato dal browser)
       const usage = sessionCuUsage.get(sessionKey);
       const planMeta = sessionPlanMeta.get(sessionKey) || {
-        maxCu: 10000,
+        maxCu: DEFAULT_STARTER_CU,
         maxBudgetMicro: 10000000,
         planId: 1,
         planName: 'Starter',
       };
-      const maxCu = Math.max(1, Number(planMeta.maxCu || 10000));
+      const maxCu = Math.max(1, Number(planMeta.maxCu || DEFAULT_STARTER_CU));
       const maxBudgetMicro = Math.max(1, Number(planMeta.maxBudgetMicro || 10000000));
 
       const authoritativeCu = usage ? usage.consumedCu : 0;

@@ -8,7 +8,7 @@
 metadata:
   schema_version: "2.0.0"
   project: "Magma (magma.crypto)"
-  last_updated: "2026-11-30"
+  last_updated: "2026-12-03"
   owner: "Configuration Management Agent"
   git_initialized: true
   git_branch: "main"
@@ -287,6 +287,15 @@ product_versions:
     kaizen_cards:
       - "KZ-020"
     summary: "Weighted Fair Routing (SWRR + Load-Aware + Warm-VRAM 1.5x + Sub-Linear Stake Boost capped at 2.0x) with 1:1 Rust/Node parity"
+    qa_gate: "PASS"
+
+  v0.8.2-pricing-calibration:
+    branch: "main"
+    status: "active-pricing-calibrated"
+    release_date: "2026-12-03"
+    kaizen_cards:
+      - "KZ-021a"
+    summary: "Market Pricing Calibration Quick Win (10 USDt = 200,000 CU @ 1,000 tok/CU = $0.05/$0.20/$0.60/$1.50 per 1M tokens, Class XL 30x parity, dynamic /v1 usdtMicroCost)"
     qa_gate: "PASS"
 
 distribution_artifacts:
@@ -610,7 +619,7 @@ clients:
   internal-staging:
     client_name: "Magma Internal Staging (Local Workstation)"
     environment: "local-dev-staging"
-    deployed_version: "v0.8.1-fair-routing"
+    deployed_version: "v0.8.2-pricing-calibration"
     branch: "main"
     sla_tier: "internal"
     trust_network:
@@ -659,11 +668,13 @@ clients:
       context_size: 4096
       update_channel: "pilot"
       tokens_per_cu: 1000
+      micro_usdt_per_cu: 50
+      default_starter_cu: 200000
 
   sepolia-alpha:
     client_name: "Magma Sepolia Alpha (Public Testnet)"
     environment: "public-testnet-sepolia"
-    deployed_version: "v0.8.1-fair-routing"
+    deployed_version: "v0.8.2-pricing-calibration"
     branch: "main"
     sla_tier: "testnet-alpha"
     trust_network:
@@ -711,11 +722,13 @@ clients:
       context_size: 4096
       update_channel: "pilot"
       tokens_per_cu: 1000
+      micro_usdt_per_cu: 50
+      default_starter_cu: 200000
 
   arbitrum-sepolia-gasless:
     client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.8.1-fair-routing"
+    deployed_version: "v0.8.2-pricing-calibration"
     branch: "main"
     sla_tier: "testnet-l2-gasless"
     trust_network:
@@ -767,6 +780,8 @@ clients:
       context_size: 4096
       update_channel: "pilot"
       tokens_per_cu: 1000
+      micro_usdt_per_cu: 50
+      default_starter_cu: 200000
       gasless_roles:
         - "client"
       gasless_fail_loud: true
@@ -774,7 +789,7 @@ clients:
   arbitrum-sepolia-eoa:
     client_name: "Magma Arbitrum Sepolia EOA (L2 Explicit Tether WDK EOA)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.8.1-fair-routing"
+    deployed_version: "v0.8.2-pricing-calibration"
     branch: "main"
     sla_tier: "testnet-l2-eoa"
     trust_network:
@@ -824,6 +839,8 @@ clients:
       context_size: 4096
       update_channel: "pilot"
       tokens_per_cu: 1000
+      micro_usdt_per_cu: 50
+      default_starter_cu: 200000
       gasless_roles: []
       gasless_fail_loud: true
 

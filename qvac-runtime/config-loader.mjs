@@ -287,6 +287,25 @@ export function loadRuntimeAccounts(env = process.env, { wdkEnabled = false, gas
   };
 }
 
+export const DEFAULT_MICRO_USDT_PER_CU = 50;
+export const DEFAULT_STARTER_CU = 200_000;
+
+/**
+ * Resolves the calibrated micro-USDt per Compute Unit rate (Opzione 1A default: 50 µUSDt/CU = $0.05/1k CU).
+ */
+export function getMicroUsdtPerCu(clientConfig) {
+  const raw = Number(clientConfig?.customOverrides?.micro_usdt_per_cu);
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MICRO_USDT_PER_CU;
+}
+
+/**
+ * Resolves the default Starter Pass CU quota (Opzione 1A default: 200,000 CU for 10 USDt).
+ */
+export function getDefaultStarterCu(clientConfig) {
+  const raw = Number(clientConfig?.customOverrides?.default_starter_cu);
+  return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : DEFAULT_STARTER_CU;
+}
+
 /**
  * Deterministic server-side Compute Unit (CU) metering.
  * Calibrated to 1 CU = `tokensPerCu` weighted token-equivalents (default 1,000).

@@ -64,27 +64,27 @@ contract SetupLocalMagma {
         );
         escrow.setWorkerApproval(netId, ADDR_WORKER, true);
 
-        // Plan #1: Starter Chat & Code (10 USDt / 30 days / 10,000 CU)
+        // Plan #1: Starter Chat & Code (10 USDt / 30 days / 200,000 CU, $0.06 / 1k CU top-up)
         escrow.createSubscriptionPlan(
             netId,
             "Starter Chat & Code (10 USDt/mese)",
             10 * USDT,
             30 days,
-            10_000,
-            1_200_000,
+            200_000,
+            60_000,
             3, // InteractiveChat (1) | CodingAgent (2)
             1,
             1
         );
 
-        // Plan #2: Heavy Forge Batch & LoRA (250 USDt / 30 days / 400,000 CU, NO chat)
+        // Plan #2: Heavy Forge Batch & LoRA (250 USDt / 30 days / 6,250,000 CU, $0.045 / 1k CU top-up, NO chat)
         escrow.createSubscriptionPlan(
             netId,
             "Heavy Forge Batch & LoRA (250 USDt/mese)",
             250 * USDT,
             30 days,
-            400_000,
-            700_000,
+            6_250_000,
+            45_000,
             28, // BatchInference (4) | LoraTraining (8) | Multimodal (16)
             5_000,
             3

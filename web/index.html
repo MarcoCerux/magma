@@ -300,7 +300,7 @@
           <button id="langEn" class="sub-pill" onclick="setLanguage('en')">🇬🇧 EN</button>
         </div>
         <span class="pill" id="topGpuPill">GPU: ...</span>
-        <span class="pill magma" id="topCuPill">CU: 10,000 / 10,000</span>
+        <span class="pill magma" id="topCuPill">CU: 200,000 / 200,000</span>
       </div>
     </header>
 
@@ -358,7 +358,7 @@
           <div class="side-body">
             <div class="stat-box">
               <div class="stat-label" id="quotaLabel" data-i18n="quota_label">Quota Abbonamento (Starter 10 mUSDt)</div>
-              <div class="stat-value teal" id="cuValue">10,000 CU</div>
+              <div class="stat-value teal" id="cuValue">200,000 CU</div>
               <div class="bar-track"><div id="cuBar" class="bar-fill" style="width:100%"></div></div>
               <div class="stat-sub" id="cuSub">0 CU • 0 QVAC</div>
             </div>
@@ -572,11 +572,11 @@
             </div>
             <div class="plan-field">
               <label for="planCuInput" data-i18n="plan_lbl_cu">CU Incluse</label>
-              <input id="planCuInput" type="number" min="1" step="500" value="10000" oninput="updatePlanPreview()" />
+              <input id="planCuInput" type="number" min="1" step="10000" value="200000" oninput="updatePlanPreview()" />
             </div>
             <div class="plan-field">
               <label for="planTopUpInput" data-i18n="plan_lbl_topup">Top-Up USDt / 1k CU</label>
-              <input id="planTopUpInput" type="number" min="0" step="0.1" value="1.20" oninput="updatePlanPreview()" />
+              <input id="planTopUpInput" type="number" min="0" step="0.01" value="0.06" oninput="updatePlanPreview()" />
             </div>
             <div class="plan-field">
               <label for="planMinCuInput" data-i18n="plan_lbl_mincu">Min CU / Job</label>
@@ -745,10 +745,11 @@
     let thinkingEnabled = false;
     let plansCatalog = [];
     let selectedPlanId = 1;
-    let planMaxCu = 10000;
+    let defaultStarterCu = 200000;
+    let planMaxCu = 200000;
     let planPriceMicro = 10000000;
     let currentTokensPerCu = 1000;
-    let remainingCu = 10000;
+    let remainingCu = 200000;
     let consumedCu = 0;
     let totalTokens = 0;
     let initialBalances = null;
@@ -1085,7 +1086,7 @@
       const btnBuy = document.getElementById('btnBuyPass');
       const quotaLbl = document.getElementById('quotaLabel');
       if (plan) {
-        planMaxCu = Math.max(1, Number(plan.included_cu || 10000));
+        planMaxCu = Math.max(1, Number(plan.included_cu || defaultStarterCu));
         planPriceMicro = Math.max(1, Number(plan.price_usdt_micro || 10000000));
         if (!activeTaskId) {
           remainingCu = planMaxCu;
@@ -1202,11 +1203,14 @@
         bar.textContent = t('plan_preview_invalid');
         return;
       }
-      const costPer1k = ((price / cu) * 1000).toFixed(4);
+      const costPer1kNum = (price / cu) * 1000;
+      const costPer1k = costPer1kNum.toFixed(4);
+      const classMPer1m = (costPer1kNum * 4).toFixed(2);
       const cuPerAvgClassMChat = Math.max(1, Math.ceil((500 * 4) / tokPerCu));
       const approxChats = Math.floor(cu / cuPerAvgClassMChat);
       bar.textContent = tf('plan_preview_fmt', {
         costPer1k,
+        classMPer1m,
         approxChats: approxChats.toLocaleString(loc),
         tokensPerCu: tokPerCu.toLocaleString(loc),
       });
@@ -1306,6 +1310,9 @@
         if (Number(data.tokens_per_cu) > 0) {
           currentTokensPerCu = Number(data.tokens_per_cu);
         }
+        if (Number(data.default_starter_cu) > 0) {
+          defaultStarterCu = Math.round(Number(data.default_starter_cu));
+        }
         renderPlanSelect();
         renderOperatorPlans();
         updatePlanPreview();
@@ -1400,7 +1407,7 @@
 
     function updateCuUi() {
       const loc = currentLang === 'it' ? 'it-IT' : 'en-US';
-      const maxCu = Math.max(1, Number(planMaxCu || 10000));
+      const maxCu = Math.max(1, Number(planMaxCu || defaultStarterCu));
       const pct = Math.max(0, Math.min(100, (remainingCu / maxCu) * 100));
       document.getElementById('cuValue').textContent = remainingCu.toLocaleString(loc) + ' CU';
       document.getElementById('topCuPill').textContent = `CU: ${remainingCu.toLocaleString(loc)} / ${maxCu.toLocaleString(loc)}`;
@@ -1476,7 +1483,7 @@
 
         activeTaskId = openData.task_id;
         activeModelMultiplier = modelMeta ? modelMeta.mult : 1;
-        planMaxCu = Math.max(1, Number(openData.included_cu || planMaxCu || 10000));
+        planMaxCu = Math.max(1, Number(openData.included_cu || planMaxCu || defaultStarterCu));
         planPriceMicro = Math.max(1, Number(openData.price_usdt_micro || planPriceMicro || 10000000));
         remainingCu = planMaxCu;
         consumedCu = 0;
@@ -1644,12 +1651,15 @@
         logTx(`settleProRata(${fmtUsdt(closeData.pro_rata_micro_usdt)})`, closeData.tx_settle);
         await apiFetch('/claim-all', { method: 'POST' });
 
+        const loc = currentLang === 'it' ? 'it-IT' : 'en-US';
         const workerCredit = Math.floor((closeData.pro_rata_micro_usdt * 8000) / 10000);
         const maxBudgetMicro = Number(closeData.max_budget_micro || planPriceMicro || 10000000);
+        const maxCuVal = Number(closeData.max_cu || planMaxCu || defaultStarterCu);
         const keptInPool = Math.max(0, maxBudgetMicro - closeData.pro_rata_micro_usdt);
         appendMsg('system', tf('msg_settled_summary', {
           id: activeTaskId,
-          cu: closeData.consumed_cu,
+          cu: Number(closeData.consumed_cu || 0).toLocaleString(loc),
+          maxCu: maxCuVal.toLocaleString(loc),
           proRata: fmtUsdt(closeData.pro_rata_micro_usdt),
           workerCredit: fmtUsdt(workerCredit),
           kept: fmtUsdt(keptInPool)
