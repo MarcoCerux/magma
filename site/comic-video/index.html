@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
-  <title>MAGMA — Motion-Comic Explainer (Ember &amp; Flux)</title>
+  <title>MAGMA — Animated Motion-Comic Explainer (Ember &amp; Flux)</title>
   <link rel="icon" type="image/svg+xml" href="../assets/logo.svg" />
   <style>
     :root {
@@ -42,7 +42,7 @@
 
     .wrap {
       width: 100%;
-      max-width: 1120px;
+      max-width: 1140px;
     }
 
     .topbar {
@@ -123,7 +123,7 @@
       background: var(--surface-2);
       color: var(--text);
       font-weight: 650;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       cursor: pointer;
       text-decoration: none;
       transition: all 0.15s ease;
@@ -170,11 +170,54 @@
       cursor: pointer;
     }
 
+    .cast-bar {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .cast-card {
+      background: rgba(17, 22, 34, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 15px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .cast-card.ember { border-color: rgba(255, 87, 34, 0.4); }
+    .cast-card.flux { border-color: rgba(0, 196, 167, 0.4); }
+
+    .cast-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .cast-card.ember .cast-dot { background: #FF5722; box-shadow: 0 0 12px rgba(255, 87, 34, 0.7); }
+    .cast-card.flux .cast-dot { background: #00C4A7; box-shadow: 0 0 12px rgba(0, 196, 167, 0.7); }
+
+    .cast-title {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+
+    .cast-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
     .scene-strip {
       display: grid;
       grid-template-columns: repeat(8, minmax(0, 1fr));
       gap: 8px;
-      margin-top: 16px;
+      margin-top: 14px;
     }
 
     .scene-thumb {
@@ -224,10 +267,9 @@
       flex-wrap: wrap;
     }
 
-    .status-bar strong { color: var(--teal-soft); font-family: var(--font-mono); }
-
     @media (max-width: 820px) {
       .scene-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .cast-bar { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -237,7 +279,7 @@
       <a class="brand" href="../index.html">
         <img src="../assets/logo.svg" alt="MAGMA logo" />
         <span>MAGMA</span>
-        <span class="badge">Motion-Comic Explainer • Ember &amp; Flux</span>
+        <span class="badge">Animated Motion-Comic • Ember &amp; Flux</span>
       </a>
       <div class="ctrl-group">
         <a class="btn" href="../index.html">← Back to Landing</a>
@@ -257,6 +299,7 @@
           <button type="button" class="btn btn-primary" id="btnPlay">▶ Play Explainer</button>
           <button type="button" class="btn" id="btnRestart">↺ Restart</button>
           <button type="button" class="btn btn-active" id="btnMute">🔊 Studio Voice: ON</button>
+          <button type="button" class="btn btn-active" id="btnQuips">💬 Comic Quips: ON</button>
           <span class="time-pill" id="timeLabel">00.0s / 80.4s</span>
         </div>
 
@@ -266,11 +309,28 @@
       </div>
     </div>
 
+    <div class="cast-bar">
+      <div class="cast-card ember">
+        <span class="cast-dot" aria-hidden="true"></span>
+        <div>
+          <div class="cast-title">EMBER — The Grumpy-Protective GPU Bouncer</div>
+          <div class="cast-desc">Zero tolerance for hype coins, cooked laptops, or silent downgrades. Hits cheats with HTTP 503 first, asks questions later.</div>
+        </div>
+      </div>
+      <div class="cast-card flux">
+        <span class="cast-dot" aria-hidden="true"></span>
+        <div>
+          <div class="cast-title">FLUX — The Hyper-Curious 8 GB P2P Hacker</div>
+          <div class="cast-desc">Always hyped to wire everyday laptops, open models, and AI agents into the mesh — teases Ember, spots fakes with teal goggles.</div>
+        </div>
+      </div>
+    </div>
+
     <div class="scene-strip" id="sceneStrip" aria-label="Jump to comic scene"></div>
 
     <div class="status-bar">
-      <span id="statusText">Studio English narration synced per scene (8/8). Click <strong>▶ Play Explainer</strong> to watch, or <strong>⬇ Export 1080p Video + Audio (.webm)</strong> to download the finished HD video.</span>
-      <span id="audioStatus">Voice: ElevenLabs Studio EN (8 synced clips)</span>
+      <span id="statusText">Animated VFX + Ember &amp; Flux buddy-comedy speech bubbles + ElevenLabs studio voice ready. Click Play or Export 1080p!</span>
+      <span id="audioStatus">Audio: 8 synced ElevenLabs EN studio clips</span>
     </div>
   </div>
 
@@ -288,7 +348,12 @@
           end: 7.48,
           tag: '01 / 08  •  THE BROKEN CHOICE',
           caption: 'Today, running AI means choosing between closed cloud lock-in… or networks built on speculative hype tokens.',
-          zoomFrom: 1.02, zoomTo: 1.09, panXFrom: -12, panXTo: 14, panYFrom: 0, panYTo: -8
+          zoomFrom: 1.02, zoomTo: 1.09, panXFrom: -14, panXTo: 14, panYFrom: 0, panYTo: -6,
+          vfx: 'deflate',
+          quips: [
+            { who: 'flux', text: 'Wait… why is the cloud chained up?!', at: 0.8, until: 4.1, x: 1030, y: 120, tx: 1175, ty: 345 },
+            { who: 'ember', text: 'Ugh. Not another deflating hype coin.', at: 3.4, until: 7.2, x: 520, y: 135, tx: 745, ty: 385 }
+          ]
         },
         {
           id: 2,
@@ -299,7 +364,13 @@
           end: 18.22,
           tag: '02 / 08  •  STRENGTH IN UNITY',
           caption: 'Meet MAGMA — an Apache-2.0 open-source layer uniting everyday PCs, laptops, and workstations into verifiable local AI networks.',
-          zoomFrom: 1.08, zoomTo: 1.01, panXFrom: 0, panXTo: 0, panYFrom: 10, panYTo: -10
+          zoomFrom: 1.09, zoomTo: 1.01, panXFrom: 0, panXTo: 0, panYFrom: 14, panYTo: -8,
+          vfx: 'fistbump',
+          shakeAt: 0.9,
+          quips: [
+            { who: 'flux', text: 'BOOOOM! Every laptop in the mesh!', at: 1.2, until: 5.6, x: 1170, y: 550, tx: 1135, ty: 675 },
+            { who: 'ember', text: 'Heh… alright, THAT actually scales.', at: 5.0, until: 10.2, x: 350, y: 545, tx: 750, ty: 685 }
+          ]
         },
         {
           id: 3,
@@ -310,7 +381,12 @@
           end: 26.72,
           tag: '03 / 08  •  EVEN 8 GB LAPTOPS MATTER',
           caption: 'Even an 8-gigabyte laptop matters. It powers a Try Free tier on Tether QVAC — kept cool and safe with thermal guardrails.',
-          zoomFrom: 1.02, zoomTo: 1.10, panXFrom: 16, panXTo: -16, panYFrom: -4, panYTo: 6
+          zoomFrom: 1.02, zoomTo: 1.10, panXFrom: 16, panXTo: -14, panYFrom: -4, panYTo: 6,
+          vfx: 'chill',
+          quips: [
+            { who: 'flux', text: 'Running MedPsy FREE on my 8 GB laptop!', at: 0.7, until: 4.5, x: 560, y: 95, tx: 880, ty: 270 },
+            { who: 'ember', text: '74°C max. Nobody cooks a GPU on my watch.', at: 3.9, until: 8.2, x: 1210, y: 100, tx: 1520, ty: 260 }
+          ]
         },
         {
           id: 4,
@@ -321,7 +397,13 @@
           end: 39.08,
           tag: '04 / 08  •  HARD ANTI-MODEL-DOWNGRADE',
           caption: 'Need a heavy 31B or 177B model? MAGMA blocks silent swaps: if no verified GPU matches, it returns HTTP 503 and charges zero.',
-          zoomFrom: 1.01, zoomTo: 1.11, panXFrom: -18, panXTo: 18, panYFrom: 4, panYTo: -6
+          zoomFrom: 1.01, zoomTo: 1.11, panXFrom: -16, panXTo: 16, panYFrom: 4, panYTo: -6,
+          vfx: 'shield503',
+          shakeAt: 1.1,
+          quips: [
+            { who: 'ember', text: 'HTTP 503!! NO SILENT SWAPS!!', at: 1.0, until: 6.4, x: 890, y: 85, tx: 1205, ty: 245 },
+            { who: 'flux', text: 'Busted! Goggles caught your fake 4B box!', at: 5.5, until: 11.8, x: 1290, y: 195, tx: 1620, ty: 385 }
+          ]
         },
         {
           id: 5,
@@ -332,7 +414,12 @@
           end: 50.74,
           tag: '05 / 08  •  ZERO TOKENS • 100% USDt',
           caption: 'Zero speculative tokens. Pro passes settle directly in real USDt via Tether WDK — paying Pro GPUs and funding the 8 GB Free Pool.',
-          zoomFrom: 1.07, zoomTo: 1.01, panXFrom: -10, panXTo: 12, panYFrom: -8, panYTo: 6
+          zoomFrom: 1.07, zoomTo: 1.01, panXFrom: -10, panXTo: 12, panYFrom: -8, panYTo: 6,
+          vfx: 'usdt',
+          quips: [
+            { who: 'ember', text: 'Real USDt cashflow. Zero fluff.', at: 1.0, until: 6.0, x: 1260, y: 105, tx: 1350, ty: 265 },
+            { who: 'flux', text: 'Wait — my 8 GB laptops get paid too?!', at: 5.4, until: 11.2, x: 250, y: 175, tx: 540, ty: 350 }
+          ]
         },
         {
           id: 6,
@@ -343,7 +430,13 @@
           end: 59.89,
           tag: '06 / 08  •  PLUG-AND-PLAY AI AGENTS',
           caption: 'Plug in Aider, Cline, LangGraph, or Google Antigravity in seconds via standard OpenAI /v1 or native MCP.',
-          zoomFrom: 1.02, zoomTo: 1.10, panXFrom: -14, panXTo: 18, panYFrom: 6, panYTo: -6
+          zoomFrom: 1.02, zoomTo: 1.10, panXFrom: -14, panXTo: 18, panYFrom: 6, panYTo: -6,
+          vfx: 'sparks',
+          shakeAt: 1.4,
+          quips: [
+            { who: 'ember', text: 'Plug it in. Stand back.', at: 0.7, until: 4.4, x: 105, y: 145, tx: 315, ty: 315 },
+            { who: 'flux', text: 'Aider, Cline, Antigravity — ALL ONLINE!', at: 3.8, until: 8.8, x: 540, y: 95, tx: 750, ty: 255 }
+          ]
         },
         {
           id: 7,
@@ -354,7 +447,12 @@
           end: 70.71,
           tag: '07 / 08  •  VERIFIED CODE, ZERO VAPORWARE',
           caption: 'Built in pure-std Rust and audit-ready Solidity — 46/46 Rust tests, 20/20 Foundry, already live on Arbitrum Sepolia.',
-          zoomFrom: 1.08, zoomTo: 1.02, panXFrom: 10, panXTo: -10, panYFrom: -4, panYTo: 4
+          zoomFrom: 1.08, zoomTo: 1.02, panXFrom: 10, panXTo: -10, panYFrom: -4, panYTo: 4,
+          vfx: 'holoscan',
+          quips: [
+            { who: 'ember', text: 'Pure-std Rust. Zero unsafe. Try breaking it.', at: 1.0, until: 5.8, x: 75, y: 120, tx: 310, ty: 310 },
+            { who: 'flux', text: '512 Foundry fuzz runs green?! Let’s ship!', at: 5.2, until: 10.4, x: 1255, y: 130, tx: 1600, ty: 345 }
+          ]
         },
         {
           id: 8,
@@ -366,7 +464,12 @@
           tag: '08 / 08  •  APACHE-2.0 OPEN INFRASTRUCTURE',
           caption: 'No VC, no founder coin — built for fun as open infrastructure. Bring your code or plug in your PC, and let’s build MAGMA together.',
           cta: 'github.com/MarcoCerux/magma  •  marcocerux.github.io/magma',
-          zoomFrom: 1.01, zoomTo: 1.07, panXFrom: 0, panXTo: 0, panYFrom: 6, panYTo: -6
+          zoomFrom: 1.01, zoomTo: 1.07, panXFrom: 0, panXTo: 0, panYFrom: 6, panYTo: -6,
+          vfx: 'finale',
+          quips: [
+            { who: 'ember', text: 'Bring code. Or bring GPUs. Respect.', at: 0.9, until: 5.2, x: 85, y: 165, tx: 380, ty: 365 },
+            { who: 'flux', text: 'Come say hi in GitHub Discussions!', at: 4.4, until: 9.3, x: 1265, y: 165, tx: 1525, ty: 350 }
+          ]
         }
       ];
 
@@ -378,6 +481,7 @@
       var btnPlay = document.getElementById('btnPlay');
       var btnRestart = document.getElementById('btnRestart');
       var btnMute = document.getElementById('btnMute');
+      var btnQuips = document.getElementById('btnQuips');
       var btnExport = document.getElementById('btnExport');
       var timeLabel = document.getElementById('timeLabel');
       var statusText = document.getElementById('statusText');
@@ -389,6 +493,7 @@
       var isPlaying = false;
       var isExporting = false;
       var isMuted = false;
+      var showQuips = true;
       var activeAudioIdx = -1;
       var currentTime = 0;
       var lastTick = 0;
@@ -438,12 +543,36 @@
         return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
       }
 
-      function drawPanel(img, sc, progress, alpha) {
+      function springPop(t) {
+        if (t <= 0) return 0;
+        if (t >= 1) return 1;
+        return 1 + Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * ((2 * Math.PI) / 3)) * 0.5;
+      }
+
+      function quadPoint(p0, p1, p2, u) {
+        var inv = 1 - u;
+        return {
+          x: inv * inv * p0.x + 2 * inv * u * p1.x + u * u * p2.x,
+          y: inv * inv * p0.y + 2 * inv * u * p1.y + u * u * p2.y
+        };
+      }
+
+      function drawRoundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawPanel(img, sc, progress, alpha, shakeX, shakeY) {
         if (!img || !img.complete || img.naturalWidth === 0) return;
         var p = easeInOut(Math.max(0, Math.min(1, progress)));
         var zoom = sc.zoomFrom + (sc.zoomTo - sc.zoomFrom) * p;
-        var panX = sc.panXFrom + (sc.panXTo - sc.panXFrom) * p;
-        var panY = sc.panYFrom + (sc.panYTo - sc.panYFrom) * p;
+        var panX = sc.panXFrom + (sc.panXTo - sc.panXFrom) * p + shakeX;
+        var panY = sc.panYFrom + (sc.panYTo - sc.panYFrom) * p + shakeY;
 
         var cw = canvas.width;
         var ch = canvas.height;
@@ -456,6 +585,182 @@
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.drawImage(img, dx, dy, drawW, drawH);
+        ctx.restore();
+      }
+
+      function drawGlowDot(x, y, r, color, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, '#FFFFFF');
+        g.addColorStop(0.35, color);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawSceneVFX(sc, localT, globalT) {
+        ctx.save();
+
+        if (sc.vfx === 'deflate') {
+          // Animated air puffs sputtering from the deflating hype coin balloon
+          for (var i = 0; i < 6; i++) {
+            var u = (localT * 0.9 + i / 6) % 1;
+            var px = 1480 - u * 150 + Math.sin(u * 8 + i) * 14;
+            var py = 415 + u * 150;
+            ctx.globalAlpha = (1 - u) * 0.55;
+            ctx.fillStyle = '#E2E8F0';
+            ctx.beginPath();
+            ctx.arc(px, py, 10 + u * 26, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Subtle flame embers rising from Ember's head
+          for (var e1 = 0; e1 < 8; e1++) {
+            var eu1 = (globalT * 0.6 + e1 * 0.17) % 1;
+            drawGlowDot(715 + Math.sin(e1 * 2.4 + globalT * 3) * 55, 360 - eu1 * 130, 8 * (1 - eu1) + 2, '#FF7A2F', (1 - eu1) * 0.75);
+          }
+        } else if (sc.vfx === 'fistbump') {
+          // Energy pulse at the Ember + Flux fist-bump + particles streaming up into the MAGMA M logo
+          var pulse = 0.5 + 0.5 * Math.sin(globalT * 6.5);
+          drawGlowDot(965, 765, 95 + pulse * 45, '#FF9100', 0.45 + pulse * 0.25);
+
+          // Expanding unity ring from fist-bump
+          for (var r = 0; r < 2; r++) {
+            var ru = (localT * 0.55 + r * 0.5) % 1;
+            ctx.globalAlpha = (1 - ru) * 0.55;
+            ctx.strokeStyle = r === 0 ? '#2EE5CA' : '#FF8A50';
+            ctx.lineWidth = 4 * (1 - ru) + 1;
+            ctx.beginPath();
+            ctx.arc(965, 765, 28 + ru * 240, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Flowing light orbs shooting up left & right streams into the MAGMA emblem
+          for (var k = 0; k < 14; k++) {
+            var ku = (globalT * 0.42 + k / 14) % 1;
+            var side = k % 2 === 0 ? -1 : 1;
+            var pt = quadPoint(
+              { x: 965, y: 760 },
+              { x: 965 + side * (260 + (k % 3) * 190), y: 420 - (k % 3) * 70 },
+              { x: 960, y: 215 },
+              ku
+            );
+            drawGlowDot(pt.x, pt.y, 13, k % 2 === 0 ? '#2EE5CA' : '#FF7A2F', Math.sin(ku * Math.PI) * 0.95);
+          }
+        } else if (sc.vfx === 'chill') {
+          // Cool teal snowflakes & frost sparkles drifting around the 74°C thermometer
+          for (var s = 0; s < 14; s++) {
+            var su = (globalT * 0.35 + s * 0.13) % 1;
+            var sx = 1140 + Math.sin(s * 1.9 + globalT * 2.2) * 130;
+            var sy = 620 - su * 280;
+            ctx.globalAlpha = Math.sin(su * Math.PI) * 0.85;
+            ctx.strokeStyle = '#67E8F9';
+            ctx.lineWidth = 2.5;
+            var sr = 7 + (s % 3) * 3;
+            ctx.beginPath();
+            ctx.moveTo(sx - sr, sy); ctx.lineTo(sx + sr, sy);
+            ctx.moveTo(sx, sy - sr); ctx.lineTo(sx, sy + sr);
+            ctx.stroke();
+          }
+          // Gentle pulse on holographic Try Free icons
+          var glow = 0.5 + 0.5 * Math.sin(globalT * 4.5);
+          drawGlowDot(390, 260, 120 + glow * 25, '#00C4A7', 0.16 + glow * 0.12);
+        } else if (sc.vfx === 'shield503') {
+          // Crimson shockwave rings bursting from Ember's HTTP 503 shield
+          for (var w = 0; w < 3; w++) {
+            var wu = (localT * 0.85 + w / 3) % 1;
+            ctx.globalAlpha = (1 - wu) * 0.65;
+            ctx.strokeStyle = '#F43F5E';
+            ctx.lineWidth = 6 * (1 - wu) + 1.5;
+            ctx.beginPath();
+            ctx.arc(915, 495, 70 + wu * 340, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          // Animated pulsing teal laser scan from Flux's cyber-goggles to the fake 4B box
+          var beamAlpha = 0.55 + 0.45 * Math.sin(globalT * 18);
+          ctx.save();
+          ctx.globalAlpha = beamAlpha * 0.5;
+          ctx.strokeStyle = '#2EE5CA';
+          ctx.lineWidth = 18;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(1605, 485);
+          ctx.lineTo(725, 815);
+          ctx.stroke();
+          ctx.globalAlpha = beamAlpha;
+          ctx.strokeStyle = '#E0F2FE';
+          ctx.lineWidth = 4;
+          ctx.stroke();
+          ctx.restore();
+          drawGlowDot(725, 815, 42 + beamAlpha * 24, '#2EE5CA', 0.75);
+        } else if (sc.vfx === 'usdt') {
+          // Glowing USDt orbs flowing down left into FREE POOL laptops and right into PRO GPU tower
+          for (var u1 = 0; u1 < 10; u1++) {
+            var tL = (globalT * 0.5 + u1 / 10) % 1;
+            var ptL = quadPoint({ x: 920, y: 390 }, { x: 760, y: 610 }, { x: 245, y: 745 }, tL);
+            drawGlowDot(ptL.x, ptL.y, 15, '#2EE5CA', Math.sin(tL * Math.PI) * 0.95);
+          }
+          for (var u2 = 0; u2 < 10; u2++) {
+            var tR = (globalT * 0.5 + u2 / 10) % 1;
+            var ptR = quadPoint({ x: 1015, y: 390 }, { x: 1180, y: 745 }, { x: 1690, y: 660 }, tR);
+            drawGlowDot(ptR.x, ptR.y, 16, '#00E5C3', Math.sin(tR * Math.PI) * 0.95);
+          }
+          // Shimmer on central USDt crystal
+          var cp = 0.5 + 0.5 * Math.sin(globalT * 5);
+          drawGlowDot(965, 295, 110 + cp * 30, '#2EE5CA', 0.22 + cp * 0.14);
+        } else if (sc.vfx === 'sparks') {
+          // Electric sparks snapping from the /v1 • MCP plug socket + rising </> symbols
+          for (var sp = 0; sp < 10; sp++) {
+            var spu = (globalT * 1.4 + sp * 0.19) % 1;
+            var ang = -Math.PI * 0.15 - (sp / 10) * Math.PI * 0.7;
+            var dist = 35 + spu * 180;
+            var xSp = 1405 + Math.cos(ang) * dist;
+            var ySp = 615 + Math.sin(ang) * dist;
+            drawGlowDot(xSp, ySp, 11 * (1 - spu) + 3, sp % 2 === 0 ? '#FF8A50' : '#2EE5CA', (1 - spu) * 0.9);
+          }
+          ctx.font = '800 32px "JetBrains Mono", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          for (var cb = 0; cb < 4; cb++) {
+            var cbu = (globalT * 0.45 + cb * 0.25) % 1;
+            ctx.globalAlpha = Math.sin(cbu * Math.PI) * 0.85;
+            ctx.fillStyle = cb % 2 === 0 ? '#2EE5CA' : '#FF8A50';
+            ctx.fillText('</>', 1210 + cb * 165, 420 - cbu * 160);
+          }
+        } else if (sc.vfx === 'holoscan') {
+          // Sleek translucent holographic light sweep gliding across the verified badges panel
+          var sweep = ((globalT * 0.42) % 1.35) - 0.15;
+          var sx1 = 530 + sweep * 860;
+          ctx.save();
+          ctx.beginPath();
+          drawRoundRect(532, 162, 856, 626, 26);
+          ctx.clip();
+          var sg = ctx.createLinearGradient(sx1 - 90, 160, sx1 + 90, 780);
+          sg.addColorStop(0, 'rgba(46, 229, 202, 0)');
+          sg.addColorStop(0.5, 'rgba(46, 229, 202, 0.22)');
+          sg.addColorStop(1, 'rgba(46, 229, 202, 0)');
+          ctx.fillStyle = sg;
+          ctx.fillRect(530, 160, 860, 630);
+          ctx.restore();
+          // Pulsing ember glow on the 3 checkmarks
+          var cPulse = 0.5 + 0.5 * Math.sin(globalT * 5.2);
+          drawGlowDot(715, 295, 52 + cPulse * 14, '#FF7A2F', 0.22 + cPulse * 0.16);
+          drawGlowDot(715, 465, 52 + cPulse * 14, '#FF7A2F', 0.22 + cPulse * 0.16);
+          drawGlowDot(715, 640, 52 + cPulse * 14, '#FF7A2F', 0.22 + cPulse * 0.16);
+        } else if (sc.vfx === 'finale') {
+          // Warm rising Ember & Teal celebratory embers across the aurora sky
+          for (var f = 0; f < 22; f++) {
+            var fu = (globalT * 0.22 + f * 0.11) % 1;
+            var fx = 120 + ((f * 97) % 1680) + Math.sin(globalT * 1.8 + f) * 28;
+            var fy = 860 - fu * 780;
+            drawGlowDot(fx, fy, 9 + (f % 3) * 4, f % 2 === 0 ? '#FF7A2F' : '#2EE5CA', Math.sin(fu * Math.PI) * 0.72);
+          }
+          var lp = 0.5 + 0.5 * Math.sin(globalT * 3.8);
+          drawGlowDot(960, 310, 190 + lp * 35, '#FF8A50', 0.14 + lp * 0.08);
+        }
+
         ctx.restore();
       }
 
@@ -476,21 +781,91 @@
         return lines;
       }
 
-      function drawRoundRect(x, y, w, h, r) {
+      function drawComicQuip(q, localT, globalT) {
+        if (!showQuips) return;
+        if (localT < q.at || localT > q.until) return;
+
+        var enterT = Math.min(1, (localT - q.at) / 0.42);
+        var exitT = Math.min(1, (q.until - localT) / 0.25);
+        var scale = springPop(enterT) * Math.min(1, exitT);
+        var bobY = Math.sin(globalT * 4.2 + (q.who === 'ember' ? 0 : 2.1)) * 4;
+
+        var isEmber = q.who === 'ember';
+        var accent = isEmber ? '#FF6B2C' : '#2EE5CA';
+        var label = isEmber ? 'EMBER' : 'FLUX';
+
+        ctx.save();
+        ctx.font = '750 26px system-ui, -apple-system, "Segoe UI", Inter, sans-serif';
+        var qLines = wrapLines(q.text, 430);
+        var maxLineW = 0;
+        for (var i = 0; i < qLines.length; i++) {
+          var mw = ctx.measureText(qLines[i]).width;
+          if (mw > maxLineW) maxLineW = mw;
+        }
+        var boxW = Math.max(250, maxLineW + 52);
+        var boxH = 44 + qLines.length * 34 + 18;
+        var bx = Math.max(28, Math.min(canvas.width - boxW - 28, q.x));
+        var by = Math.max(96, q.y + bobY);
+
+        var cx = bx + boxW / 2;
+        var cy = by + boxH / 2;
+
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+        ctx.translate(-cx, -cy);
+        ctx.globalAlpha = Math.min(1, exitT * 1.4);
+
+        // Comic pointer tail toward character
+        var tailBaseX = Math.max(bx + 36, Math.min(bx + boxW - 36, q.tx));
+        var tailBaseY = by + boxH - 4;
         ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
+        ctx.moveTo(tailBaseX - 18, tailBaseY);
+        ctx.lineTo(q.tx, Math.min(q.ty, by + boxH + 78));
+        ctx.lineTo(tailBaseX + 18, tailBaseY);
         ctx.closePath();
+        ctx.fillStyle = 'rgba(11, 16, 28, 0.94)';
+        ctx.fill();
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // Main comic speech bubble
+        ctx.shadowColor = isEmber ? 'rgba(255, 87, 34, 0.35)' : 'rgba(0, 196, 167, 0.35)';
+        ctx.shadowBlur = 22;
+        drawRoundRect(bx, by, boxW, boxH, 20);
+        ctx.fillStyle = 'rgba(11, 16, 28, 0.94)';
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // Speaker character tag pill
+        ctx.font = '800 16px "JetBrains Mono", ui-monospace, monospace';
+        var tagW = ctx.measureText(label).width + 22;
+        drawRoundRect(bx + 20, by - 14, tagW, 26, 13);
+        ctx.fillStyle = accent;
+        ctx.fill();
+        ctx.fillStyle = '#090C12';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx + 31, by - 1);
+
+        // Quip text
+        ctx.font = '750 26px system-ui, -apple-system, "Segoe UI", Inter, sans-serif';
+        ctx.fillStyle = '#F8FAFC';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        for (var j = 0; j < qLines.length; j++) {
+          ctx.fillText(qLines[j], bx + 26, by + 36 + j * 34);
+        }
+
+        ctx.restore();
       }
 
       function stopAllSceneAudio() {
         for (var i = 0; i < sceneAudios.length; i++) {
-          try {
-            sceneAudios[i].pause();
-          } catch (e) {}
+          try { sceneAudios[i].pause(); } catch (e) {}
         }
         activeAudioIdx = -1;
       }
@@ -525,29 +900,48 @@
         var localT = Math.max(0, t - sc.start);
         var progress = Math.min(1, localT / sceneDur);
 
+        // Comic impact micro-shake on action scenes
+        var shakeX = 0;
+        var shakeY = 0;
+        if (typeof sc.shakeAt === 'number' && localT >= sc.shakeAt && localT < sc.shakeAt + 0.45) {
+          var decay = 1 - (localT - sc.shakeAt) / 0.45;
+          shakeX = Math.sin(localT * 95) * 14 * decay;
+          shakeY = Math.cos(localT * 82) * 10 * decay;
+        }
+
         if (idx > 0 && localT < FADE_DUR) {
           var prev = SCENES[idx - 1];
           var fadeRatio = localT / FADE_DUR;
-          drawPanel(images[idx - 1], prev, 1, 1);
-          drawPanel(images[idx], sc, progress, fadeRatio);
+          drawPanel(images[idx - 1], prev, 1, 1, 0, 0);
+          drawPanel(images[idx], sc, progress, fadeRatio, shakeX, shakeY);
         } else {
-          drawPanel(images[idx], sc, progress, 1);
+          drawPanel(images[idx], sc, progress, 1, shakeX, shakeY);
         }
 
-        // Bottom dark scrim for subtitle contrast
-        var scrim = ctx.createLinearGradient(0, ch - 230, 0, ch);
+        // Animated per-scene motion-comic VFX
+        drawSceneVFX(sc, localT, t);
+
+        // Ember & Flux character speech bubbles
+        if (sc.quips) {
+          for (var q = 0; q < sc.quips.length; q++) {
+            drawComicQuip(sc.quips[q], localT, t);
+          }
+        }
+
+        // Bottom dark scrim for narration subtitles
+        var scrim = ctx.createLinearGradient(0, ch - 220, 0, ch);
         scrim.addColorStop(0, 'rgba(9, 12, 18, 0)');
-        scrim.addColorStop(0.45, 'rgba(9, 12, 18, 0.78)');
-        scrim.addColorStop(1, 'rgba(9, 12, 18, 0.95)');
+        scrim.addColorStop(0.45, 'rgba(9, 12, 18, 0.8)');
+        scrim.addColorStop(1, 'rgba(9, 12, 18, 0.96)');
         ctx.fillStyle = scrim;
-        ctx.fillRect(0, ch - 230, cw, 230);
+        ctx.fillRect(0, ch - 220, cw, 220);
 
         // Top-left scene pill badge
         ctx.save();
         ctx.font = '700 22px "JetBrains Mono", ui-monospace, monospace';
         var pillW = ctx.measureText(sc.tag).width + 44;
         drawRoundRect(42, 34, pillW, 46, 23);
-        ctx.fillStyle = 'rgba(9, 12, 18, 0.78)';
+        ctx.fillStyle = 'rgba(9, 12, 18, 0.8)';
         ctx.fill();
         ctx.strokeStyle = 'rgba(0, 196, 167, 0.55)';
         ctx.lineWidth = 2;
@@ -557,17 +951,17 @@
         ctx.fillText(sc.tag, 64, 57);
         ctx.restore();
 
-        // Bottom caption text
+        // Bottom narrator captions
         ctx.save();
-        ctx.font = '700 38px system-ui, -apple-system, "Segoe UI", Inter, sans-serif';
+        ctx.font = '700 36px system-ui, -apple-system, "Segoe UI", Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         var lines = wrapLines(sc.caption, cw - 220);
-        var lineH = 50;
-        var baseY = sc.cta ? ch - 134 : ch - 102;
+        var lineH = 48;
+        var baseY = sc.cta ? ch - 130 : ch - 96;
         var startY = baseY - ((lines.length - 1) * lineH) / 2;
 
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
         ctx.shadowBlur = 12;
         ctx.fillStyle = '#F8FAFC';
         for (var l = 0; l < lines.length; l++) {
@@ -578,7 +972,7 @@
           ctx.shadowBlur = 0;
           ctx.font = '700 28px "JetBrains Mono", ui-monospace, monospace';
           ctx.fillStyle = '#FF8A50';
-          ctx.fillText(sc.cta, cw / 2, ch - 46);
+          ctx.fillText(sc.cta, cw / 2, ch - 44);
         }
         ctx.restore();
 
@@ -668,7 +1062,7 @@
         });
 
         Promise.all(fetchPromises).then(function (decodedBuffers) {
-          setStatus('Recording 1080p video + studio voiceover (~80s in real time)… keep this tab visible until finished.');
+          setStatus('Recording animated 1080p video + studio voiceover (~80s in real time)… keep this tab visible until finished.');
 
           var dest = audioCtx.createMediaStreamDestination();
           var canvasStream = canvas.captureStream(30);
@@ -680,7 +1074,7 @@
             : (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm');
 
           var chunks = [];
-          var recorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 6000000 });
+          var recorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 6500000 });
           recorder.ondataavailable = function (ev) {
             if (ev.data && ev.data.size > 0) chunks.push(ev.data);
           };
@@ -694,11 +1088,11 @@
             var url = URL.createObjectURL(blob);
             var a = document.createElement('a');
             a.href = url;
-            a.download = 'magma-ember-flux-explainer-1080p.webm';
+            a.download = 'magma-ember-flux-animated-1080p.webm';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            setStatus('Export complete! Downloaded magma-ember-flux-explainer-1080p.webm with studio ElevenLabs narration.');
+            setStatus('Export complete! Downloaded magma-ember-flux-animated-1080p.webm with VFX, Ember & Flux quips, and ElevenLabs voice.');
           };
 
           var t0 = audioCtx.currentTime + 0.12;
@@ -762,6 +1156,13 @@
           var idx = getSceneIndexAt(currentTime);
           syncSceneAudio(idx, Math.max(0, currentTime - SCENES[idx].start));
         }
+      });
+
+      btnQuips.addEventListener('click', function () {
+        showQuips = !showQuips;
+        btnQuips.classList.toggle('btn-active', showQuips);
+        btnQuips.textContent = showQuips ? '💬 Comic Quips: ON' : '💬 Comic Quips: OFF';
+        renderFrame(currentTime);
       });
 
       scrubber.addEventListener('input', function () {
