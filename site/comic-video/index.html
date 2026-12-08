@@ -130,7 +130,41 @@
     }
 
     .btn:hover { border-color: var(--teal); transform: translateY(-1px); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn:disabled { opacity: 0.72; cursor: wait; transform: none; }
+
+    .btn-rec {
+      background: linear-gradient(135deg, #E11D48, #F43F5E);
+      border-color: rgba(253, 164, 175, 0.75);
+      color: #FFFFFF;
+    }
+
+    .btn-ready {
+      background: linear-gradient(135deg, #059669, #00C4A7);
+      border-color: rgba(110, 231, 183, 0.8);
+      color: #061311;
+      font-weight: 800;
+    }
+
+    .export-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      background: rgba(244, 63, 94, 0.14);
+      border-top: 1px solid rgba(244, 63, 94, 0.45);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: #FFE4E6;
+    }
+
+    .export-banner.visible { display: flex; }
+    .export-banner.done {
+      background: rgba(0, 196, 167, 0.16);
+      border-top-color: rgba(0, 196, 167, 0.55);
+      color: #CCFBF1;
+    }
 
     .btn-primary {
       background: linear-gradient(135deg, #FF5722, #FF8C00);
@@ -304,8 +338,14 @@
         </div>
 
         <div class="ctrl-group">
-          <button type="button" class="btn btn-teal" id="btnExport">⬇ Export 1080p Video + Audio (.webm)</button>
+          <button type="button" class="btn btn-teal" id="btnExport">⬇ Export 1080p Video + Audio</button>
+          <a class="btn btn-ready" id="btnDownloadFile" style="display:none;" download="magma-ember-flux-1080p.webm">✅ Save Video File</a>
         </div>
+      </div>
+
+      <div class="export-banner" id="exportBanner" role="status" aria-live="polite">
+        <span id="exportBannerText">● REC 0% — Recording 1080p in real time (80s). Keep this tab open…</span>
+        <button type="button" class="btn" id="btnCancelExport" style="padding:5px 11px;font-size:0.78rem;">⏹ Cancel</button>
       </div>
     </div>
 
@@ -483,9 +523,17 @@
       var btnMute = document.getElementById('btnMute');
       var btnQuips = document.getElementById('btnQuips');
       var btnExport = document.getElementById('btnExport');
+      var btnDownloadFile = document.getElementById('btnDownloadFile');
+      var btnCancelExport = document.getElementById('btnCancelExport');
+      var exportBanner = document.getElementById('exportBanner');
+      var exportBannerText = document.getElementById('exportBannerText');
       var timeLabel = document.getElementById('timeLabel');
       var statusText = document.getElementById('statusText');
       var sceneStrip = document.getElementById('sceneStrip');
+      var activeRecorder = null;
+      var activeExportCtx = null;
+      var exportCancelled = false;
+      var lastExportUrl = null;
 
       var images = [];
       var sceneAudios = [];
@@ -1034,6 +1082,36 @@
         stopAllSceneAudio();
       }
 
+      function pickExportFormat() {
+        var candidates = [
+          { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4', type: 'video/mp4' },
+          { mime: 'video/mp4', ext: 'mp4', type: 'video/mp4' },
+          { mime: 'video/webm;codecs=vp9,opus', ext: 'webm', type: 'video/webm' },
+          { mime: 'video/webm;codecs=vp8,opus', ext: 'webm', type: 'video/webm' },
+          { mime: 'video/webm', ext: 'webm', type: 'video/webm' }
+        ];
+        for (var i = 0; i < candidates.length; i++) {
+          if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(candidates[i].mime)) {
+            return candidates[i];
+          }
+        }
+        return { mime: '', ext: 'webm', type: 'video/webm' };
+      }
+
+      function finishExportUi() {
+        isExporting = false;
+        btnPlay.disabled = false;
+        btnRestart.disabled = false;
+        btnExport.disabled = false;
+        btnExport.classList.remove('btn-rec');
+        btnExport.textContent = '⬇ Export 1080p Video + Audio';
+        activeRecorder = null;
+        if (activeExportCtx) {
+          try { activeExportCtx.close(); } catch (e) {}
+          activeExportCtx = null;
+        }
+      }
+
       function exportVideoWithAudio() {
         if (isExporting) return;
         if (window.location.protocol === 'file:') {
@@ -1046,56 +1124,92 @@
         }
 
         pause();
+        exportCancelled = false;
         isExporting = true;
         btnPlay.disabled = true;
         btnRestart.disabled = true;
         btnExport.disabled = true;
+        btnExport.classList.add('btn-rec');
+        btnExport.textContent = '● Loading Audio…';
+        btnDownloadFile.style.display = 'none';
+        exportBanner.classList.remove('done');
+        exportBanner.classList.add('visible');
+        btnCancelExport.style.display = 'inline-flex';
+        exportBannerText.textContent = '● Loading & decoding all 8 ElevenLabs studio audio tracks…';
         setStatus('Loading & decoding all 8 ElevenLabs studio audio tracks…');
 
         var AudioCtx = window.AudioContext || window.webkitAudioContext;
         var audioCtx = new AudioCtx();
+        activeExportCtx = audioCtx;
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
 
         var fetchPromises = SCENES.map(function (sc) {
           return fetch(sc.audio)
-            .then(function (r) { return r.arrayBuffer(); })
+            .then(function (r) {
+              if (!r.ok) throw new Error('HTTP ' + r.status + ' on ' + sc.audio);
+              return r.arrayBuffer();
+            })
             .then(function (ab) { return audioCtx.decodeAudioData(ab); });
         });
 
         Promise.all(fetchPromises).then(function (decodedBuffers) {
-          setStatus('Recording animated 1080p video + studio voiceover (~80s in real time)… keep this tab visible until finished.');
+          if (exportCancelled) {
+            finishExportUi();
+            exportBanner.classList.remove('visible');
+            return;
+          }
 
+          var fmt = pickExportFormat();
+          var filename = 'magma-ember-flux-1080p.' + fmt.ext;
           var dest = audioCtx.createMediaStreamDestination();
           var canvasStream = canvas.captureStream(30);
           var tracks = canvasStream.getVideoTracks().concat(dest.stream.getAudioTracks());
           var combined = new MediaStream(tracks);
 
-          var mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
-            ? 'video/webm;codecs=vp9,opus'
-            : (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm');
+          var opts = { videoBitsPerSecond: 6500000 };
+          if (fmt.mime) opts.mimeType = fmt.mime;
 
           var chunks = [];
-          var recorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 6500000 });
+          var recorder = new MediaRecorder(combined, opts);
+          activeRecorder = recorder;
+
           recorder.ondataavailable = function (ev) {
             if (ev.data && ev.data.size > 0) chunks.push(ev.data);
           };
+
           recorder.onstop = function () {
-            isExporting = false;
-            btnPlay.disabled = false;
-            btnRestart.disabled = false;
-            btnExport.disabled = false;
-            try { audioCtx.close(); } catch (e) {}
-            var blob = new Blob(chunks, { type: 'video/webm' });
-            var url = URL.createObjectURL(blob);
+            var wasCancelled = exportCancelled;
+            finishExportUi();
+            if (wasCancelled) {
+              exportBanner.classList.remove('visible');
+              setStatus('Export cancelled.');
+              return;
+            }
+            var blob = new Blob(chunks, { type: fmt.type });
+            if (lastExportUrl) URL.revokeObjectURL(lastExportUrl);
+            lastExportUrl = URL.createObjectURL(blob);
+
+            btnDownloadFile.href = lastExportUrl;
+            btnDownloadFile.setAttribute('download', filename);
+            btnDownloadFile.textContent = '✅ Download ' + fmt.ext.toUpperCase() + ' (' + (blob.size / (1024 * 1024)).toFixed(1) + ' MB)';
+            btnDownloadFile.style.display = 'inline-flex';
+
+            exportBanner.classList.add('done');
+            btnCancelExport.style.display = 'none';
+            exportBannerText.textContent = '✅ Export 100% READY (' + filename + ', ' + (blob.size / (1024 * 1024)).toFixed(1) + ' MB)! If auto-download did not start, click the green Download button above.';
+            setStatus('Export complete! Saved ' + filename + ' (also available via the green Download button).');
+
             var a = document.createElement('a');
-            a.href = url;
-            a.download = 'magma-ember-flux-animated-1080p.webm';
+            a.href = lastExportUrl;
+            a.download = filename;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            setStatus('Export complete! Downloaded magma-ember-flux-animated-1080p.webm with VFX, Ember & Flux quips, and ElevenLabs voice.');
           };
 
-          var t0 = audioCtx.currentTime + 0.12;
+          var t0 = audioCtx.currentTime + 0.15;
           for (var i = 0; i < decodedBuffers.length; i++) {
             var srcNode = audioCtx.createBufferSource();
             srcNode.buffer = decodedBuffers[i];
@@ -1108,25 +1222,36 @@
           recorder.start(250);
 
           var exportLoop = function () {
+            if (exportCancelled || !isExporting) return;
             var elapsed = Math.max(0, audioCtx.currentTime - t0);
             currentTime = Math.min(TOTAL_DURATION, elapsed);
             renderFrame(currentTime);
+            var pct = Math.min(100, Math.round((currentTime / TOTAL_DURATION) * 100));
+            btnExport.textContent = '● REC ' + pct + '% (' + Math.floor(currentTime) + 's/' + Math.ceil(TOTAL_DURATION) + 's)';
+            exportBannerText.textContent = '● REC ' + pct + '% (' + currentTime.toFixed(0) + 's / ' + TOTAL_DURATION.toFixed(0) + 's) — Recording ' + fmt.ext.toUpperCase() + ' 1080p in real time. Keep this tab visible until 100%…';
             if (elapsed >= TOTAL_DURATION) {
-              recorder.stop();
+              if (recorder.state !== 'inactive') recorder.stop();
               return;
             }
             window.requestAnimationFrame(exportLoop);
           };
           window.requestAnimationFrame(exportLoop);
         }).catch(function (err) {
-          isExporting = false;
-          btnPlay.disabled = false;
-          btnRestart.disabled = false;
-          btnExport.disabled = false;
-          try { audioCtx.close(); } catch (e) {}
-          setStatus('Export error while decoding audio: ' + (err && err.message ? err.message : String(err)));
+          finishExportUi();
+          exportBanner.classList.remove('visible');
+          setStatus('Export error: ' + (err && err.message ? err.message : String(err)));
         });
       }
+
+      btnCancelExport.addEventListener('click', function () {
+        exportCancelled = true;
+        if (activeRecorder && activeRecorder.state !== 'inactive') {
+          try { activeRecorder.stop(); } catch (e) {}
+        } else {
+          finishExportUi();
+          exportBanner.classList.remove('visible');
+        }
+      });
 
       btnPlay.addEventListener('click', function () {
         if (isPlaying) pause();
