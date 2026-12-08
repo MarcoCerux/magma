@@ -17,8 +17,12 @@
 [![MCP: 2025-03-26](https://img.shields.io/badge/MCP-2025--03--26%20Dual--Transport-6f42c1.svg)](plugins/magma-compute/README.md)
 [![Stack: Tether QVAC + WDK](https://img.shields.io/badge/Tether-QVAC%20%2B%20WDK%20USDt-26a17b.svg)](docs/WHITEPAPER-magma-protocol.en.md)
 [![Live Site](https://img.shields.io/badge/Landing-GitHub%20Pages-00c4a7.svg)](https://marcocerux.github.io/magma)
+[![Watch Comic Explainer](https://img.shields.io/badge/Watch-80s%20Comic%20Explainer-ff5722.svg)](https://marcocerux.github.io/magma/comic-video/)
+[![GitHub Discussions](https://img.shields.io/badge/Community-GitHub%20Discussions-2ee5ca.svg)](https://github.com/MarcoCerux/magma/discussions)
 
 > **Unite GPUs. Run Open AI. Earn Real USDt.** Zero speculative tokens. 100% USDt settlement. Real Yield from verified AI compute. Apache-2.0 Open Source.
+
+> **Open-Source Public Good (Zero Founder Coin):** MAGMA is built independently as open infrastructure — **no VC funding, no native speculative token, and not designed to enrich founders**. The `3%` protocol split in `MagmaComputeEscrow.sol` is earmarked strictly as a transparent on-chain public-good treasury for external security audits, open-source contributor bounties, and the `Ecosystem Bounty Vault`. Looking for **co-builders** ([Good First Issues](https://github.com/MarcoCerux/magma/issues) · [Discussions](https://github.com/MarcoCerux/magma/discussions)) and **PC/GPU/server node hosts** — or [watch our 80s Ember & Flux comic explainer](https://marcocerux.github.io/magma/comic-video/).
 
 ---
 
