@@ -126,7 +126,7 @@ function sendJson(res, status, obj) {
 
 function resolveWorkerIdentity(env = process.env) {
   const seedPhrase = String(env.MAGMA_WDK_SEED_PHRASE || '').trim();
-  const privateKey = String(env.MAGMA_WORKER_PRIVATE_KEY || '').trim();
+  const privateKey = String(env.MAGMA_WORKER_PRIVATE_KEY || env.MAGMA_WORKER_PK || '').trim();
   const hdIndex = Math.max(0, Math.floor(Number(env.MAGMA_WORKER_HD_INDEX ?? 3)));
 
   if (seedPhrase) {
@@ -169,15 +169,15 @@ async function startWorkerDaemon() {
 
   const TRUST_NODE_URL = String(process.env.MAGMA_TRUST_NODE_URL || 'http://127.0.0.1:7710').trim().replace(/\/+$/, '');
   const WORKER_PORT = Number(process.env.MAGMA_WORKER_PORT || 7810);
-  const WORKER_BIND = String(process.env.MAGMA_WORKER_BIND || '0.0.0.0').trim() || '0.0.0.0';
+  const WORKER_BIND = String(process.env.MAGMA_WORKER_BIND || process.env.MAGMA_WORKER_HOST || '0.0.0.0').trim() || '0.0.0.0';
   const PUBLIC_ENDPOINT = String(
-    process.env.MAGMA_WORKER_PUBLIC_ENDPOINT || `http://127.0.0.1:${WORKER_PORT}`
+    process.env.MAGMA_WORKER_PUBLIC_ENDPOINT || process.env.MAGMA_WORKER_PUBLIC_URL || `http://127.0.0.1:${WORKER_PORT}`
   )
     .trim()
     .replace(/\/+$/, '');
   const JOIN_TOKEN = String(process.env.MAGMA_WORKER_JOIN_TOKEN || '').trim();
   const DEFAULT_MODEL = String(process.env.MAGMA_DEFAULT_MODEL || 'GEMMA4_4B_MULTIMODAL_Q4_K_M').trim();
-  const MAX_TEMP_C = Number(process.env.MAGMA_MAX_TEMP_C || 78);
+  const MAX_TEMP_C = Number(process.env.MAGMA_MAX_TEMP_C || process.env.MAGMA_HITL_MAX_TEMP_C || 78);
   const HEARTBEAT_INTERVAL_MS = Math.max(2000, Number(process.env.MAGMA_HEARTBEAT_INTERVAL_MS || 5000));
   const MAX_CONCURRENT_JOBS = Math.max(1, Math.floor(Number(process.env.MAGMA_WORKER_MAX_CONCURRENT || 1)));
 
