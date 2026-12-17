@@ -1,7 +1,9 @@
 # Version control & governance docs
 .git/
-workspace/
 docs/
+site/
+workspace/*
+!workspace/CLIENT_CONFIG_MATRIX.yaml
 
 # Rust, Foundry & Windows build artifacts
 target/
@@ -10,12 +12,12 @@ cache/
 broadcast/
 *.pdb
 
-# Node.js sidecars, dependencies & portable local toolchains
+# Local dependencies & portable local toolchains (NEVER ship host node_modules)
 node_modules/
-qvac-runtime/
+**/node_modules/
 .tools/
 
-# Scripts, contracts & PowerShell launchers (not needed to build magma-trust-node)
+# Scripts, contracts & PowerShell launchers
 scripts/
 contracts/
 foundry.toml
@@ -28,8 +30,5 @@ README.md
 *.err.log
 .env
 .env.*
-
-# Exclude non-embedded web assets while keeping web/index.html required by
-# `include_str!("../../../web/index.html")` in crates/magma-trust-node/src/main.rs
-web/*
-!web/index.html
+**/.env
+**/.env.*
