@@ -70,7 +70,9 @@ try {
         "qvac-runtime\sepolia-e2e-smoke.mjs",
         "qvac-runtime\arbitrum-sepolia-gasless-e2e.mjs",
         "qvac-runtime\magma-console-server.mjs",
-        "qvac-runtime\magma-qvac-server.mjs"
+        "qvac-runtime\magma-qvac-server.mjs",
+        "qvac-runtime\magma-qvac-worker.mjs",
+        "qvac-runtime\test-cloud-pilot.mjs"
     )
     foreach ($relPath in $NodeScripts) {
         $fullPath = Join-Path $Root $relPath
@@ -84,6 +86,12 @@ try {
             Write-Error "[3/4] Syntax check failed for $relPath (exit code $LASTEXITCODE)"
             exit $LASTEXITCODE
         }
+    }
+    Write-Host "  Running Cloud Pilot security & CORS unit tests (test-cloud-pilot.mjs) ..."
+    & $NodeExe (Join-Path $Root "qvac-runtime\test-cloud-pilot.mjs")
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "[3/4] Cloud Pilot unit tests failed with exit code $LASTEXITCODE"
+        exit $LASTEXITCODE
     }
     Write-Host "[3/4] PASS" -ForegroundColor Green
 

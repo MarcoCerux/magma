@@ -1,0 +1,105 @@
+# ==============================================================================
+# MAGMA (magma.crypto) — Cloud Pilot Trust Node Stack (Hetzner VPS CX22, 0 GPU)
+# ==============================================================================
+# Setup:
+#   cp deploy/cloud-pilot/.env.cloud-pilot.example deploy/cloud-pilot/.env
+#   chmod 600 deploy/cloud-pilot/.env
+#
+# Launch modes:
+#   1) Named Cloudflare Tunnel (free HTTPS, 0 open inbound ports, stable hostname):
+#      docker compose -f deploy/cloud-pilot/docker-compose.trust-node.yml --profile tunnel up -d --build
+#
+#   2) Instant Quick Cloudflare Tunnel (free *.trycloudflare.com URL, 0 account needed):
+#      docker compose -f deploy/cloud-pilot/docker-compose.trust-node.yml --profile quick-tunnel up -d --build
+#
+#   3) Custom Domain with Caddy automatic Let's Encrypt HTTPS:
+#      docker compose -f deploy/cloud-pilot/docker-compose.trust-node.yml --profile caddy up -d --build
+# ==============================================================================
+
+services:
+  magma-trust-node:
+    build:
+      context: ../..
+      dockerfile: deploy/cloud-pilot/Dockerfile.trust-node
+    image: magma-cloud-trust-node:latest
+    container_name: magma-cloud-trust-node
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAGMA_CONSOLE_PORT:-7710}:7710"
+    env_file:
+      - path: .env
+        required: true
+    environment:
+      MAGMA_NO_LOCAL_GPU: "true"
+      MAGMA_PUBLIC_DEMO_MODE: "${MAGMA_PUBLIC_DEMO_MODE:-true}"
+      MAGMA_CONSOLE_HOST: "0.0.0.0"
+      MAGMA_CONSOLE_BIND: "0.0.0.0"
+      MAGMA_CONSOLE_PORT: "7710"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7710/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=32m
+    mem_limit: 512m
+    cpus: "1.0"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: magma-cloudflared
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on:
+      magma-trust-node:
+        condition: service_healthy
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN}"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  cloudflared-quick:
+    image: cloudflare/cloudflared:latest
+    container_name: magma-cloudflared-quick
+    profiles: ["quick-tunnel"]
+    restart: unless-stopped
+    depends_on:
+      magma-trust-node:
+        condition: service_healthy
+    command: ["tunnel", "--no-autoupdate", "--url", "http://magma-trust-node:7710"]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: magma-caddy
+    profiles: ["caddy"]
+    restart: unless-stopped
+    depends_on:
+      magma-trust-node:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      MAGMA_DOMAIN: "${MAGMA_DOMAIN:-demo.magma.example}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  caddy_data:
+  caddy_config:

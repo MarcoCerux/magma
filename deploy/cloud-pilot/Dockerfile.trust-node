@@ -1,0 +1,46 @@
+# ==============================================================================
+# MAGMA (magma.crypto) — Cloud Pilot Trust Node Dockerfile (Hetzner VPS, 0 GPU)
+# ==============================================================================
+# Build from repository root:
+#   docker build -f deploy/cloud-pilot/Dockerfile.trust-node -t magma-cloud-trust-node:latest .
+# ==============================================================================
+
+FROM node:22-bookworm-slim AS runtime
+
+# Minimal TLS certs + curl for Docker HEALTHCHECK
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create unprivileged system user (UID 10001)
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin magma
+
+WORKDIR /app
+
+# Install production runtime dependencies only (pure Node.js / WDK / YAML — 0 GPU)
+COPY qvac-runtime/package.json qvac-runtime/package-lock.json ./qvac-runtime/
+RUN cd /app/qvac-runtime \
+    && (npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund) \
+    && npm cache clean --force
+
+# Copy runtime ESM modules, web UI assets, and CMDB configuration matrix
+COPY --chown=magma:magma qvac-runtime/*.mjs ./qvac-runtime/
+COPY --chown=magma:magma web ./web
+COPY --chown=magma:magma workspace/CLIENT_CONFIG_MATRIX.yaml ./workspace/CLIENT_CONFIG_MATRIX.yaml
+RUN chown -R magma:magma /app/qvac-runtime
+
+ENV NODE_ENV=production \
+    MAGMA_NO_LOCAL_GPU=true \
+    MAGMA_PUBLIC_DEMO_MODE=true \
+    MAGMA_CONSOLE_HOST=0.0.0.0 \
+    MAGMA_CONSOLE_BIND=0.0.0.0 \
+    MAGMA_CONSOLE_PORT=7710
+
+EXPOSE 7710
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:7710/health || exit 1
+
+USER magma
+
+CMD ["node", "qvac-runtime/magma-console-server.mjs"]

@@ -16,7 +16,7 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — tutti i prerequisiti pre-audit & Audit Pack `KZ-019` + `KZ-021b` + `KZ-023` certificati ✅; pronti per External Pilot Onboarding `RM-06` & External Security Audit `RM-08`)*
+*(Nessun task in corso — `KZ-024` certificata ✅ (`v0.9.2-cloud-pilot`); pronti per avvio live Hetzner+Vast.ai `RM-06` & External Security Audit `RM-08`)*
 
 ---
 
@@ -26,7 +26,7 @@
 ---
 
 ## BACKLOG / NEXT
-*(Tutti i prerequisiti pre-audit e l'External Security Audit Pack completati in `v0.9.1-audit-pack-sync` — prossimo gate: External Security Audit & Mainnet L2 `RM-08`)*
+*(Tutti i prerequisiti pre-audit, Audit Pack & Cloud Pilot Setup A completati in `v0.9.2-cloud-pilot` — prossimo gate: Live Pilot Execution `RM-06` & External Security Audit `RM-08`)*
 
 ---
 
@@ -59,8 +59,9 @@
 | **KZ-021b** | RM-07.11 | `v0.8.2-pricing-calibration` → **`v0.9.0-freemium-pool`** (`main`) | `v0.9.0-freemium-pool` | `2026-12-03 13:34` | `2026-12-03 13:49` | `15 min` | ✅ PASS *(23,893 B EIP-170, 20/20 Forge)* |
 | **KZ-022** | RM-06 / RM-07.12 | `v0.9.0-freemium-pool` → **`v0.9.1-audit-pack-sync`** (`main`) | `v0.9.1-audit-pack-sync` | `2026-12-03 14:00` | `2026-12-03 14:33` | `~14 min` *(parallelo `22 min`)* | ✅ PASS *(6/6 L2, 148/148 site, 40/40 WP)* |
 | **KZ-023** | RM-08 | `v0.9.0-freemium-pool` → **`v0.9.1-audit-pack-sync`** (`main`) | `v0.9.1-audit-pack-sync` | `2026-12-03 14:06` | `2026-12-03 14:33` | `~8 min` *(parallelo `22 min`)* | ✅ PASS *(SHA-256 match, 0 diff Sol)* |
+| **KZ-024** | RM-06 | `v0.9.1-audit-pack-sync` → **`v0.9.2-cloud-pilot`** (`main`) | `v0.9.2-cloud-pilot` | `2026-12-17 14:36` | `2026-12-17 14:52` | `~16 min` | ✅ PASS *(15/15 Node, 16/16 403, 176/176 site)* |
 
-*Totale Cicli `RM-01`..`RM-08` (**24 Kaizen Card chiuse**): **~272 min** di esecuzione attiva complessiva su **19 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio` → `v0.8.0-audit-ready` → `v0.8.1-fair-routing` → `v0.8.2-pricing-calibration` → `v0.9.0-freemium-pool` → `v0.9.1-audit-pack-sync`).*
+*Totale Cicli `RM-01`..`RM-08` (**25 Kaizen Card chiuse**): **~288 min** di esecuzione attiva complessiva su **20 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio` → `v0.8.0-audit-ready` → `v0.8.1-fair-routing` → `v0.8.2-pricing-calibration` → `v0.9.0-freemium-pool` → `v0.9.1-audit-pack-sync` → `v0.9.2-cloud-pilot`).*
 
 ---
 
@@ -405,3 +406,17 @@
   - [x] `1,000` extended fuzz runs verificati con successo su Foundry
   - [x] **QA Gate: PASS definitivo (`0 P0, 0 P1, 0 P2`)** certificato su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.9.1-audit-pack-sync` — `0 P0`, `0 P1`, `0 P2`, Audit Pack SHA-256 `BD3F6AD0957E...` match bit-per-bit, `0` diff Solidity, `1,000` extended fuzz runs, `20/20` Foundry + `512` fuzz runs, EIP-170 `23,893 / 24,576 B`, `0` segreti/PII).
+
+- **ID:** KZ-024
+- **Collegato a Roadmap:** RM-06
+- **Titolo:** Live Cloud Pilot Setup A (Hetzner Trust Node + Vast.ai Remote GPU Worker + Public Demo Hardening + Widget *Try Magma Live*) (`v0.9.2-cloud-pilot`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.9.1-audit-pack-sync` → **`v0.9.2-cloud-pilot`** (`main`, tag `v0.9.2-cloud-pilot`)
+- **Tracciamento Temporale:** Avvio: `2026-12-17 14:36` | Fine: `2026-12-17 14:52` | Durata Attiva: `~16 min`
+- **Ipotesi PDCA (Plan):** Se abilitiamo la modalità Public Cloud Pilot fail-closed (`MAGMA_PUBLIC_DEMO_MODE=true`, CORS allowlist, Bearer `timingSafeEqual`, `MAGMA_NO_LOCAL_GPU=true` con dispatch NDJSON su Worker remoto), confezioniamo il pacchetto deploy Hetzner + Vast.ai (`deploy/cloud-pilot/*`) e integriamo il widget interattivo *Try Magma Live* in `site/index.html`, permetteremo a chiunque di testare live la rete Magma dal browser in `< 10 secondi` con zero esposizione di endpoint amministrativi entro `v0.9.2-cloud-pilot`.
+- **Scope Tecnico:** Full-Stack Cloud Pilot / DevOps & Landing UI (`qvac-runtime/config-loader.mjs`, `qvac-runtime/magma-console-server.mjs`, `qvac-runtime/magma-qvac-worker.mjs`, `qvac-runtime/test-cloud-pilot.mjs`, `deploy/cloud-pilot/*`, `docs/CLOUD-PILOT-SETUP-GUIDE.md`, `docs/WORKER-PILOT-ONBOARDING.md`, `docs/OPERATOR-VPS-GUIDE.md`, `site/index.html`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_public_cloud_pilot`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] Hardening Public Cloud Pilot in `qvac-runtime/` (`config-loader.mjs`, `magma-console-server.mjs`, `magma-qvac-worker.mjs`, `test-cloud-pilot.mjs`): CORS allowlist, `MAGMA_PUBLIC_DEMO_MODE=true` fail-closed `403` su `16/16` rotte mutanti + autenticazione Bearer `timingSafeEqual`, `MAGMA_NO_LOCAL_GPU=true` con remote P2P NDJSON dispatch e `GET /public/info` protetti da `ff_public_cloud_pilot`
+  - [x] Pacchetto deploy `deploy/cloud-pilot/*` (`Dockerfile.trust-node`, `docker-compose.trust-node.yml`, `Caddyfile`, `Dockerfile.vast-worker`, `start-vast-worker.sh`, `.env.cloud-pilot.example`, YAML/bash/non-root PASS) + guida `docs/CLOUD-PILOT-SETUP-GUIDE.md`
+  - [x] Widget interattivo *Try Magma Live* in `site/index.html` (`176/176` EN/IT, `0` XSS, `0` CDN esterni, `0` `.crypto`, path relativi IPFS-ready) + sincronizzazione guide `docs/WORKER-PILOT-ONBOARDING.md` & `docs/OPERATOR-VPS-GUIDE.md`
+  - [x] **QA Gate: PASS definitivo (`0 P0, 0 P1, 0 P2`)** certificato su `QA Agent`
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.9.2-cloud-pilot` — `0 P0`, `0 P1`, `0 P2`, `46/46` Rust `0` warning, `20/20` Foundry `23,893 B` EIP-170 `0` diff Solidity, `15/15` Node + `6/6` `test-cloud-pilot.mjs`, `16/16` rotte mutanti fail-closed `403` via `timingSafeEqual`, `258/258` Console i18n, `176/176` Landing `site/index.html` EN/IT `0` XSS/`0` CDN/`0` `.crypto`, `deploy/cloud-pilot/*` YAML/bash/non-root PASS, `0` segreti/PII).

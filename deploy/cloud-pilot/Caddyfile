@@ -1,0 +1,23 @@
+# ==============================================================================
+# MAGMA (magma.crypto) — Caddy HTTPS Reverse Proxy (Automatic Let's Encrypt)
+# ==============================================================================
+# Set MAGMA_DOMAIN in deploy/cloud-pilot/.env (e.g. demo.magma.example)
+# Flushes NDJSON (/free/chat/stream) and SSE (/v1/chat/completions) tokens live.
+# ==============================================================================
+
+{$MAGMA_DOMAIN} {
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        X-Frame-Options "SAMEORIGIN"
+        -Server
+    }
+
+    reverse_proxy magma-trust-node:7710 {
+        # Disable response buffering so NDJSON & OpenAI SSE stream token-by-token
+        flush_interval -1
+        header_up Host {http.request.host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}

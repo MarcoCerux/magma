@@ -1,5 +1,5 @@
 # LIVING ROADMAP — Magma (`magma.crypto`)
-*Ultimo aggiornamento: 2026-12-03 | Versione Core: `v0.9.1-audit-pack-sync` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
+*Ultimo aggiornamento: 2026-12-17 | Versione Core: `v0.9.2-cloud-pilot` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
 
 ---
 
@@ -8,7 +8,7 @@
 - **Metriche di Guardrail (Qualità & Economia):**
   - *Task Completion & Verification Rate:* $\ge 98\%$ dei cottimi presi in carico (*claimed*) chiusi entro la deadline senza slashing.
   - *Thermal & Hardware Safety Compliance:* $100\%$ di rispetto soglie pre-flight (`VRAM libera >= 1.15x`, `T_GPU <= 78°C`, blocco Anti-Model-Downgrade attivo + spot-check/quarantine).
-  - *Zero-ETH Onboarding & Regression Pass Rate:* `0 ETH` richiesti agli utenti finali (Paymaster USDt/sponsored su L2 EVM `ERC-4337`) e $100\%$ suite QA (`46/46 Rust + 20/20 Foundry + 512 fuzz runs + 13/13 Node + 258/258 i18n`, EIP-170 `23,893 / 24,576 B`) verde prima di ogni rilascio.
+  - *Zero-ETH Onboarding & Regression Pass Rate:* `0 ETH` richiesti agli utenti finali (Paymaster USDt/sponsored su L2 EVM `ERC-4337`) e $100\%$ suite QA (`46/46 Rust + 20/20 Foundry + 512 fuzz runs + 15/15 Node + 258/258 Console i18n + 176/176 Landing EN/IT`, EIP-170 `23,893 / 24,576 B`) verde prima di ogni rilascio.
 - **Target Progressivi:**
   - **Baseline MVP (`v0.1.1` — Locale Anvil, Stabilizzata ✅):** `10.000 CU/settimana` su singolo nodo RTX 3070 (`internal-staging`), 100% flusso E2E QVAC + Escrow verificato, 0 segreti hardcoded.
   - **Target Beta Testnet (`v0.3.0-p2p` — Multi-Worker P2P, Sepolia, 4 Superfici & Gasless Ready ✅):** `>= 250.000 CU/settimana` su Testnet EVM pubblica (Sepolia / Arbitrum Sepolia `421614`) con onboarding `0 ETH`, `>= 5 Worker indipendenti` non-custodial WDK e `>= 2 Trust Network` attivi.
@@ -22,7 +22,7 @@
 
 | ID | Obiettivo / Outcome | Origine (Discovery / VoC / Strategy) | Kaizen Collegati | Stato |
 |---|---|---|---|---|
-| **RM-06** | **External Pilot Execution & Live Arbitrum Sepolia L2 + Zero-ETH ERC-4337 Paymaster (Mainnet L2 Audit Readiness):** re-deploy live `v0.9.0-freemium-pool` su Arbitrum Sepolia (`421614`) con `6/6` TX E2E (`configureFreeTier(3%,10%)` `0xa1f18cec...`, `verifyAndSettleProRata` `0x1abd7ad8...`, `freeTierPool = 30,000 µUSDt`, `Worker Vault = 775,257 µUSDt`), attivazione Paymaster Gasless `0 ETH`, Pilot Kit per 5–10 Worker/Client/Staker indipendenti, raccolta telemetria North Star (`Weekly Settled Verified CU`, *Time-to-First-Heartbeat*, retention, failover/spot-check) e triage VoC (`VOC_AND_BUG_TRACKER.md`). | Strategy & Pilot Validation Loop (`v0.4.0-pilot` → `v0.9.1-audit-pack-sync`) | `KZ-012` ✅, `KZ-014` ✅, `KZ-022` ✅ | **L2 `v0.9.0` Live & Certificato ✅ (`v0.9.1-audit-pack-sync`) — Arbitrum Sepolia `421614` (`MockUSDT 0x7c09f232...`, `MagmaComputeEscrow 0x4E111568...`, Settle TX `0x1abd7ad8...`), in attesa di Candide `sponsorshipPolicyId` (o Pimlico key) e onboarding primi 5–10 Worker pilota** |
+| **RM-06** | **External Pilot Execution, Live Cloud Pilot Setup A (Hetzner + Vast.ai) & Arbitrum Sepolia L2 (`v0.9.2-cloud-pilot`):** re-deploy live `v0.9.0-freemium-pool` su Arbitrum Sepolia (`421614`) con `6/6` TX E2E (`0x4E111568...`), **Cloud Pilot Setup A** certificato (Trust Node Hetzner CPU + Worker remoto Vast.ai GPU via P2P NDJSON, `MAGMA_PUBLIC_DEMO_MODE=true` fail-closed `403` + Bearer `timingSafeEqual`, CORS allowlist, `GET /public/info`, widget interattivo *Try Magma Live* su `site/index.html` `176/176` EN/IT `0` XSS), attivazione Paymaster Gasless `0 ETH`, Pilot Kit per 5–10 Worker/Client/Staker indipendenti, raccolta telemetria North Star (`Weekly Settled Verified CU`, *Time-to-First-Heartbeat*, retention, failover/spot-check) e triage VoC (`VOC_AND_BUG_TRACKER.md`). | Strategy & Pilot Validation Loop (`v0.4.0-pilot` → `v0.9.2-cloud-pilot`) | `KZ-012` ✅, `KZ-014` ✅, `KZ-022` ✅, `KZ-024` ✅ DONE | **L2 `v0.9.0` Live & Cloud Pilot Setup A Certificato ✅ (`v0.9.2-cloud-pilot`) — Arbitrum Sepolia `421614` (`MockUSDT 0x7c09f232...`, `MagmaComputeEscrow 0x4E111568...`), stack Hetzner+Vast.ai & widget `Try Magma Live` certificati (QA Gate PASS `0 P0/P1/P2`), pronti per deploy live, Candide `sponsorshipPolicyId` e onboarding primi 5–10 Worker pilota** |
 
 ### Ipotesi di Valore (NOW)
 - **RM-06 (JTBD Pilot Validation & Mainnet Trust):** *Come Founder, Trusted Advisor e Auditor di sicurezza, voglio validare sul campo con 5–10 tester esterni reali il flusso `< 3 min` Zero-ETH + Try Free 8 GB + P2P Multi-Worker Fair Routing + Agent Harness (`/v1/*` & MCP) + QVAC Psy + Operator Plan Studio e raccogliere dati oggettivi di SLA, termica e retention prima di aprire i fondi USDt reali in Mainnet L2.*

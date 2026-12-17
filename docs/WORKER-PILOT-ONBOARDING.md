@@ -107,3 +107,15 @@ Per testare localmente generazione di `SHA256SUMS` e `release-manifest.json` sen
 ```powershell
 .\scripts\package-release.ps1 -Version "v0.4.0-pilot" -Channel "pilot" -ManifestOnly -OutputDir "dist-qa"
 ```
+
+---
+
+## 6. Come guadagnano anche i laptop da 8 GB (`Class S/M`) — Freemium Growth Pool & Cloud Pilot
+
+Con il modello **Freemium Unified (`v0.9.0-freemium-pool`)**, i nuovi clienti possono provare gratuitamente i modelli leggeri **`Class S` / `Class M`** (es. `Gemma 4 E4B`, `Qwen 3 8B`) a **`0 USDt`**, senza wallet né gas — ma **i Compute Worker da 8 GB vengono comunque pagati in USDt reali**:
+
+> **Economia reale per GPU da 8 GB (`Class S/M`):**
+> - **Job Pro / Pass a pagamento:** il Worker riceve l'**`80%`** del valore delle CU eseguite sul proprio Worker Vault (con Redeem on-demand o Auto-Stake).
+> - **Job Try Free (`0 USDt` per l'utente):** il Worker è remunerato in **USDt reali** dal **Free-Tier Growth Pool** on-chain del Trust Network, ripartito **`70%` sulle CU Free verificate** e **`30%` come Bonus Conversione (`Free → Pro`)** quando gli utenti serviti passano a un Pass a pagamento (con protezioni anti-self-farming attive).
+
+Vuoi far girare un Worker GPU H24 in cloud invece che sul tuo laptop? Consulta la guida dedicata per noleggiare e collegare un Worker GPU su **Vast.ai** (`RTX 3060 12 GB` / `RTX 3070` / `T4 16 GB`): [docs/CLOUD-PILOT-SETUP-GUIDE.md](CLOUD-PILOT-SETUP-GUIDE.md).

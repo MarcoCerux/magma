@@ -12,23 +12,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import {
-  GEMMA4_4B_MULTIMODAL_Q4_K_M,
-  HEALTHCARE_4B_MEDICAL_Q4_K_M,
-  QWEN3_4B_INST_Q4_K_M,
-  QWEN3_5_9B_MULTIMODAL_Q4_K_M,
-  QWEN3_600M_INST_Q4,
-  QWEN3_8B_INST_Q4_K_M,
-  TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M,
-  VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M,
-  calcTokens,
-  close,
-  completion,
-  loadModel,
-  unloadModel,
-} from '@qvac/sdk';
 
 import {
+  buildCorsHeaders,
+  checkPublicDemoAccess,
   checkSurfaceAccess,
   computeAuthoritativeCu,
   getDefaultStarterCu,
@@ -36,7 +23,9 @@ import {
   loadClientConfig,
   loadDotEnv,
   loadRuntimeAccounts,
+  parseCorsOrigins,
   resolveEnvFilePath,
+  timingSafeTokenEqual,
 } from './config-loader.mjs';
 import {
   deriveWdkAddresses,
@@ -143,6 +132,17 @@ if (wdkEnabled) {
 }
 
 const PORT = Number(process.env.MAGMA_CONSOLE_PORT || 7710);
+const BIND_HOST =
+  String(process.env.MAGMA_CONSOLE_BIND || process.env.MAGMA_CONSOLE_HOST || '127.0.0.1').trim() || '127.0.0.1';
+const PUBLIC_DEMO_MODE = ['true', '1', 'yes'].includes(
+  String(process.env.MAGMA_PUBLIC_DEMO_MODE || '').trim().toLowerCase()
+);
+const NO_LOCAL_GPU = ['true', '1', 'yes'].includes(
+  String(process.env.MAGMA_NO_LOCAL_GPU || '').trim().toLowerCase()
+);
+const ADMIN_TOKEN = String(process.env.MAGMA_ADMIN_TOKEN || '').trim();
+const WORKER_JOIN_TOKEN = String(process.env.MAGMA_WORKER_JOIN_TOKEN || '').trim();
+const CORS_ORIGINS = parseCorsOrigins(process.env.MAGMA_CORS_ORIGINS);
 const RPC_URL = ACCOUNTS.RPC_URL;
 const USDT_ADDR = ACCOUNTS.USDT_ADDR;
 const ESCROW_ADDR = ACCOUNTS.ESCROW_ADDR;
@@ -150,16 +150,29 @@ const EXPLORER_URL = ACCOUNTS.EXPLORER_URL || '';
 const CHAIN_NAME = ACCOUNTS.CHAIN_NAME || (wdkEnabled ? 'EVM' : 'Anvil Local');
 const CAST_BIN = process.env.MAGMA_CAST_BIN || path.join(ROOT, '.tools', 'foundry', 'cast.exe');
 
-const QVAC_PRESETS = {
-  GEMMA4_4B_MULTIMODAL_Q4_K_M,
-  HEALTHCARE_4B_MEDICAL_Q4_K_M,
-  TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M,
-  VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M,
-  QWEN3_5_9B_MULTIMODAL_Q4_K_M,
-  QWEN3_8B_INST_Q4_K_M,
-  QWEN3_4B_INST_Q4_K_M,
-  QWEN3_600M_INST_Q4,
-};
+const LOADABLE_MODEL_IDS = Object.freeze([
+  'GEMMA4_4B_MULTIMODAL_Q4_K_M',
+  'HEALTHCARE_4B_MEDICAL_Q4_K_M',
+  'TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M',
+  'VISIONPSY_NANO_460M_MULTIMODAL_Q4_K_M',
+  'QWEN3_5_9B_MULTIMODAL_Q4_K_M',
+  'QWEN3_8B_INST_Q4_K_M',
+  'QWEN3_4B_INST_Q4_K_M',
+  'QWEN3_600M_INST_Q4',
+]);
+let qvacSdk = null;
+const QVAC_PRESETS = {};
+
+async function loadQvacSdk() {
+  if (NO_LOCAL_GPU) return null;
+  if (qvacSdk) return qvacSdk;
+  const mod = await import('@qvac/sdk');
+  qvacSdk = mod;
+  for (const key of LOADABLE_MODEL_IDS) {
+    if (mod[key]) QVAC_PRESETS[key] = mod[key];
+  }
+  return qvacSdk;
+}
 
 const CATALOG = [
   {
@@ -384,6 +397,9 @@ async function getCachedLocalWorkerStakeUsdt() {
 }
 
 async function syncLocalWorkerIntoPool() {
+  if (NO_LOCAL_GPU) {
+    return null;
+  }
   const w = readGpuPassport();
   localHeartbeatNonce += 1;
   const nowSecs = Math.floor(Date.now() / 1000);
@@ -433,6 +449,12 @@ function sanitizeSecretText(msg) {
   if (ACCOUNTS.WDK_SEED_PHRASE) {
     out = out.split(ACCOUNTS.WDK_SEED_PHRASE).join('[REDACTED_MNEMONIC]');
   }
+  if (ADMIN_TOKEN) {
+    out = out.split(ADMIN_TOKEN).join('[REDACTED_ADMIN_TOKEN]');
+  }
+  if (WORKER_JOIN_TOKEN) {
+    out = out.split(WORKER_JOIN_TOKEN).join('[REDACTED_WORKER_TOKEN]');
+  }
   if (ACCOUNTS.GASLESS_CONFIG) {
     for (const url of [ACCOUNTS.GASLESS_CONFIG.bundlerUrl, ACCOUNTS.GASLESS_CONFIG.paymasterUrl]) {
       if (url) out = out.split(url).join('[REDACTED_AA_ENDPOINT]');
@@ -448,6 +470,20 @@ function sanitizeSecretText(msg) {
 const CLASS_RANK = { None: 0, EdgeFast: 1, LaptopGpu: 2, Workstation: 3, ClusterXL: 4 };
 
 function readGpuPassport() {
+  if (NO_LOCAL_GPU) {
+    return {
+      worker: ROLE_ADDRESSES.worker,
+      endpoint: `http://127.0.0.1:${PORT}`,
+      gpu: 'None (0-GPU Trust Node)',
+      vram_total_mib: 0,
+      vram_free_mib: 0,
+      temp_c: 0,
+      max_class: 'None',
+      tok_per_sec: 0,
+      active_model: 'none',
+      eligible_models: [],
+    };
+  }
   const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
   const thermalGuardEnabled = clientConfig.isFeatureEnabled('ff_hitl_thermal_guard');
   const activeCatalog = getActiveCatalog();
@@ -465,7 +501,7 @@ function readGpuPassport() {
     const eligible = [];
     let maxClass = 'None';
     for (const m of activeCatalog) {
-      const isLoadable = Object.prototype.hasOwnProperty.call(QVAC_PRESETS, m.id);
+      const isLoadable = LOADABLE_MODEL_IDS.includes(m.id);
       if (isLoadable && effectiveVram >= Math.ceil(m.vram * 1.15) && (!thermalGuardEnabled || tempC <= maxTempC)) {
         eligible.push(m.id);
         if ((CLASS_RANK[m.cls] || 0) > (CLASS_RANK[maxClass] || 0)) {
@@ -487,7 +523,7 @@ function readGpuPassport() {
     };
   } catch {
     const fallbackEligible = activeCatalog
-      .filter((m) => Object.prototype.hasOwnProperty.call(QVAC_PRESETS, m.id) && m.vram <= 6000)
+      .filter((m) => LOADABLE_MODEL_IDS.includes(m.id) && m.vram <= 6000)
       .map((m) => m.id);
     return {
       worker: ROLE_ADDRESSES.worker,
@@ -714,15 +750,21 @@ function sendJson(res, status, obj, extraHeaders = {}) {
 
 async function countTokensSafe(text) {
   try {
-    const r = await calcTokens({ modelId, text });
-    if (typeof r === 'number') return r;
-    if (r && typeof r.count === 'number') return r.count;
-    if (r && typeof r.tokens === 'number') return r.tokens;
+    if (qvacSdk && modelId) {
+      const r = await qvacSdk.calcTokens({ modelId, text });
+      if (typeof r === 'number') return r;
+      if (r && typeof r.count === 'number') return r.count;
+      if (r && typeof r.tokens === 'number') return r.tokens;
+    }
   } catch {}
   return Math.max(1, Math.ceil((text || '').length / 4));
 }
 
 async function ensureModelLoaded(targetKey) {
+  if (NO_LOCAL_GPU) {
+    throw new Error('Local GPU inference disabled (MAGMA_NO_LOCAL_GPU=true).');
+  }
+  const sdk = await loadQvacSdk();
   const preset = QVAC_PRESETS[targetKey];
   if (!preset) {
     throw new Error(`Modello '${targetKey}' non caricabile su questo Worker.`);
@@ -733,14 +775,14 @@ async function ensureModelLoaded(targetKey) {
   if (modelId) {
     console.log(`[MAGMA-CONSOLE] Scaricamento modello precedente (${currentModelKey}) dalla VRAM...`);
     try {
-      await unloadModel({ modelId, clearStorage: false });
+      await sdk.unloadModel({ modelId, clearStorage: false });
     } catch {}
     modelId = null;
     currentModelKey = null;
   }
   console.log(`[MAGMA-CONSOLE] Caricamento ${targetKey} su GPU locale via Tether QVAC...`);
   let lastBucket = -1;
-  modelId = await loadModel({
+  modelId = await sdk.loadModel({
     modelSrc: preset,
     modelConfig: { ctx_size: 4096 },
     onProgress: (p) => {
@@ -756,16 +798,158 @@ async function ensureModelLoaded(targetKey) {
     },
   });
   currentModelKey = targetKey;
-  console.log(`[MAGMA-CONSOLE] Modello pronto sulla RTX 3070: ${targetKey} (id=${modelId})`);
+  console.log(`[MAGMA-CONSOLE] Modello pronto su GPU locale: ${targetKey} (id=${modelId})`);
   return modelId;
 }
 
 async function initQvac() {
+  if (NO_LOCAL_GPU) {
+    console.log('[MAGMA-CONSOLE] Modalita 0-GPU Trust Node attiva (MAGMA_NO_LOCAL_GPU=true): @qvac/sdk locale saltato.');
+    return;
+  }
+  await loadQvacSdk();
   // GEMMA4_4B_MULTIMODAL_Q4_K_M è il modello Class M predefinito (leggero, veloce, zero thinking overhead)
   const configuredDefault = clientConfig.customOverrides?.default_model;
   const targetModel =
     configuredDefault && QVAC_PRESETS[configuredDefault] ? configuredDefault : 'GEMMA4_4B_MULTIMODAL_Q4_K_M';
   await ensureModelLoaded(targetModel);
+}
+
+function isRemoteWorkerPeer(peer) {
+  if (!peer || peer.is_local) return false;
+  const ep = String(peer.endpoint || '').trim();
+  if (!/^https?:\/\//i.test(ep)) return false;
+  if (ep.includes(`127.0.0.1:${PORT}`) || ep.includes(`localhost:${PORT}`)) return false;
+  return true;
+}
+
+function getAggregatedEligibleModels() {
+  const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
+  const eligibleSet = new Set();
+  if (!NO_LOCAL_GPU) {
+    const localW = readGpuPassport();
+    for (const m of localW.eligible_models || []) eligibleSet.add(m);
+  }
+  for (const peer of p2pPool.listPeers({ maxTempC })) {
+    if (!peer.healthy) continue;
+    for (const m of peer.eligible_models || []) eligibleSet.add(m);
+  }
+  return [...eligibleSet];
+}
+
+/**
+ * Dispatches streaming inference to a remote GPU Worker daemon (`POST ${peer.endpoint}/infer/stream`)
+ * and parses NDJSON (`meta`, `delta`, `done`) events while updating peer telemetry.
+ */
+async function dispatchRemoteInferStream({
+  peer,
+  modelId: targetModelId,
+  system,
+  prompt,
+  maxTokens,
+  onMeta,
+  onDelta,
+}) {
+  const baseUrl = String(peer.endpoint || '').trim().replace(/\/+$/, '');
+  const headers = { 'Content-Type': 'application/json' };
+  if (WORKER_JOIN_TOKEN) {
+    headers['X-Magma-Worker-Token'] = WORKER_JOIN_TOKEN;
+  }
+
+  const upstream = await fetch(`${baseUrl}/infer/stream`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model_id: targetModelId,
+      system,
+      prompt,
+      max_tokens: maxTokens,
+    }),
+  });
+
+  if (!upstream.ok) {
+    let errText = `Remote worker HTTP ${upstream.status}`;
+    try {
+      const j = await upstream.json();
+      if (j && j.error) errText = j.error;
+    } catch {}
+    const err = new Error(errText);
+    err.httpStatus = upstream.status === 503 ? 503 : 502;
+    throw err;
+  }
+
+  let fullText = '';
+  let promptTokens = 0;
+  let completionTokens = 0;
+  let tokPerSec = Number(peer.tok_per_sec || 0);
+  let gpu = peer.gpu || 'Remote GPU';
+  let tempC = Number(peer.temp_c || 0);
+
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      let ev;
+      try {
+        ev = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (ev.type === 'meta') {
+        if (ev.gpu) gpu = ev.gpu;
+        if (Number.isFinite(Number(ev.tempC ?? ev.temp_c))) tempC = Number(ev.tempC ?? ev.temp_c);
+        if (typeof onMeta === 'function') onMeta(ev);
+      } else if (ev.type === 'delta' || ev.type === 'content') {
+        const chunk = String(ev.content ?? ev.text ?? '');
+        if (chunk) {
+          fullText += chunk;
+          if (typeof onDelta === 'function') onDelta(chunk);
+        }
+      } else if (ev.type === 'done') {
+        if (Number.isFinite(Number(ev.promptTokens ?? ev.prompt_tokens))) {
+          promptTokens = Number(ev.promptTokens ?? ev.prompt_tokens);
+        }
+        if (Number.isFinite(Number(ev.completionTokens ?? ev.completion_tokens))) {
+          completionTokens = Number(ev.completionTokens ?? ev.completion_tokens);
+        }
+        if (Number.isFinite(Number(ev.tokPerSec ?? ev.tok_per_sec))) {
+          tokPerSec = Number(ev.tokPerSec ?? ev.tok_per_sec);
+        }
+        if (ev.gpu) gpu = ev.gpu;
+        if (Number.isFinite(Number(ev.tempC ?? ev.temp_c))) tempC = Number(ev.tempC ?? ev.temp_c);
+      } else if (ev.type === 'error') {
+        const err = new Error(String(ev.error || 'Remote worker inference failed'));
+        err.httpStatus = 502;
+        throw err;
+      }
+    }
+  }
+
+  // Update cached live telemetry on peer entry in p2pPool
+  const peerRecord = p2pPool.peers.get(String(peer.worker || '').trim().toLowerCase());
+  if (peerRecord) {
+    if (tokPerSec > 0) peerRecord.tok_per_sec = Number(tokPerSec.toFixed(1));
+    if (tempC > 0) peerRecord.temp_c = tempC;
+    peerRecord.active_model = targetModelId;
+  }
+
+  return {
+    content: fullText.trim(),
+    promptTokens: promptTokens || Math.max(1, Math.ceil(`${system}\n${prompt}`.length / 4)),
+    completionTokens: completionTokens || Math.max(1, Math.ceil(fullText.length / 4)),
+    tokPerSec,
+    gpu,
+    tempC,
+  };
 }
 
 function decodeWorkloadMask(mask) {
@@ -1044,8 +1228,31 @@ const SURFACE_ROUTES = new Set(['/app', '/stake', '/worker', '/operator']);
 
 const server = http.createServer(async (req, res) => {
   try {
+    // 1. Strict CORS Allowlist (never reflects arbitrary origins, never `*`)
+    const corsHeaders = buildCorsHeaders(req.headers.origin, CORS_ORIGINS);
+    for (const [k, v] of Object.entries(corsHeaders)) {
+      res.setHeader(k, v);
+    }
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
     const reqUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
     const pathname = reqUrl.pathname;
+
+    // 2. Public Demo Mode fail-closed security guard (MAGMA_PUBLIC_DEMO_MODE=true)
+    const demoGuard = checkPublicDemoAccess({
+      method: req.method,
+      pathname,
+      authHeader: req.headers.authorization,
+      publicDemoMode: PUBLIC_DEMO_MODE,
+      adminToken: ADMIN_TOKEN,
+    });
+    if (!demoGuard.allowed) {
+      return sendJson(res, demoGuard.status || 403, { ok: false, error: demoGuard.error });
+    }
 
     if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
       const surfacesEnabled = clientConfig.isFeatureEnabled('ff_role_separated_surfaces');
@@ -1100,10 +1307,11 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 403, { ok: false, error: guard.reason });
         }
       }
-      const w = readGpuPassport();
+      await syncLocalWorkerIntoPool();
+      const eligibleModels = getAggregatedEligibleModels();
       const annotatedCatalog = getActiveCatalog().map((m) => ({
         ...m,
-        available: w.eligible_models.includes(m.id),
+        available: eligibleModels.includes(m.id),
       }));
       return sendJson(res, 200, buildOpenAiModelsResponse(annotatedCatalog), {
         'X-Magma-Profile': clientConfig.profileName,
@@ -1116,10 +1324,11 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_agent_harness_gateway' });
       }
       const reqBody = JSON.parse((await readBody(req)) || '{}');
-      const w = readGpuPassport();
+      await syncLocalWorkerIntoPool();
+      const eligibleModels = getAggregatedEligibleModels();
       const antiDowngradeEnabled = clientConfig.isFeatureEnabled('ff_anti_model_downgrade');
       const parsed = parseOpenAiChatRequest(reqBody, getActiveCatalog(), {
-        eligibleModels: antiDowngradeEnabled ? w.eligible_models : null,
+        eligibleModels: antiDowngradeEnabled ? eligibleModels : null,
         activeModelId: currentModelKey || 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
       });
 
@@ -1135,66 +1344,115 @@ const server = http.createServer(async (req, res) => {
         );
       }
 
-      if (!QVAC_PRESETS[parsed.model]) {
-        return sendJson(
-          res,
-          503,
-          {
-            error: {
-              message: `Model '${parsed.model}' is not loadable on this worker node (Anti-Model-Downgrade enforced).`,
-              type: 'magma_anti_downgrade_error',
-              code: 'model_not_available_no_downgrade',
-            },
-          },
-          {
-            'X-Magma-Anti-Downgrade': 'enforced',
-            'X-Magma-Profile': clientConfig.profileName,
-          }
-        );
-      }
-
-      try {
-        await ensureModelLoaded(parsed.model);
-      } catch (loadErr) {
-        return sendJson(
-          res,
-          503,
-          {
-            error: {
-              message: `Requested QVAC model '${parsed.model}' is not currently loaded (${sanitizeSecretText(loadErr?.message || 'unavailable')}). Silent downgrade prohibited.`,
-              type: 'magma_anti_downgrade_error',
-              code: 'model_not_available_no_downgrade',
-            },
-          },
-          {
-            'X-Magma-Anti-Downgrade': 'enforced',
-            'X-Magma-Profile': clientConfig.profileName,
-          }
-        );
-      }
-
-      if (!modelId) {
-        return sendJson(
-          res,
-          503,
-          {
-            error: {
-              message: `QVAC runtime model '${parsed.model}' is not ready (Anti-Model-Downgrade enforced).`,
-              type: 'magma_anti_downgrade_error',
-              code: 'model_not_available_no_downgrade',
-            },
-          },
-          {
-            'X-Magma-Anti-Downgrade': 'enforced',
-            'X-Magma-Profile': clientConfig.profileName,
-          }
-        );
-      }
-
-      const thinkingFlagEnabled = clientConfig.isFeatureEnabled('ff_qwen3_thinking_sublevel');
-      const effectiveThinking = thinkingFlagEnabled ? Boolean(parsed.thinking) : false;
-      const effectiveThinkingMode = effectiveThinking ? 'deep' : 'fast';
       const meta = CATALOG.find((m) => m.id === parsed.model) || CATALOG.find((m) => m.id === currentModelKey);
+      let effectiveMaxTokens = parsed.maxTokens || null;
+      const clientIp = extractClientIp(req);
+      const ipSubnet = deriveIpSubnet(clientIp);
+
+      // In Public Demo Mode, strictly enforce Free Tier fair-use rate limits & Class S/M gating
+      if (PUBLIC_DEMO_MODE) {
+        const existingToken = extractFreeRefToken(req);
+        const verified = existingToken ? verifyFreeRefCookie(FREE_ROUTING_SECRET, existingToken) : { valid: false };
+        const sessionId = verified.valid ? verified.payload.sid : '';
+        const lease = freeRateLimiter.checkAndConsume({
+          ipSubnet,
+          sessionId,
+          modelMeta: meta,
+          requestedMaxTokens: parsed.maxTokens,
+          promptLen: String(parsed.userPrompt || '').trim().length,
+        });
+        if (!lease.ok) {
+          const extraHeaders = lease.retry_after_secs ? { 'Retry-After': String(lease.retry_after_secs) } : {};
+          return sendJson(res, lease.status || 429, { error: { message: lease.error, type: 'magma_fair_use_error' }, ...lease }, extraHeaders);
+        }
+        effectiveMaxTokens = lease.effectiveMaxTokens;
+      }
+
+      // Select target worker (prefer remote worker if NO_LOCAL_GPU or routed via P2P pool)
+      const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
+      const rankedPeers = p2pPool.selectFairWorkerWithFailover(parsed.model, { maxTempC });
+      const selectedPeer = rankedPeers[0] || null;
+      const useRemoteWorker = Boolean(selectedPeer && isRemoteWorkerPeer(selectedPeer));
+
+      if (!useRemoteWorker) {
+        if (NO_LOCAL_GPU) {
+          return sendJson(
+            res,
+            503,
+            {
+              error: {
+                message: `No healthy remote GPU worker currently available for '${parsed.model}' (0-GPU Trust Node, Anti-Model-Downgrade enforced).`,
+                type: 'magma_anti_downgrade_error',
+                code: 'model_not_available_no_downgrade',
+              },
+            },
+            {
+              'X-Magma-Anti-Downgrade': 'enforced',
+              'X-Magma-Profile': clientConfig.profileName,
+            }
+          );
+        }
+        await loadQvacSdk();
+        if (!QVAC_PRESETS[parsed.model]) {
+          return sendJson(
+            res,
+            503,
+            {
+              error: {
+                message: `Model '${parsed.model}' is not loadable on this worker node (Anti-Model-Downgrade enforced).`,
+                type: 'magma_anti_downgrade_error',
+                code: 'model_not_available_no_downgrade',
+              },
+            },
+            {
+              'X-Magma-Anti-Downgrade': 'enforced',
+              'X-Magma-Profile': clientConfig.profileName,
+            }
+          );
+        }
+        try {
+          await ensureModelLoaded(parsed.model);
+        } catch (loadErr) {
+          return sendJson(
+            res,
+            503,
+            {
+              error: {
+                message: `Requested QVAC model '${parsed.model}' is not currently loaded (${sanitizeSecretText(loadErr?.message || 'unavailable')}). Silent downgrade prohibited.`,
+                type: 'magma_anti_downgrade_error',
+                code: 'model_not_available_no_downgrade',
+              },
+            },
+            {
+              'X-Magma-Anti-Downgrade': 'enforced',
+              'X-Magma-Profile': clientConfig.profileName,
+            }
+          );
+        }
+        if (!modelId) {
+          return sendJson(
+            res,
+            503,
+            {
+              error: {
+                message: `QVAC runtime model '${parsed.model}' is not ready (Anti-Model-Downgrade enforced).`,
+                type: 'magma_anti_downgrade_error',
+                code: 'model_not_available_no_downgrade',
+              },
+            },
+            {
+              'X-Magma-Anti-Downgrade': 'enforced',
+              'X-Magma-Profile': clientConfig.profileName,
+            }
+          );
+        }
+      }
+
+      const w = useRemoteWorker ? selectedPeer : readGpuPassport();
+      const workerAddr = useRemoteWorker ? selectedPeer.worker : ROLE_ADDRESSES.worker;
+      const thinkingFlagEnabled = clientConfig.isFeatureEnabled('ff_qwen3_thinking_sublevel');
+      const effectiveThinking = thinkingFlagEnabled && !PUBLIC_DEMO_MODE ? Boolean(parsed.thinking) : false;
+      const effectiveThinkingMode = effectiveThinking ? 'deep' : 'fast';
       const supportsThinking = Boolean(meta?.supportsThinking);
       const effectivePrompt = supportsThinking
         ? `${parsed.userPrompt} ${effectiveThinking ? '/think' : '/no_think'}`
@@ -1213,9 +1471,131 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      p2pPool.incrementWorkerLoad(ROLE_ADDRESSES.worker, 1);
+      p2pPool.incrementWorkerLoad(workerAddr, 1);
       try {
-        const run = completion({
+        if (useRemoteWorker) {
+          if (parsed.stream) {
+            const prePromptTokens = await countTokensSafe(`${parsed.systemPrompt}\n${parsed.userPrompt}`);
+            const preCu = computeAuthoritativeCu({
+              totalTokens: prePromptTokens,
+              workload: parsed.workload,
+              modelMult: meta?.mult || 1,
+              tokensPerCu: TOKENS_PER_CU,
+            });
+            const sseHeaders = {
+              ...buildMagmaTransparencyHeaders({
+                modelId: parsed.model,
+                modelClass: meta?.cls || w.max_class,
+                thinkingMode: effectiveThinkingMode,
+                cuUsed: preCu,
+                usdtMicroCost: preCu * activeMicroUsdtPerCu,
+                workerId: workerAddr,
+                profileName: clientConfig.profileName,
+              }),
+              'X-Magma-Worker-Gpu': String(w.gpu || 'Remote GPU'),
+              'X-Magma-Worker-Temp': String(w.temp_c ?? 0),
+            };
+            res.writeHead(200, {
+              'Content-Type': 'text/event-stream; charset=utf-8',
+              'Cache-Control': 'no-cache',
+              Connection: 'keep-alive',
+              ...sseHeaders,
+            });
+            res.write(
+              buildOpenAiSseChunk({
+                id: completionId,
+                model: parsed.model,
+                delta: { role: 'assistant', content: '' },
+                finishReason: null,
+                created,
+              })
+            );
+            const remoteStats = await dispatchRemoteInferStream({
+              peer: selectedPeer,
+              modelId: parsed.model,
+              system: parsed.systemPrompt,
+              prompt: effectivePrompt,
+              maxTokens: effectiveMaxTokens || 512,
+              onDelta: (chunk) => {
+                res.write(
+                  buildOpenAiSseChunk({
+                    id: completionId,
+                    model: parsed.model,
+                    delta: { content: chunk },
+                    finishReason: null,
+                    created,
+                  })
+                );
+              },
+            });
+            if (PUBLIC_DEMO_MODE) {
+              const cuUsed = computeAuthoritativeCu({
+                totalTokens: remoteStats.promptTokens + remoteStats.completionTokens,
+                workload: parsed.workload,
+                modelMult: meta?.mult || 1,
+                tokensPerCu: TOKENS_PER_CU,
+              });
+              freeLedger.recordFreeCu(workerAddr, cuUsed);
+            }
+            res.write(
+              buildOpenAiSseChunk({
+                id: completionId,
+                model: parsed.model,
+                delta: {},
+                finishReason: 'stop',
+                created,
+              })
+            );
+            res.write(OPENAI_SSE_DONE);
+            res.end();
+            return;
+          }
+
+          const remoteStats = await dispatchRemoteInferStream({
+            peer: selectedPeer,
+            modelId: parsed.model,
+            system: parsed.systemPrompt,
+            prompt: effectivePrompt,
+            maxTokens: effectiveMaxTokens || 512,
+          });
+          const totalTokens = remoteStats.promptTokens + remoteStats.completionTokens;
+          const cuUsed = computeAuthoritativeCu({
+            totalTokens,
+            workload: parsed.workload,
+            modelMult: meta?.mult || 1,
+            tokensPerCu: TOKENS_PER_CU,
+          });
+          if (PUBLIC_DEMO_MODE) freeLedger.recordFreeCu(workerAddr, cuUsed);
+          const magmaHeaders = {
+            ...buildMagmaTransparencyHeaders({
+              modelId: parsed.model,
+              modelClass: meta?.cls || w.max_class,
+              thinkingMode: effectiveThinkingMode,
+              cuUsed,
+              usdtMicroCost: cuUsed * activeMicroUsdtPerCu,
+              workerId: workerAddr,
+              profileName: clientConfig.profileName,
+            }),
+            'X-Magma-Worker-Gpu': String(remoteStats.gpu || w.gpu || 'Remote GPU'),
+            'X-Magma-Worker-Temp': String(remoteStats.tempC ?? w.temp_c ?? 0),
+          };
+          return sendJson(
+            res,
+            200,
+            buildOpenAiChatCompletion({
+              id: completionId,
+              model: parsed.model,
+              content: remoteStats.content,
+              promptTokens: remoteStats.promptTokens,
+              completionTokens: remoteStats.completionTokens,
+              created,
+              magmaHeaders,
+            }),
+            magmaHeaders
+          );
+        }
+
+        const run = qvacSdk.completion({
           modelId,
           history: [
             { role: 'system', content: parsed.systemPrompt },
@@ -1223,6 +1603,7 @@ const server = http.createServer(async (req, res) => {
           ],
           stream: true,
           captureThinking: true,
+          ...(effectiveMaxTokens ? { maxTokens: effectiveMaxTokens } : {}),
         });
 
         if (parsed.stream) {
@@ -1233,15 +1614,19 @@ const server = http.createServer(async (req, res) => {
             modelMult: meta?.mult || 1,
             tokensPerCu: TOKENS_PER_CU,
           });
-          const sseHeaders = buildMagmaTransparencyHeaders({
-            modelId: parsed.model,
-            modelClass: meta?.cls || w.max_class,
-            thinkingMode: effectiveThinkingMode,
-            cuUsed: preCu,
-            usdtMicroCost: preCu * activeMicroUsdtPerCu,
-            workerId: w.worker,
-            profileName: clientConfig.profileName,
-          });
+          const sseHeaders = {
+            ...buildMagmaTransparencyHeaders({
+              modelId: parsed.model,
+              modelClass: meta?.cls || w.max_class,
+              thinkingMode: effectiveThinkingMode,
+              cuUsed: preCu,
+              usdtMicroCost: preCu * activeMicroUsdtPerCu,
+              workerId: workerAddr,
+              profileName: clientConfig.profileName,
+            }),
+            'X-Magma-Worker-Gpu': String(w.gpu || 'Local GPU'),
+            'X-Magma-Worker-Temp': String(w.temp_c ?? 0),
+          };
 
           res.writeHead(200, {
             'Content-Type': 'text/event-stream; charset=utf-8',
@@ -1304,16 +1689,21 @@ const server = http.createServer(async (req, res) => {
           modelMult: meta?.mult || 1,
           tokensPerCu: TOKENS_PER_CU,
         });
+        if (PUBLIC_DEMO_MODE) freeLedger.recordFreeCu(workerAddr, cuUsed);
         const usdtMicroCost = cuUsed * activeMicroUsdtPerCu;
-        const magmaHeaders = buildMagmaTransparencyHeaders({
-          modelId: parsed.model,
-          modelClass: meta?.cls || w.max_class,
-          thinkingMode: effectiveThinkingMode,
-          cuUsed,
-          usdtMicroCost,
-          workerId: w.worker,
-          profileName: clientConfig.profileName,
-        });
+        const magmaHeaders = {
+          ...buildMagmaTransparencyHeaders({
+            modelId: parsed.model,
+            modelClass: meta?.cls || w.max_class,
+            thinkingMode: effectiveThinkingMode,
+            cuUsed,
+            usdtMicroCost,
+            workerId: workerAddr,
+            profileName: clientConfig.profileName,
+          }),
+          'X-Magma-Worker-Gpu': String(w.gpu || 'Local GPU'),
+          'X-Magma-Worker-Temp': String(w.temp_c ?? 0),
+        };
 
         return sendJson(
           res,
@@ -1330,7 +1720,7 @@ const server = http.createServer(async (req, res) => {
           magmaHeaders
         );
       } finally {
-        p2pPool.incrementWorkerLoad(ROLE_ADDRESSES.worker, -1);
+        p2pPool.incrementWorkerLoad(workerAddr, -1);
       }
     }
 
@@ -1397,7 +1787,7 @@ const server = http.createServer(async (req, res) => {
         network: 'Magma Verified Alpha',
         tier: 'Verified',
         stake_usdt: 100000,
-        workers_online: Math.max(1, peersHealthy),
+        workers_online: NO_LOCAL_GPU ? peersHealthy : Math.max(1, peersHealthy),
         active_model: currentModelKey,
         client_profile: clientConfig.profileName,
         deployed_version: clientConfig.deployedVersion,
@@ -1412,12 +1802,77 @@ const server = http.createServer(async (req, res) => {
         operator_plan_studio: planStudioEnabled,
         weighted_fair_routing: fairRoutingEnabled,
         freemium_pool: freemiumEnabled,
+        public_demo_mode: PUBLIC_DEMO_MODE,
+        no_local_gpu: NO_LOCAL_GPU,
         tokens_per_cu: TOKENS_PER_CU,
         micro_usdt_per_cu: MICRO_USDT_PER_CU,
         default_starter_cu: DEFAULT_STARTER_CU,
         peers_healthy: peersHealthy,
         explorer_url: EXPLORER_URL,
         role_separated_surfaces: clientConfig.isFeatureEnabled('ff_role_separated_surfaces'),
+      });
+    }
+
+    if (req.method === 'GET' && pathname === '/public/info') {
+      await syncLocalWorkerIntoPool();
+      const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
+      const ipSubnet = deriveIpSubnet(extractClientIp(req));
+      const existingToken = extractFreeRefToken(req);
+      const verified = existingToken ? verifyFreeRefCookie(FREE_ROUTING_SECRET, existingToken) : { valid: false };
+      const sessionId = verified.valid ? verified.payload.sid : '';
+      const rateLimit = freeRateLimiter.peekStatus({ ipSubnet, sessionId });
+
+      const allPeers = p2pPool.listPeers({ maxTempC });
+      const healthyPeers = allPeers.filter((p) => p.healthy);
+      const eligibleModels = getAggregatedEligibleModels();
+
+      const sanitizedWorkers = allPeers.map((p) => {
+        const wAddr = String(p.worker || '');
+        const workerShort = wAddr.length > 14 ? `${wAddr.slice(0, 6)}...${wAddr.slice(-4)}` : wAddr;
+        const state = p.quarantined
+          ? 'quarantined'
+          : p.overheated
+            ? 'overheated'
+            : p.stale
+              ? 'stale'
+              : p.healthy
+                ? 'healthy'
+                : 'offline';
+        return {
+          worker_short: workerShort,
+          gpu: p.gpu,
+          vram_free_mib: p.vram_free_mib,
+          vram_total_mib: p.vram_total_mib,
+          temp_c: p.temp_c,
+          tok_per_sec: p.tok_per_sec,
+          models: Array.isArray(p.eligible_models) ? [...p.eligible_models] : [],
+          state,
+        };
+      });
+
+      const activeCatalog = getActiveCatalog().map((m) => ({
+        id: m.id,
+        name: m.name,
+        cls: m.cls,
+        classLabel: m.classLabel,
+        vramLabel: m.vramLabel,
+        mult: m.mult,
+        family: m.family,
+        vertical: m.vertical,
+        available: eligibleModels.includes(m.id),
+      }));
+
+      return sendJson(res, 200, {
+        ok: true,
+        version: clientConfig.deployedVersion,
+        public_demo_mode: PUBLIC_DEMO_MODE,
+        no_local_gpu: NO_LOCAL_GPU,
+        freemium_enabled: freemiumEnabled,
+        rate_limit: rateLimit,
+        workers_online: healthyPeers.length,
+        workers: sanitizedWorkers,
+        free_models: activeCatalog.filter(isFreeTierModel),
+        pro_models: activeCatalog.filter((m) => !isFreeTierModel(m)),
       });
     }
 
@@ -1605,13 +2060,23 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, sel.status || 503, { ok: false, error: sel.error });
       }
 
-      if (!QVAC_PRESETS[targetModelId]) {
-        return sendJson(res, 503, {
-          ok: false,
-          error: `Model '${targetModelId}' is not loadable on this worker node (Anti-Model-Downgrade enforced).`,
-        });
+      const useRemoteWorker = isRemoteWorkerPeer(sel.worker);
+      if (!useRemoteWorker) {
+        if (NO_LOCAL_GPU) {
+          return sendJson(res, 503, {
+            ok: false,
+            error: `No healthy remote GPU worker available for '${targetModelId}' (0-GPU Trust Node).`,
+          });
+        }
+        await loadQvacSdk();
+        if (!QVAC_PRESETS[targetModelId]) {
+          return sendJson(res, 503, {
+            ok: false,
+            error: `Model '${targetModelId}' is not loadable on this worker node (Anti-Model-Downgrade enforced).`,
+          });
+        }
+        await ensureModelLoaded(targetModelId);
       }
-      await ensureModelLoaded(targetModelId);
 
       // Build signed zero-PII attribution cookie (`magma_free_ref`, 7-day TTL)
       const workerAddr = sel.worker.worker;
@@ -1630,12 +2095,20 @@ const server = http.createServer(async (req, res) => {
         w: [...mergedMap.values()],
       });
 
+      const workerGpuInitial = sel.worker.gpu || 'Magma GPU';
+      const workerTempInitial = Number(sel.worker.temp_c || 0);
+      const workerShort = workerAddr.length > 14 ? `${workerAddr.slice(0, 6)}...${workerAddr.slice(-4)}` : workerAddr;
+
       res.writeHead(200, {
         'Content-Type': 'application/x-ndjson; charset=utf-8',
         'Cache-Control': 'no-cache',
         Connection: 'keep-alive',
         'Set-Cookie': `magma_free_ref=${encodeURIComponent(signedRefToken)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${FREE_REF_TTL_SECS}`,
         'X-Magma-Free-Ref': signedRefToken,
+        'X-Magma-Model-Class': String(modelMeta?.cls || sel.worker.max_class || 'LaptopGpu'),
+        'X-Magma-Anti-Downgrade': 'enforced',
+        'X-Magma-Worker-Gpu': String(workerGpuInitial),
+        'X-Magma-Worker-Temp': String(workerTempInitial),
       });
 
       const writeEvent = (obj) => res.write(JSON.stringify(obj) + '\n');
@@ -1643,42 +2116,84 @@ const server = http.createServer(async (req, res) => {
       const supportsThinking = Boolean(modelMeta?.supportsThinking);
       const effectivePrompt = supportsThinking ? `${prompt} /no_think` : prompt;
 
+      writeEvent({
+        type: 'meta',
+        mode: 'free',
+        model: modelMeta ? (modelMeta.name.en || targetModelId) : targetModelId,
+        model_id: targetModelId,
+        worker_short: workerShort,
+        gpu: workerGpuInitial,
+        temp_c: workerTempInitial,
+        remote: useRemoteWorker,
+      });
+
       p2pPool.incrementWorkerLoad(workerAddr, 1);
       try {
-        const run = completion({
-          modelId,
-          history: [
-            { role: 'system', content: system },
-            { role: 'user', content: effectivePrompt },
-          ],
-          stream: true,
-          captureThinking: false,
-          maxTokens: lease.effectiveMaxTokens,
-        });
-
+        let pt = 0;
+        let ct = 0;
         let tokPerSec = 0;
-        let streamedChars = 0;
-        const maxApproxChars = lease.effectiveMaxTokens * 6;
-        for await (const ev of run.events) {
-          if (ev.type === 'contentDelta' && ev.text) {
-            if (streamedChars < maxApproxChars) {
-              writeEvent({ type: 'content', text: ev.text });
-              streamedChars += ev.text.length;
+        let finalGpu = workerGpuInitial;
+        let finalTempC = workerTempInitial;
+
+        if (useRemoteWorker) {
+          let streamedChars = 0;
+          const maxApproxChars = lease.effectiveMaxTokens * 6;
+          const remoteStats = await dispatchRemoteInferStream({
+            peer: sel.worker,
+            modelId: targetModelId,
+            system,
+            prompt: effectivePrompt,
+            maxTokens: lease.effectiveMaxTokens,
+            onDelta: (chunk) => {
+              if (streamedChars < maxApproxChars) {
+                writeEvent({ type: 'content', text: chunk, content: chunk });
+                streamedChars += chunk.length;
+              }
+            },
+          });
+          pt = remoteStats.promptTokens;
+          ct = Math.min(lease.effectiveMaxTokens, remoteStats.completionTokens);
+          tokPerSec = remoteStats.tokPerSec;
+          finalGpu = remoteStats.gpu || finalGpu;
+          finalTempC = remoteStats.tempC || finalTempC;
+        } else {
+          const run = qvacSdk.completion({
+            modelId,
+            history: [
+              { role: 'system', content: system },
+              { role: 'user', content: effectivePrompt },
+            ],
+            stream: true,
+            captureThinking: false,
+            maxTokens: lease.effectiveMaxTokens,
+          });
+
+          let streamedChars = 0;
+          const maxApproxChars = lease.effectiveMaxTokens * 6;
+          for await (const ev of run.events) {
+            if (ev.type === 'contentDelta' && ev.text) {
+              if (streamedChars < maxApproxChars) {
+                writeEvent({ type: 'content', text: ev.text, content: ev.text });
+                streamedChars += ev.text.length;
+              }
+            } else if (ev.type === 'completionStats' && ev.stats?.tokensPerSecond) {
+              tokPerSec = ev.stats.tokensPerSecond;
             }
-          } else if (ev.type === 'completionStats' && ev.stats?.tokensPerSecond) {
-            tokPerSec = ev.stats.tokensPerSecond;
           }
+
+          const final = await run.final;
+          const content = (final?.contentText || final?.raw?.fullText || '').trim();
+          if (!tokPerSec && final?.stats?.tokensPerSecond) {
+            tokPerSec = final.stats.tokensPerSecond;
+          }
+          pt = await countTokensSafe(`${system}\n${prompt}`);
+          ct = Math.min(lease.effectiveMaxTokens, await countTokensSafe(content));
+          const localPassport = readGpuPassport();
+          finalGpu = localPassport.gpu;
+          finalTempC = localPassport.temp_c;
         }
 
-        const final = await run.final;
-        const content = (final?.contentText || final?.raw?.fullText || '').trim();
         const elapsed_ms = Date.now() - t0;
-        if (!tokPerSec && final?.stats?.tokensPerSecond) {
-          tokPerSec = final.stats.tokensPerSecond;
-        }
-
-        const pt = await countTokensSafe(`${system}\n${prompt}`);
-        const ct = Math.min(lease.effectiveMaxTokens, await countTokensSafe(content));
         const total_tokens = pt + ct;
         const free_cu = computeAuthoritativeCu({
           totalTokens: total_tokens,
@@ -1690,14 +2205,17 @@ const server = http.createServer(async (req, res) => {
         // CRITICAL: record ONLY in FreeTierLedger (NEVER in paid sessionCuUsage!)
         freeLedger.recordFreeCu(workerAddr, free_cu);
 
-        const gpu_temp_c = readGpuPassport().temp_c;
         writeEvent({
           type: 'done',
           mode: 'free',
           model: modelMeta ? (modelMeta.name.en || targetModelId) : targetModelId,
-          worker: workerAddr,
+          worker: PUBLIC_DEMO_MODE ? workerShort : workerAddr,
+          worker_short: workerShort,
+          gpu: finalGpu,
           prompt_tokens: pt,
           completion_tokens: ct,
+          promptTokens: pt,
+          completionTokens: ct,
           total_tokens,
           free_cu,
           max_tokens: lease.effectiveMaxTokens,
@@ -1707,7 +2225,9 @@ const server = http.createServer(async (req, res) => {
           free_ref_token: signedRefToken,
           elapsed_ms,
           tok_per_sec: Number(tokPerSec.toFixed(1)),
-          gpu_temp_c,
+          tokPerSec: Number(tokPerSec.toFixed(1)),
+          gpu_temp_c: finalTempC,
+          tempC: finalTempC,
         });
         res.end();
         return;
@@ -1876,22 +2396,49 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (req.method === 'GET' && pathname === '/p2p/peers') {
+    if (req.method === 'GET' && (pathname === '/p2p/peers' || pathname === '/p2p/workers')) {
       await syncLocalWorkerIntoPool();
       const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
       const peers = p2pPool.listPeers({ maxTempC });
+      const exposedPeers =
+        PUBLIC_DEMO_MODE && pathname === '/p2p/workers'
+          ? peers.map((p) => {
+              const wAddr = String(p.worker || '');
+              return {
+                worker_short: wAddr.length > 14 ? `${wAddr.slice(0, 6)}...${wAddr.slice(-4)}` : wAddr,
+                gpu: p.gpu,
+                vram_free_mib: p.vram_free_mib,
+                vram_total_mib: p.vram_total_mib,
+                temp_c: p.temp_c,
+                tok_per_sec: p.tok_per_sec,
+                eligible_models: p.eligible_models,
+                healthy: p.healthy,
+                transport_mode: p.transport_mode,
+              };
+            })
+          : peers;
       return sendJson(res, 200, {
         ok: true,
         p2p_enabled: p2pEnabled,
         peers_total: peers.length,
         peers_healthy: peers.filter((p) => p.healthy).length,
-        peers,
+        peers: exposedPeers,
+        workers: exposedPeers,
       });
     }
 
     if (req.method === 'POST' && pathname === '/p2p/heartbeat') {
       if (!p2pEnabled) {
         return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_multi_worker_p2p' });
+      }
+      if (WORKER_JOIN_TOKEN) {
+        const providedWorkerToken = req.headers['x-magma-worker-token'];
+        if (!timingSafeTokenEqual(providedWorkerToken, WORKER_JOIN_TOKEN)) {
+          return sendJson(res, 401, {
+            ok: false,
+            error: 'Invalid or missing X-Magma-Worker-Token',
+          });
+        }
       }
       const body = JSON.parse((await readBody(req)) || '{}');
       const hbPayload = body.payload && typeof body.payload === 'object' ? { ...body.payload } : { ...body };
@@ -2240,7 +2787,8 @@ const server = http.createServer(async (req, res) => {
 
       p2pPool.incrementWorkerLoad(ROLE_ADDRESSES.worker, 1);
       try {
-        const run = completion({
+        await loadQvacSdk();
+        const run = qvacSdk.completion({
           modelId,
           history: [
             { role: 'system', content: system },
@@ -2551,8 +3099,8 @@ const server = http.createServer(async (req, res) => {
 
 async function shutdown() {
   server.close();
-  if (modelId) { try { await unloadModel({ modelId, clearStorage: false }); } catch {} }
-  try { await close(); } catch {}
+  if (modelId && qvacSdk) { try { await qvacSdk.unloadModel({ modelId, clearStorage: false }); } catch {} }
+  if (qvacSdk) { try { await qvacSdk.close(); } catch {} }
   process.exit(0);
 }
 process.on('SIGINT', shutdown);
@@ -2565,10 +3113,11 @@ process.on('unhandledRejection', (reason) => {
 
 await initQvac();
 await syncLocalWorkerIntoPool();
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(PORT, BIND_HOST, () => {
   console.log(`==================================================================`);
-  console.log(`  MAGMA CONSOLE ONLINE -> http://127.0.0.1:${PORT}`);
+  console.log(`  MAGMA CONSOLE ONLINE -> http://${BIND_HOST}:${PORT}`);
   console.log(`  Profilo CMDB   : ${clientConfig.profileName} (${clientConfig.deployedVersion})`);
+  console.log(`  Cloud Pilot    : demo=${PUBLIC_DEMO_MODE} | no_local_gpu=${NO_LOCAL_GPU} | cors=${CORS_ORIGINS.length} origins`);
   console.log(
     `  Wallet Mode    : ${
       gaslessEnabled
@@ -2578,7 +3127,7 @@ server.listen(PORT, '127.0.0.1', () => {
           : 'Anvil Local Cast'
     }`
   );
-  console.log(`  Modello attivo : ${currentModelKey}`);
+  console.log(`  Modello attivo : ${NO_LOCAL_GPU ? 'remote-worker-dispatch' : currentModelKey}`);
   console.log(`  EVM RPC        : ${RPC_URL}`);
   if (EXPLORER_URL) console.log(`  Explorer       : ${EXPLORER_URL}`);
   console.log(`==================================================================`);

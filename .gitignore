@@ -17,6 +17,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+!.env.*.example
 
 # Untracked local scratch files (preserved on disk, excluded from Git)
 workspace/Nuovo Documento di testo.txt

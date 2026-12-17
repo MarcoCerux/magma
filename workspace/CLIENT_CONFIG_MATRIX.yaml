@@ -8,7 +8,7 @@
 metadata:
   schema_version: "2.0.0"
   project: "Magma (magma.crypto)"
-  last_updated: "2026-12-03"
+  last_updated: "2026-12-17"
   owner: "Configuration Management Agent"
   git_initialized: true
   git_branch: "main"
@@ -319,6 +319,15 @@ product_versions:
     eip170_runtime_bytes: 23893
     audit_pack: "docs/AUDIT-PACK-v0.9.0.md"
 
+  v0.9.2-cloud-pilot:
+    branch: "main"
+    status: "active-cloud-pilot-ready"
+    release_date: "2026-12-17"
+    kaizen_cards:
+      - "KZ-024"
+    summary: "Public Cloud Pilot Pack (Setup A: Hetzner 0-GPU Trust Node + Vast.ai GPU Worker), Fail-Closed Public Demo Guard, CORS Allowlist, Remote NDJSON Dispatch & Live Landing Widget"
+    eip170_runtime_bytes: 23893
+
 distribution_artifacts:
   magma-app-web:
     role: "Client AI Mobile/Laptop"
@@ -393,6 +402,17 @@ distribution_artifacts:
     ipfs_compatible: true
     workflow: ".github/workflows/pages.yml"
     status: "active-v0.7.0-landing-pages"
+
+  magma-cloud-pilot:
+    role: "Public Live Demo & Founding Cloud Pilot (Setup A: Hetzner 0-GPU + Vast.ai GPU)"
+    channel: "docker-compose-hetzner-vast"
+    artifact_files:
+      - "deploy/cloud-pilot/Dockerfile.trust-node"
+      - "deploy/cloud-pilot/docker-compose.trust-node.yml"
+      - "deploy/cloud-pilot/Dockerfile.vast-worker"
+      - "deploy/cloud-pilot/start-vast-worker.sh"
+      - "docs/CLOUD-PILOT-SETUP-GUIDE.md"
+    status: "active-v0.9.2-cloud-pilot"
 
 feature_flag_registry:
   ff_pro_rata_cu_settlement:
@@ -649,11 +669,23 @@ feature_flag_registry:
       - "qvac-runtime/magma-console-server.mjs"
       - "web/index.html"
 
+  ff_public_cloud_pilot:
+    status: "active"
+    default_enabled: false
+    introduced_in: "v0.9.2-cloud-pilot"
+    layer: "console + worker + deploy + landing"
+    description: "Abilita la modalita Public Cloud Pilot (Setup A: Hetzner 0-GPU + Vast.ai GPU) con fail-closed public demo guard, CORS allowlist e remote NDJSON worker dispatch (attivato nei deploy cloud via MAGMA_PUBLIC_DEMO_MODE=true / MAGMA_NO_LOCAL_GPU=true / MAGMA_CORS_ORIGINS; OFF di default in locale)."
+    code_refs:
+      - "qvac-runtime/magma-console-server.mjs"
+      - "qvac-runtime/magma-qvac-worker.mjs"
+      - "deploy/cloud-pilot/docker-compose.trust-node.yml"
+      - "site/index.html"
+
 clients:
   internal-staging:
     client_name: "Magma Internal Staging (Local Workstation)"
     environment: "local-dev-staging"
-    deployed_version: "v0.9.1-audit-pack-sync"
+    deployed_version: "v0.9.2-cloud-pilot"
     branch: "main"
     sla_tier: "internal"
     trust_network:
@@ -713,7 +745,7 @@ clients:
   sepolia-alpha:
     client_name: "Magma Sepolia Alpha (Public Testnet)"
     environment: "public-testnet-sepolia"
-    deployed_version: "v0.9.1-audit-pack-sync"
+    deployed_version: "v0.9.2-cloud-pilot"
     branch: "main"
     sla_tier: "testnet-alpha"
     trust_network:
@@ -772,7 +804,7 @@ clients:
   arbitrum-sepolia-gasless:
     client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.9.1-audit-pack-sync"
+    deployed_version: "v0.9.2-cloud-pilot"
     branch: "main"
     sla_tier: "testnet-l2-gasless"
     trust_network:
@@ -839,7 +871,7 @@ clients:
   arbitrum-sepolia-eoa:
     client_name: "Magma Arbitrum Sepolia EOA (L2 Explicit Tether WDK EOA)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.9.1-audit-pack-sync"
+    deployed_version: "v0.9.2-cloud-pilot"
     branch: "main"
     sla_tier: "testnet-l2-eoa"
     trust_network:

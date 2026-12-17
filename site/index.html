@@ -1414,8 +1414,190 @@
       color: var(--teal-soft);
     }
 
+    /* Try Magma Live Widget (KZ-024 Cloud Pilot) */
+    .live-shell {
+      background: linear-gradient(155deg, rgba(17, 22, 34, 0.97), rgba(10, 14, 22, 0.98));
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .live-conn-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .live-input,
+    .live-select,
+    .live-textarea {
+      background: #070A0F;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .live-input:focus,
+    .live-select:focus,
+    .live-textarea:focus {
+      border-color: var(--teal);
+    }
+
+    .live-input {
+      flex: 1 1 280px;
+    }
+
+    .live-status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+    }
+
+    .live-status-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 0.86rem;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--warn);
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22);
+    }
+
+    .live-dot.online {
+      background: var(--teal);
+      box-shadow: 0 0 0 4px rgba(0, 196, 167, 0.24);
+    }
+
+    .live-metrics-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .live-controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .live-chips {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .live-chip {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .live-chip:hover {
+      border-color: var(--teal);
+      color: var(--teal-soft);
+    }
+
+    .live-io-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .live-composer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .live-textarea {
+      width: 100%;
+      min-height: 132px;
+      resize: vertical;
+      font-family: var(--font-sans);
+      font-size: 0.93rem;
+      line-height: 1.5;
+    }
+
+    .live-output-wrap {
+      display: flex;
+      flex-direction: column;
+      background: #070A0F;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 184px;
+    }
+
+    .live-output-box {
+      margin: 0;
+      padding: 14px 16px;
+      flex: 1;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: var(--font-sans);
+      font-size: 0.92rem;
+      line-height: 1.58;
+      color: var(--text);
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .live-receipt-bar {
+      padding: 9px 14px;
+      border-top: 1px solid var(--border);
+      background: rgba(17, 22, 34, 0.9);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--teal-soft);
+    }
+
+    .live-footnote {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
     /* Responsive */
     @media (max-width: 1020px) {
+      .live-io-grid {
+        grid-template-columns: 1fr;
+      }
       .hero-grid {
         grid-template-columns: 1fr;
         gap: 28px;
@@ -1487,6 +1669,7 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#try-live" data-i18n="nav_live">Try Live</a>
         <a href="#how-it-works" data-i18n="nav_how">How It Works</a>
         <a href="#qvac-psy" data-i18n="nav_psy">QVAC Psy</a>
         <a href="#harnesses" data-i18n="nav_harnesses">Harnesses</a>
@@ -1531,8 +1714,9 @@
             </div>
 
             <div class="hero-ctas">
-              <a class="btn btn-primary" href="./comic-video/index.html" data-i18n="cta_comic">▶ Watch 60s Comic</a>
-              <a class="btn btn-teal" href="#pilot" data-i18n="cta_pilot">Join Founding 10 Pilot →</a>
+              <a class="btn btn-primary" href="#try-live" data-i18n="cta_try_live">⚡ Try Live Free</a>
+              <a class="btn btn-teal" href="./comic-video/index.html" data-i18n="cta_comic">▶ Watch 60s Comic</a>
+              <a class="btn" href="#pilot" data-i18n="cta_pilot">Join Founding 10 Pilot →</a>
               <a class="btn" href="#harnesses" data-i18n="cta_agent">Connect AI Agent (/v1 • MCP)</a>
               <a class="btn" href="https://github.com/MarcoCerux/magma/blob/main/docs/WHITEPAPER-magma-protocol.en.md" target="_blank" rel="noopener noreferrer" data-i18n="cta_wp_en">Whitepaper (EN)</a>
               <a class="btn" href="https://github.com/MarcoCerux/magma/blob/main/docs/WHITEPAPER-magma-protocol.md" target="_blank" rel="noopener noreferrer" data-i18n="cta_wp_it">Whitepaper (IT)</a>
@@ -1586,6 +1770,80 @@
             <div class="kpi-value" data-i18n="kpi_testnets_val">2 Live Testnets</div>
             <div class="kpi-label" data-i18n="kpi_testnets_lbl">Sepolia L1 + Arbitrum Sepolia L2</div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Try Magma Live Widget (0 USDt Free Tier • Cloud Pilot) -->
+    <section id="try-live">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow eyebrow-teal" data-i18n="live_eyebrow">Interactive Cloud Pilot • 0 USDt</span>
+            <h2 data-i18n="live_title">⚡ Try Magma Live (0 USDt)</h2>
+            <p class="section-desc" data-i18n="live_desc">
+              Test live local-first Tether QVAC &amp; QVAC Psy inference on independent GPUs with signed Anti-Model-Downgrade receipts — zero signup, zero ETH, zero USDt required.
+            </p>
+          </div>
+          <a class="btn btn-sm" href="https://github.com/MarcoCerux/magma/blob/main/docs/CLOUD-PILOT-SETUP-GUIDE.md" target="_blank" rel="noopener noreferrer" data-i18n="live_setup_link">Cloud Pilot Guide ↗</a>
+        </div>
+
+        <div class="live-shell">
+          <!-- Trust Node URL Connection Row -->
+          <div class="live-conn-row">
+            <label for="liveNodeUrl" style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted);" data-i18n="live_url_lbl">Trust Node URL</label>
+            <input id="liveNodeUrl" class="live-input" type="url" placeholder="https://api.your-magma-node.example or http://127.0.0.1:7710" autocomplete="off" />
+            <button id="liveConnectBtn" class="btn btn-teal btn-sm" type="button" data-i18n="live_connect_btn">Connect</button>
+          </div>
+
+          <!-- Live GPU Passport Strip -->
+          <div class="live-status-strip">
+            <div class="live-status-main">
+              <span id="liveStatusDot" class="live-dot" aria-hidden="true"></span>
+              <span id="liveStatusText" data-i18n="live_standby_msg">No public node connected yet — paste your Magma Trust Node HTTPS URL above (or follow docs/CLOUD-PILOT-SETUP-GUIDE.md to launch Setup A in 10 min)</span>
+            </div>
+            <div class="live-metrics-pills">
+              <span id="liveWorkersPill" class="pill-tag">Workers: 0</span>
+              <span id="liveGpuPill" class="pill-tag">GPU: —</span>
+              <span id="liveQuotaPill" class="pill-tag pill-teal">Quota: 20 / 20 req/h</span>
+            </div>
+          </div>
+
+          <!-- Model Selector & Quick Prompt Chips -->
+          <div class="live-controls-row">
+            <select id="liveModelSelect" class="live-select" aria-label="Select Free Tier QVAC Model">
+              <option value="GEMMA4_4B_MULTIMODAL_Q4_K_M">Gemma 4 E4B (Class M • Default)</option>
+              <option value="HEALTHCARE_4B_MEDICAL_Q4_K_M">Tether MedPsy 4B (QVAC Psy • Medicine)</option>
+              <option value="TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M">Tether TranslatePsy 4B (QVAC Psy • Translation)</option>
+              <option value="QWEN3_600M_INST_Q4">Qwen 3 0.6B (Class S • Ultra-Fast)</option>
+            </select>
+
+            <div class="live-chips" role="group" aria-label="Quick Demo Prompts">
+              <button type="button" class="live-chip" data-live-preset="general" data-i18n="live_chip_gen">⚡ Explain Magma</button>
+              <button type="button" class="live-chip" data-live-preset="medpsy" data-i18n="live_chip_med">🩺 MedPsy Triage</button>
+              <button type="button" class="live-chip" data-live-preset="translate" data-i18n="live_chip_tr">🌍 TranslatePsy</button>
+            </div>
+          </div>
+
+          <!-- Composer + Live Streaming Output -->
+          <div class="live-io-grid">
+            <div class="live-composer">
+              <textarea id="livePromptInput" class="live-textarea" rows="4" placeholder="Ask anything to test live QVAC GPU inference (max 512 tokens, 0 USDt)..."></textarea>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                <span style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-dim);" data-i18n="live_fair_hint">Class S/M • max 512 tok • HMAC anti-self-farming</span>
+                <button id="liveSendBtn" type="button" class="btn btn-primary btn-sm" data-i18n="live_send_btn">⚡ Send Free (0 USDt)</button>
+              </div>
+            </div>
+
+            <div class="live-output-wrap">
+              <pre id="liveOutputBox" class="live-output-box" data-i18n="live_output_placeholder">Connect a live Magma Trust Node above and send a prompt to stream verified GPU tokens here.</pre>
+              <div id="liveReceiptBar" class="live-receipt-bar" data-i18n="live_receipt_idle">Receipt: Standby • Anti-Downgrade HTTP 503 Armed</div>
+            </div>
+          </div>
+
+          <p class="live-footnote" data-i18n="live_footnote">
+            Free Tier runs on 8 GB Class S/M GPUs (0 USDt for you) — Workers still earn real USDt from the on-chain Free-Tier Growth Pool (70% Free CU + 30% Conversion Bonus). Upgrade to Pro Pass ($10 = 200k CU) for Class L/XL.
+          </p>
         </div>
       </div>
     </section>
@@ -2269,6 +2527,7 @@
 
       var I18N = {
         en: {
+          nav_live: 'Try Live',
           nav_how: 'How It Works',
           nav_psy: 'QVAC Psy',
           nav_harnesses: 'Harnesses',
@@ -2283,6 +2542,7 @@
           val_gpu: 'Parallel GPUs',
           val_freedom: 'Freedom of Use',
           val_unity: 'Strength in Unity',
+          cta_try_live: '⚡ Try Live Free',
           cta_comic: '▶ Watch 60s Comic',
           cta_pilot: 'Join Founding 10 Pilot →',
           cta_agent: 'Connect AI Agent (/v1 • MCP)',
@@ -2302,6 +2562,31 @@
           kpi_models_lbl: 'QVAC Psy + Gemma 4 + Qwen 3.5/3.8',
           kpi_testnets_val: '2 Live Testnets',
           kpi_testnets_lbl: 'Sepolia L1 + Arbitrum Sepolia L2',
+          live_eyebrow: 'Interactive Cloud Pilot • 0 USDt',
+          live_title: '⚡ Try Magma Live (0 USDt)',
+          live_desc: 'Test live local-first Tether QVAC & QVAC Psy inference on independent GPUs with signed Anti-Model-Downgrade receipts — zero signup, zero ETH, zero USDt required.',
+          live_setup_link: 'Cloud Pilot Guide ↗',
+          live_url_lbl: 'Trust Node URL',
+          live_connect_btn: 'Connect',
+          live_standby_msg: 'No public node connected yet — paste your Magma Trust Node HTTPS URL above (or follow docs/CLOUD-PILOT-SETUP-GUIDE.md to launch Setup A in 10 min)',
+          live_connected_msg: 'Live Connected • Magma Cloud Pilot Ready',
+          live_unreachable_msg: 'Standby — node unreachable right now. Verify HTTPS URL or follow docs/CLOUD-PILOT-SETUP-GUIDE.md',
+          live_invalid_url: 'Invalid URL: only https:// (or local http://127.0.0.1 / http://localhost) is allowed.',
+          live_chip_gen: '⚡ Explain Magma',
+          live_chip_med: '🩺 MedPsy Triage',
+          live_chip_tr: '🌍 TranslatePsy',
+          live_prompt_gen: 'In 3 short bullet points, explain why Magma settles decentralized GPU compute in pure USDt instead of a speculative token.',
+          live_prompt_med: 'Explain in clear patient-friendly terms the difference between systolic and diastolic blood pressure, with a brief note to consult a clinician.',
+          live_prompt_tr: 'Translate into Italian, Spanish, and French: "Decentralized open-weight AI verified directly on independent GPUs."',
+          live_prompt_placeholder: 'Ask anything to test live QVAC GPU inference (max 512 tokens, 0 USDt)...',
+          live_fair_hint: 'Class S/M • max 512 tok • HMAC anti-self-farming',
+          live_send_btn: '⚡ Send Free (0 USDt)',
+          live_sending_btn: 'Streaming...',
+          live_output_placeholder: 'Connect a live Magma Trust Node above and send a prompt to stream verified GPU tokens here.',
+          live_receipt_idle: 'Receipt: Standby • Anti-Downgrade HTTP 503 Armed',
+          live_connect_first: 'Connect a live Magma Trust Node HTTPS URL first (or start locally on http://127.0.0.1:7710).',
+          live_streaming_msg: 'Streaming live tokens from GPU worker...',
+          live_footnote: 'Free Tier runs on 8 GB Class S/M GPUs (0 USDt for you) — Workers still earn real USDt from the on-chain Free-Tier Growth Pool (70% Free CU + 30% Conversion Bonus). Upgrade to Pro Pass ($10 = 200k CU) for Class L/XL.',
           how_eyebrow: '30-Second Protocol Flow',
           how_title: 'How Decentralized AI Compute Settles in Pure USDt',
           how_desc: 'Four atomic steps connect AI agents and apps to independent GPU owners — zero custodial middlemen, zero silent model swaps, and cryptographic settlement on EVM L2.',
@@ -2420,6 +2705,7 @@
           footer_note: 'MAGMA • Apache-2.0 Open Source • Built for Tether QVAC + WDK'
         },
         it: {
+          nav_live: 'Prova Live',
           nav_how: 'Come Funziona',
           nav_psy: 'QVAC Psy',
           nav_harnesses: 'Harness',
@@ -2434,6 +2720,7 @@
           val_gpu: 'GPU Parallele',
           val_freedom: 'Libertà di Utilizzo',
           val_unity: "Forza dell'Unione",
+          cta_try_live: '⚡ Prova Live Gratis',
           cta_comic: '▶ Guarda il Fumetto 60s',
           cta_pilot: 'Entra nel Founding 10 Pilot →',
           cta_agent: 'Collega Agente AI (/v1 • MCP)',
@@ -2453,6 +2740,31 @@
           kpi_models_lbl: 'QVAC Psy + Gemma 4 + Qwen 3.5/3.8',
           kpi_testnets_val: '2 Testnet Live',
           kpi_testnets_lbl: 'Sepolia L1 + Arbitrum Sepolia L2',
+          live_eyebrow: 'Cloud Pilot Interattivo • 0 USDt',
+          live_title: '⚡ Prova Magma Live (0 USDt)',
+          live_desc: 'Testa dal vivo inferenza local-first Tether QVAC & QVAC Psy su GPU indipendenti con ricevute firmate Anti-Model-Downgrade — zero registrazione, zero ETH, zero USDt.',
+          live_setup_link: 'Guida Cloud Pilot ↗',
+          live_url_lbl: 'URL Trust Node',
+          live_connect_btn: 'Connetti',
+          live_standby_msg: 'Nessun nodo pubblico connesso — incolla sopra l’URL HTTPS del tuo Magma Trust Node (o segui docs/CLOUD-PILOT-SETUP-GUIDE.md per avviare il Setup A in 10 min)',
+          live_connected_msg: 'Connesso Live • Magma Cloud Pilot Pronto',
+          live_unreachable_msg: 'Standby — nodo non raggiungibile al momento. Verifica l’URL HTTPS o segui docs/CLOUD-PILOT-SETUP-GUIDE.md',
+          live_invalid_url: 'URL non valido: sono consentiti solo https:// (oppure http://127.0.0.1 / http://localhost locali).',
+          live_chip_gen: '⚡ Spiega Magma',
+          live_chip_med: '🩺 Triage MedPsy',
+          live_chip_tr: '🌍 TranslatePsy',
+          live_prompt_gen: 'Spiega in 3 punti concisi perché Magma liquida il calcolo GPU decentralizzato in USDt puro invece che con un token speculativo.',
+          live_prompt_med: 'Spiega in modo chiaro la differenza tra pressione arteriosa sistolica e diastolica, aggiungendo una breve nota sul consulto medico.',
+          live_prompt_tr: 'Traduci in inglese, spagnolo e francese: "Intelligenza artificiale open-weight decentralizzata verificata su GPU indipendenti."',
+          live_prompt_placeholder: 'Scrivi qualsiasi prompt per testare l’inferenza GPU QVAC live (max 512 token, 0 USDt)...',
+          live_fair_hint: 'Class S/M • max 512 tok • anti-self-farming HMAC',
+          live_send_btn: '⚡ Invia Gratis (0 USDt)',
+          live_sending_btn: 'Streaming...',
+          live_output_placeholder: 'Connetti un Magma Trust Node live qui sopra e invia un prompt per ricevere token verificati dalla GPU.',
+          live_receipt_idle: 'Ricevuta: Standby • Guardia Anti-Downgrade HTTP 503 Armata',
+          live_connect_first: 'Connetti prima un URL HTTPS di un Magma Trust Node live (oppure avvialo in locale su http://127.0.0.1:7710).',
+          live_streaming_msg: 'Streaming token live dal GPU worker...',
+          live_footnote: 'Il Free Tier gira su GPU 8 GB Class S/M (0 USDt per te) — i Worker guadagnano comunque USDt reali dal Free-Tier Growth Pool on-chain (70% CU Free + 30% Bonus Conversione). Passa a Pro Pass ($10 = 200k CU) per Class L/XL.',
           how_eyebrow: 'Flusso di Protocollo in 30 Secondi',
           how_title: 'Come il Calcolo AI Decentralizzato Si Liquida in USDt Puri',
           how_desc: 'Quattro passaggi atomici collegano agenti AI e app a proprietari di GPU indipendenti — zero intermediari custodiali, zero downgrade silenziosi e settlement crittografico su EVM L2.',
@@ -2786,12 +3098,18 @@
         }
       };
 
+      var DEFAULT_LIVE_NODE_URL = '';
       var currentLang = 'en';
       var currentTab = 'antigravity';
       var currentRole = 'client';
       var currentTierRate = '0.20';
       var currentTierTokens = '50M';
       var currentCalcMode = 'pro';
+      var liveNodeUrl = '';
+      var liveConnected = false;
+      var liveFreeRefToken = '';
+      var liveSending = false;
+      var liveHasOutput = false;
 
       function safeGetStorage(key) {
         try {
@@ -2936,9 +3254,16 @@
         var nodes = document.querySelectorAll('[data-i18n]');
         for (var i = 0; i < nodes.length; i++) {
           var key = nodes[i].getAttribute('data-i18n');
+          if (nodes[i].id === 'liveStatusText' && liveConnected) continue;
+          if (nodes[i].id === 'liveOutputBox' && liveHasOutput) continue;
+          if (nodes[i].id === 'liveReceiptBar' && liveHasOutput) continue;
           if (Object.prototype.hasOwnProperty.call(dict, key)) {
             nodes[i].textContent = dict[key];
           }
+        }
+        var promptEl = document.getElementById('livePromptInput');
+        if (promptEl && dict.live_prompt_placeholder) {
+          promptEl.placeholder = dict.live_prompt_placeholder;
         }
 
         var enBtn = document.getElementById('btnLangEn');
@@ -3047,6 +3372,328 @@
         document.body.removeChild(ta);
       }
 
+      function validateLiveNodeUrl(raw) {
+        var trimmed = String(raw || '').trim().replace(/\/+$/, '');
+        if (!trimmed) return '';
+        try {
+          var parsed = new URL(trimmed);
+          var proto = parsed.protocol.toLowerCase();
+          var host = parsed.hostname.toLowerCase();
+          if (proto === 'https:') {
+            return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+          }
+          if (proto === 'http:' && (host === '127.0.0.1' || host === 'localhost')) {
+            return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+          }
+          return null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function setLiveStandby(customMsg) {
+        var dict = I18N[currentLang] || I18N.en;
+        liveConnected = false;
+        var dot = document.getElementById('liveStatusDot');
+        var statusTxt = document.getElementById('liveStatusText');
+        if (dot) dot.classList.remove('online');
+        if (statusTxt) statusTxt.textContent = customMsg || dict.live_standby_msg;
+        var workersPill = document.getElementById('liveWorkersPill');
+        var gpuPill = document.getElementById('liveGpuPill');
+        if (workersPill) workersPill.textContent = 'Workers: 0';
+        if (gpuPill) gpuPill.textContent = 'GPU: —';
+      }
+
+      function connectLiveNode(rawUrl, persist) {
+        var dict = I18N[currentLang] || I18N.en;
+        var validated = validateLiveNodeUrl(rawUrl);
+        if (validated === null) {
+          setLiveStandby(dict.live_invalid_url);
+          return Promise.resolve(false);
+        }
+        if (!validated) {
+          liveNodeUrl = '';
+          if (persist) safeSetStorage('magma_live_node_url', '');
+          setLiveStandby(dict.live_standby_msg);
+          return Promise.resolve(false);
+        }
+
+        liveNodeUrl = validated;
+        if (persist) safeSetStorage('magma_live_node_url', liveNodeUrl);
+        var urlInput = document.getElementById('liveNodeUrl');
+        if (urlInput) urlInput.value = liveNodeUrl;
+
+        var reqHeaders = {};
+        if (liveFreeRefToken) reqHeaders['X-Magma-Free-Ref'] = liveFreeRefToken;
+
+        return fetch(liveNodeUrl + '/public/info', { method: 'GET', headers: reqHeaders })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function (info) {
+            if (!info || !info.ok) throw new Error('Invalid info payload');
+            liveConnected = true;
+            var dot = document.getElementById('liveStatusDot');
+            var statusTxt = document.getElementById('liveStatusText');
+            if (dot) dot.classList.add('online');
+            if (statusTxt) statusTxt.textContent = dict.live_connected_msg + ' (' + (info.version || 'v0.9.0') + ')';
+
+            var onlineCount = Number(info.workers_online || 0);
+            var workersPill = document.getElementById('liveWorkersPill');
+            if (workersPill) workersPill.textContent = 'Workers: ' + onlineCount;
+
+            var primaryWorker = Array.isArray(info.workers) && info.workers.length > 0 ? info.workers[0] : null;
+            var gpuPill = document.getElementById('liveGpuPill');
+            if (gpuPill) {
+              if (primaryWorker) {
+                gpuPill.textContent =
+                  (primaryWorker.gpu || 'GPU') +
+                  ' • ' +
+                  Number(primaryWorker.temp_c || 0) +
+                  '°C • ' +
+                  Number(primaryWorker.vram_free_mib || 0) +
+                  ' MiB';
+              } else {
+                gpuPill.textContent = 'GPU: Standby';
+              }
+            }
+
+            if (info.rate_limit) {
+              var quotaPill = document.getElementById('liveQuotaPill');
+              if (quotaPill) {
+                quotaPill.textContent =
+                  'Quota: ' +
+                  Number(info.rate_limit.remaining || 0) +
+                  ' / ' +
+                  Number(info.rate_limit.limit || 20) +
+                  ' req/h';
+              }
+            }
+            return true;
+          })
+          .catch(function () {
+            setLiveStandby(dict.live_unreachable_msg);
+            return false;
+          });
+      }
+
+      function sendLiveFreePrompt() {
+        if (liveSending) return;
+        var dict = I18N[currentLang] || I18N.en;
+        var outputBox = document.getElementById('liveOutputBox');
+        var receiptBar = document.getElementById('liveReceiptBar');
+        var promptInput = document.getElementById('livePromptInput');
+        var modelSelect = document.getElementById('liveModelSelect');
+        var sendBtn = document.getElementById('liveSendBtn');
+
+        var currentInputUrl = document.getElementById('liveNodeUrl') ? document.getElementById('liveNodeUrl').value : '';
+        var checkedUrl = validateLiveNodeUrl(currentInputUrl || liveNodeUrl);
+        if (!checkedUrl) {
+          liveHasOutput = true;
+          if (outputBox) outputBox.textContent = dict.live_connect_first;
+          return;
+        }
+        liveNodeUrl = checkedUrl;
+
+        var prompt = promptInput ? String(promptInput.value || '').trim() : '';
+        if (!prompt) {
+          prompt = dict.live_prompt_gen;
+          if (promptInput) promptInput.value = prompt;
+        }
+
+        var selectedModel = modelSelect ? modelSelect.value : 'GEMMA4_4B_MULTIMODAL_Q4_K_M';
+        liveSending = true;
+        liveHasOutput = true;
+        if (sendBtn) {
+          sendBtn.disabled = true;
+          sendBtn.textContent = dict.live_sending_btn;
+        }
+        if (outputBox) outputBox.textContent = '';
+        if (receiptBar) receiptBar.textContent = dict.live_streaming_msg;
+
+        var headers = { 'Content-Type': 'application/json' };
+        if (liveFreeRefToken) headers['X-Magma-Free-Ref'] = liveFreeRefToken;
+
+        var streamedText = '';
+        var workerGpu = 'Magma GPU';
+        var workerTemp = 0;
+
+        fetch(liveNodeUrl + '/free/chat/stream', {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify({
+            model_id: selectedModel,
+            prompt: prompt
+          })
+        })
+          .then(function (res) {
+            var refHdr = res.headers.get('x-magma-free-ref');
+            if (refHdr) liveFreeRefToken = refHdr;
+            var gpuHdr = res.headers.get('x-magma-worker-gpu');
+            if (gpuHdr) workerGpu = gpuHdr;
+            var tempHdr = res.headers.get('x-magma-worker-temp');
+            if (tempHdr) workerTemp = Number(tempHdr) || 0;
+
+            if (!res.ok) {
+              return res.json().catch(function () { return {}; }).then(function (errJson) {
+                throw new Error(errJson.error || 'HTTP ' + res.status);
+              });
+            }
+            if (!res.body || typeof res.body.getReader !== 'function') {
+              return res.text().then(function (txt) {
+                if (outputBox) outputBox.textContent = txt;
+              });
+            }
+
+            var reader = res.body.getReader();
+            var decoder = new TextDecoder();
+            var buf = '';
+
+            function pump() {
+              return reader.read().then(function (step) {
+                if (step.done) return;
+                buf += decoder.decode(step.value, { stream: true });
+                var lines = buf.split('\n');
+                buf = lines.pop() || '';
+                for (var i = 0; i < lines.length; i++) {
+                  var line = lines[i].trim();
+                  if (!line) continue;
+                  var ev;
+                  try {
+                    ev = JSON.parse(line);
+                  } catch (e) {
+                    continue;
+                  }
+                  if (ev.type === 'meta') {
+                    if (ev.gpu) workerGpu = ev.gpu;
+                    if (ev.temp_c !== undefined || ev.tempC !== undefined) {
+                      workerTemp = Number(ev.temp_c !== undefined ? ev.temp_c : ev.tempC) || 0;
+                    }
+                    if (receiptBar) {
+                      receiptBar.textContent = 'GPU: ' + workerGpu + ' • ' + workerTemp + '°C • Streaming... • Anti-Downgrade Verified';
+                    }
+                  } else if (ev.type === 'delta' || ev.type === 'content' || ev.type === 'contentDelta') {
+                    var piece = String(ev.content !== undefined ? ev.content : (ev.text !== undefined ? ev.text : ''));
+                    if (piece) {
+                      streamedText += piece;
+                      if (outputBox) {
+                        outputBox.textContent = streamedText;
+                        outputBox.scrollTop = outputBox.scrollHeight;
+                      }
+                    }
+                  } else if (ev.type === 'done') {
+                    if (ev.gpu) workerGpu = ev.gpu;
+                    if (ev.gpu_temp_c !== undefined || ev.tempC !== undefined) {
+                      workerTemp = Number(ev.gpu_temp_c !== undefined ? ev.gpu_temp_c : ev.tempC) || workerTemp;
+                    }
+                    if (ev.free_ref_token) liveFreeRefToken = ev.free_ref_token;
+                    var tps = Number(ev.tok_per_sec !== undefined ? ev.tok_per_sec : (ev.tokPerSec || 0));
+                    var cu = Number(ev.free_cu || 1);
+                    if (receiptBar) {
+                      receiptBar.textContent =
+                        'GPU: ' + workerGpu +
+                        ' • ' + workerTemp + '°C' +
+                        ' • ' + tps.toFixed(1) + ' tok/s' +
+                        ' • ' + cu + ' Free CU' +
+                        ' • Anti-Downgrade Verified';
+                    }
+                    if (typeof ev.remaining_free_turns === 'number') {
+                      var qPill = document.getElementById('liveQuotaPill');
+                      if (qPill) {
+                        qPill.textContent = 'Quota: ' + ev.remaining_free_turns + ' / ' + Number(ev.free_limit || 20) + ' req/h';
+                      }
+                    }
+                  } else if (ev.type === 'error') {
+                    throw new Error(ev.error || 'Inference error');
+                  }
+                }
+                return pump();
+              });
+            }
+            return pump();
+          })
+          .catch(function (err) {
+            if (outputBox) outputBox.textContent = String(err && err.message ? err.message : err);
+            if (receiptBar) receiptBar.textContent = 'Error • Anti-Downgrade HTTP 503 Guard Active';
+          })
+          .finally(function () {
+            liveSending = false;
+            var curDict = I18N[currentLang] || I18N.en;
+            if (sendBtn) {
+              sendBtn.disabled = false;
+              sendBtn.textContent = curDict.live_send_btn;
+            }
+          });
+      }
+
+      function initLiveWidget() {
+        var connectBtn = document.getElementById('liveConnectBtn');
+        var urlInput = document.getElementById('liveNodeUrl');
+        var sendBtn = document.getElementById('liveSendBtn');
+        var promptInput = document.getElementById('livePromptInput');
+        var modelSelect = document.getElementById('liveModelSelect');
+
+        if (connectBtn) {
+          connectBtn.addEventListener('click', function () {
+            connectLiveNode(urlInput ? urlInput.value : '', true);
+          });
+        }
+        if (urlInput) {
+          urlInput.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter') {
+              ev.preventDefault();
+              connectLiveNode(urlInput.value, true);
+            }
+          });
+        }
+        if (sendBtn) {
+          sendBtn.addEventListener('click', sendLiveFreePrompt);
+        }
+        if (promptInput) {
+          promptInput.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+              ev.preventDefault();
+              sendLiveFreePrompt();
+            }
+          });
+        }
+
+        var chips = document.querySelectorAll('.live-chip');
+        for (var i = 0; i < chips.length; i++) {
+          chips[i].addEventListener('click', function (ev) {
+            var preset = ev.currentTarget.getAttribute('data-live-preset');
+            var dict = I18N[currentLang] || I18N.en;
+            if (preset === 'medpsy') {
+              if (modelSelect) modelSelect.value = 'HEALTHCARE_4B_MEDICAL_Q4_K_M';
+              if (promptInput) promptInput.value = dict.live_prompt_med;
+            } else if (preset === 'translate') {
+              if (modelSelect) modelSelect.value = 'TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M';
+              if (promptInput) promptInput.value = dict.live_prompt_tr;
+            } else {
+              if (modelSelect) modelSelect.value = 'GEMMA4_4B_MULTIMODAL_Q4_K_M';
+              if (promptInput) promptInput.value = dict.live_prompt_gen;
+            }
+            if (promptInput) promptInput.focus();
+          });
+        }
+
+        // Resolve initial node URL: ?node= query param > localStorage > DEFAULT_LIVE_NODE_URL
+        var queryNode = '';
+        try {
+          queryNode = new URLSearchParams(window.location.search).get('node') || '';
+        } catch (e) {
+          queryNode = '';
+        }
+        var savedNode = safeGetStorage('magma_live_node_url') || '';
+        var initialUrl = queryNode || savedNode || DEFAULT_LIVE_NODE_URL;
+        if (initialUrl) {
+          connectLiveNode(initialUrl, Boolean(queryNode));
+        } else {
+          setLiveStandby();
+        }
+      }
+
       function init() {
         var langBtns = document.querySelectorAll('.lang-btn');
         for (var i = 0; i < langBtns.length; i++) {
@@ -3079,6 +3726,7 @@
         } else {
           applyLanguage('en', false);
         }
+        initLiveWidget();
       }
 
       if (document.readyState === 'loading') {

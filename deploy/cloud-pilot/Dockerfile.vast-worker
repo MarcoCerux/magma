@@ -1,0 +1,70 @@
+# ==============================================================================
+# MAGMA (magma.crypto) — Cloud Pilot GPU Worker Dockerfile (Vast.ai CUDA 12.4)
+# ==============================================================================
+# Supports:
+#   - MAGMA_VAST_MODE=worker     (default): remote GPU worker -> Hetzner Trust Node
+#   - MAGMA_VAST_MODE=all-in-one (5-min):   single-node Trust Node + local QVAC GPU
+#
+# Build from repository root:
+#   docker build -f deploy/cloud-pilot/Dockerfile.vast-worker -t magma-vast-worker:latest .
+# ==============================================================================
+
+FROM nvidia/cuda:12.4.1-runtime-ubuntu22.04
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+# Install Node.js 22.x LTS + minimal runtime utilities (curl, ca-certificates, libgomp1)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        bash \
+        ca-certificates \
+        curl \
+        gnupg \
+        libgomp1 \
+    && mkdir -p /etc/apt/keyrings \
+    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+        | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" \
+        > /etc/apt/sources.list.d/nodesource.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/* \
+    && node --version
+
+# Create unprivileged user + writable QVAC model cache directory
+RUN useradd --system --uid 10001 --create-home --shell /bin/bash magma \
+    && mkdir -p /app /var/cache/magma-qvac \
+    && chown -R magma:magma /app /var/cache/magma-qvac
+
+WORKDIR /app
+
+# Install runtime dependencies (@qvac/sdk@0.24.0, @tetherto/wdk-wallet-evm, etc.)
+COPY qvac-runtime/package.json qvac-runtime/package-lock.json ./qvac-runtime/
+RUN cd /app/qvac-runtime \
+    && (npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund) \
+    && npm cache clean --force
+
+# Copy runtime scripts, web UI, CMDB matrix (for all-in-one mode) and entrypoint
+COPY --chown=magma:magma qvac-runtime/*.mjs ./qvac-runtime/
+COPY --chown=magma:magma web ./web
+COPY --chown=magma:magma workspace/CLIENT_CONFIG_MATRIX.yaml ./workspace/CLIENT_CONFIG_MATRIX.yaml
+COPY --chown=magma:magma deploy/cloud-pilot/start-vast-worker.sh ./deploy/cloud-pilot/start-vast-worker.sh
+RUN chmod 0755 /app/deploy/cloud-pilot/start-vast-worker.sh \
+    && chown -R magma:magma /app/qvac-runtime
+
+ENV NODE_ENV=production \
+    MAGMA_VAST_MODE=worker \
+    MAGMA_WORKER_HOST=0.0.0.0 \
+    MAGMA_WORKER_PORT=7810 \
+    MAGMA_CONSOLE_HOST=0.0.0.0 \
+    MAGMA_CONSOLE_PORT=7710 \
+    XDG_CACHE_HOME=/var/cache/magma-qvac
+
+EXPOSE 7810 7710
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD bash -c 'if [ "${MAGMA_VAST_MODE:-worker}" = "all-in-one" ]; then curl -fsS "http://127.0.0.1:${MAGMA_CONSOLE_PORT:-7710}/health"; else curl -fsS "http://127.0.0.1:${MAGMA_WORKER_PORT:-7810}/health"; fi || exit 1'
+
+USER magma
+
+ENTRYPOINT ["/app/deploy/cloud-pilot/start-vast-worker.sh"]

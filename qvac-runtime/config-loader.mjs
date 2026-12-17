@@ -3,6 +3,7 @@
  * Pure, GPU-independent ESM module for fail-fast runtime config validation
  * and authoritative server-side Compute Unit (CU) metering.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -345,12 +346,14 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
     p === '/' ||
     p === '/index.html' ||
     p === '/health' ||
+    p === '/public/info' ||
     p === '/models' ||
     p === '/plans' ||
     p === '/workers' ||
     p === '/balances' ||
     p === '/wallet/wdk' ||
     p === '/p2p/peers' ||
+    p === '/p2p/workers' ||
     p === '/updater/status' ||
     p.startsWith('/locales/')
   ) {
@@ -402,4 +405,130 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
   }
 
   return { allowed: true };
+}
+
+export const DEFAULT_CORS_ORIGINS = Object.freeze([
+  'https://marcocerux.github.io',
+  'http://127.0.0.1:7710',
+  'http://localhost:7710',
+]);
+
+/**
+ * Parses `MAGMA_CORS_ORIGINS` CSV into an explicit allowlist.
+ * Never permits wildcard `*` origins.
+ */
+export function parseCorsOrigins(csvValue) {
+  if (typeof csvValue !== 'string' || !csvValue.trim()) {
+    return [...DEFAULT_CORS_ORIGINS];
+  }
+  const parsed = csvValue
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter((o) => o && o !== '*' && /^https?:\/\/[^/\s]+$/i.test(o));
+  return parsed.length > 0 ? parsed : [...DEFAULT_CORS_ORIGINS];
+}
+
+/**
+ * Builds strict CORS response headers.
+ * Only sets `Access-Control-Allow-Origin` when `originHeader` is an exact match
+ * in `allowedOrigins` (never reflects arbitrary origins, never emits `*`).
+ */
+export function buildCorsHeaders(originHeader, allowedOrigins = DEFAULT_CORS_ORIGINS) {
+  const headers = {
+    Vary: 'Origin',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Magma-Free-Ref, X-Magma-Surface, X-Magma-Worker-Token',
+    'Access-Control-Expose-Headers':
+      'X-Magma-Task-Id, X-Magma-Model-Class, X-Magma-Thinking-Mode, X-Magma-CU-Used, X-Magma-Estimated-USDt, X-Magma-Anti-Downgrade, X-Magma-Free-Ref, X-Magma-Worker-Gpu, X-Magma-Worker-Temp',
+  };
+
+  const reqOrigin = typeof originHeader === 'string' ? originHeader.trim().replace(/\/+$/, '') : '';
+  if (!reqOrigin || reqOrigin === '*') {
+    return headers;
+  }
+
+  const list = Array.isArray(allowedOrigins) ? allowedOrigins : DEFAULT_CORS_ORIGINS;
+  const matched = list.find((allowed) => String(allowed).trim().replace(/\/+$/, '').toLowerCase() === reqOrigin.toLowerCase());
+  if (matched) {
+    headers['Access-Control-Allow-Origin'] = reqOrigin;
+  }
+
+  return headers;
+}
+
+/**
+ * Constant-time token comparison using SHA-256 + `crypto.timingSafeEqual`.
+ * Fail-closed: returns `false` if either provided or expected token is empty.
+ */
+export function timingSafeTokenEqual(provided, expected) {
+  const a = typeof provided === 'string' ? provided.trim() : '';
+  const b = typeof expected === 'string' ? expected.trim() : '';
+  if (!a || !b) return false;
+  const hashA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+/**
+ * Fail-closed Public Demo Security Guard (`MAGMA_PUBLIC_DEMO_MODE=true`).
+ * - When `publicDemoMode` is false, all routes behave identically to local mode.
+ * - When `publicDemoMode` is true, only explicitly allowlisted public demo endpoints
+ *   are accessible without admin Bearer auth. All mutating/wallet/operator/worker/staker
+ *   routes require `Authorization: Bearer <MAGMA_ADMIN_TOKEN>` validated via `timingSafeTokenEqual`.
+ *   If `adminToken` is empty, protected routes ALWAYS return 403 (fail-closed).
+ */
+export function checkPublicDemoAccess({
+  method = 'GET',
+  pathname = '/',
+  authHeader = '',
+  publicDemoMode = false,
+  adminToken = '',
+} = {}) {
+  if (!publicDemoMode) {
+    return { allowed: true };
+  }
+
+  const m = String(method || 'GET').toUpperCase();
+  const p = String(pathname || '/');
+
+  if (m === 'OPTIONS') {
+    return { allowed: true };
+  }
+
+  const isPublicGet =
+    m === 'GET' &&
+    (p === '/' ||
+      p === '/index.html' ||
+      p === '/app' ||
+      p === '/health' ||
+      p === '/public/info' ||
+      p === '/free/status' ||
+      p === '/v1/models' ||
+      p === '/p2p/workers' ||
+      p.startsWith('/locales/'));
+
+  const isPublicPost =
+    m === 'POST' &&
+    (p === '/free/chat/stream' ||
+      p === '/v1/chat/completions' ||
+      p === '/mcp' ||
+      p === '/p2p/heartbeat');
+
+  if (isPublicGet || isPublicPost) {
+    return { allowed: true, publicRoute: true };
+  }
+
+  const rawAuth = typeof authHeader === 'string' ? authHeader.trim() : '';
+  const bearerMatch = rawAuth.match(/^Bearer\s+(.+)$/i);
+  const providedToken = bearerMatch ? bearerMatch[1].trim() : '';
+
+  if (adminToken && providedToken && timingSafeTokenEqual(providedToken, adminToken)) {
+    return { allowed: true, adminAuthenticated: true };
+  }
+
+  return {
+    allowed: false,
+    status: 403,
+    error: 'Blocked in public demo mode (admin token required)',
+  };
 }

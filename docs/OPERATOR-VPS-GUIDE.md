@@ -183,3 +183,18 @@ il tuo Trust Network risulta automaticamente idoneo per l'**Auto-Listing** nella
      sudo ufw allow 443/tcp
      sudo ufw enable
      ```
+
+---
+
+## 6. Operator Plan Studio (`/operator`), Free-Tier Growth Pool (`v0.9.0`) & Cloud Pilot
+
+A partire da **`v0.7.1` / `v0.9.0-freemium-pool`**, l'Operatore dispone di strumenti avanzati direttamente da console web e on-chain:
+
+> **Novità Operative `v0.9.0`:**
+> - **Operator Plan Studio (`/operator`):** crea e gestisci i piani commerciali con calibrazione di mercato (**`Starter 10 USDt = 200.000 CU`**, ovvero `50 µUSDt/CU`) e pubblicazione immediata verso il selettore dinamico dei Clienti.
+> - **Free-Tier Growth Pool (`configureFreeTier`):** attiva la prova gratuita `Class S/M` per l'acquisizione utenti destinando una quota parametrica al Growth Pool on-chain (**`0–10%`** del volume attivo Pro e **`0–25%`** del breakage mensile), distribuito automaticamente ai Worker partecipanti con split **`70%` CU Free verificate / `30%` Bonus Conversione `Free → Pro`**.
+> - **Contratti Live Arbitrum Sepolia (`421614`, `v0.9.0`):**
+>   - `MagmaComputeEscrow`: `0x4E111568aA7b18FA85D4fd7D20DCf7D192f30E6D`
+>   - `MockUSDT`: `0x7c09f2327eE588EF51Fa0850Cf5B88cF569a2a78`
+
+Per il deploy chiavi-in-mano del **Setup A Cloud Pilot** (**Hetzner VPS `CX22` + Cloudflare Tunnel HTTPS + Worker GPU su Vast.ai**), segui la guida completa: [docs/CLOUD-PILOT-SETUP-GUIDE.md](CLOUD-PILOT-SETUP-GUIDE.md).
