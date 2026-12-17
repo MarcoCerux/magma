@@ -1,0 +1,13 @@
+{
+  "name": "magma-cloud-trust-node",
+  "version": "0.9.2",
+  "private": true,
+  "type": "module",
+  "description": "Lightweight 0-GPU Magma Cloud Trust Node runtime (no local QVAC native binaries)",
+  "dependencies": {
+    "@tetherto/wdk-wallet-evm": "1.0.0-beta.27",
+    "@tetherto/wdk-wallet-evm-erc-4337": "1.0.0-beta.26",
+    "ethers": "6.17.0",
+    "js-yaml": "4.3.2"
+  }
+}

@@ -17,10 +17,10 @@ RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin magm
 
 WORKDIR /app
 
-# Install production runtime dependencies only (pure Node.js / WDK / YAML — 0 GPU)
-COPY qvac-runtime/package.json qvac-runtime/package-lock.json ./qvac-runtime/
+# Install lightweight 0-GPU production dependencies only (WDK + ethers + js-yaml; NO @qvac/sdk native binaries!)
+COPY deploy/cloud-pilot/package.trust-node.json ./qvac-runtime/package.json
 RUN cd /app/qvac-runtime \
-    && (npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund) \
+    && npm install --omit=dev --no-audit --no-fund \
     && npm cache clean --force
 
 # Copy runtime ESM modules, web UI assets, and CMDB configuration matrix
