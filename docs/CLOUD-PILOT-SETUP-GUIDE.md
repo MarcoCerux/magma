@@ -11,7 +11,7 @@ Questa guida operativa permette di mettere online **H24 / 7 giorni su 7** la dem
 | Modalità | Infrastruttura (`H24 / 7d`) | GPU & Modelli | Costo Stimato / Mese |
 | :--- | :--- | :--- | :---: |
 | **Opzione 1 — Ultra-Smart (Consigliata)** | **Nodo 1:** GCP `e2-micro` *Always Free* (`us-central1`, 1 GB RAM + 2 GB swap, disco `pd-standard` 30 GB) + Cloudflare Tunnel HTTPS<br>**Nodo 2:** Vast.ai `RTX 3060 12 GB` o `T4 16 GB` (`$0.04–$0.055/h` + 30 GB NVMe) | Class S / Class M (`Gemma 4 E4B`, `MedPsy 4B`, `TranslatePsy 4B`, `Qwen 3 8B`) | **~€31 – €46 / mese** |
-| **Opzione 2 — Comfort EU (`e2-small`)** | **Nodo 1:** GCP `e2-small` Europa (`europe-west8` Milano o `europe-west1`, 2 GB RAM, `pd-standard` 20 GB)<br>**Nodo 2:** Vast.ai `RTX 3060 12 GB` o `T4 16 GB` | Class S / Class M con latenza minima dall'Europa (`€0` di GCP se hai crediti Free Trial!) | **~€48 – €61 / mese** |
+| **Opzione 2 — Comfort EU (`e2-small`)** | **Nodo 1:** GCP `e2-small` Europa (**`europe-west4`** Olanda / hub Amsterdam, 2 GB RAM, `pd-standard` 20 GB)<br>**Nodo 2:** Vast.ai `RTX 3060 12 GB` o `T4 16 GB` | Class S / Class M con latenza ottimale verso il cuore d'Europa e gli host GPU europei (`€0` di GCP se hai crediti Free Trial!) | **~€48 – €61 / mese** |
 | **Alternativa Lampo (5 min)** | **Nodo unico:** solo Vast.ai `All-in-One` (`MAGMA_VAST_MODE=all-in-one`) + Cloudflare Tunnel | Class S / Class M nello stesso container | **~€32 – €42 / mese** |
 | **Upgrade 1-Click Class L** | Sostituisci solo il Nodo 2 Vast.ai con `RTX 3090 24 GB` (`$0.13–$0.15/h`, On-Demand) | Anche **Class L (`Gemma 4 31B`, `Qwen 3.8 27B`)** live senza cold start | **~€112 – €128 / mese** |
 
@@ -30,12 +30,12 @@ Prima di creare la VM, apri [Google Cloud Console → Billing → Budgets & aler
 
 ### Step 2.2 — Crea la VM GCP (Console Web o `gcloud` CLI)
 
-> **Regola anti-sorpresa GCP:** seleziona **sempre** disco **`Standard persistent disk` (`pd-standard`)** — mai `pd-balanced` o `pd-ssd`! Se usi **Opzione 1 (`e2-micro` Always Free)**, la zona **deve** essere USA (`us-central1-a`, `us-west1-b` o `us-east1-b`). Se usi **Opzione 2 (`e2-small`)**, puoi scegliere **`europe-west8-a` (Milano)** o `europe-west1-b`.
+> **Regola anti-sorpresa GCP:** seleziona **sempre** disco **`Standard persistent disk` (`pd-standard`)** — mai `pd-balanced` o `pd-ssd`! Se usi **Opzione 1 (`e2-micro` Always Free)**, la zona **deve** essere USA (`us-central1-a`, `us-west1-b` o `us-east1-b`). Se usi **Opzione 2 (`e2-small`)**, scegli **`europe-west4-a` (Olanda / hub Amsterdam)** — centrale in Europa con ottima latenza sia verso gli utenti europei sia verso gli host GPU Vast.ai EU.
 
-**Via `gcloud` CLI (1 comando — Opzione 2 `e2-small` Milano, oppure sostituisci con `e2-micro` + `--zone=us-central1-a` per Always Free):**
+**Via `gcloud` CLI (1 comando — Opzione 2 `e2-small` Olanda `europe-west4-a`, oppure sostituisci con `e2-micro` + `--zone=us-central1-a` per Always Free):**
 ```bash
 gcloud compute instances create magma-trust-node \
-  --zone=europe-west8-a \
+  --zone=europe-west4-a \
   --machine-type=e2-small \
   --image-family=debian-12 \
   --image-project=debian-cloud \
@@ -47,7 +47,7 @@ gcloud compute instances create magma-trust-node \
 
 Collegati via SSH dal browser (*Compute Engine → VM instances → SSH*) oppure da terminale:
 ```bash
-gcloud compute ssh magma-trust-node --zone=europe-west8-a
+gcloud compute ssh magma-trust-node --zone=europe-west4-a
 ```
 
 ### Step 2.3 — (Solo se hai scelto `e2-micro` 1 GB RAM) Aggiungi 2 GB di Swap
