@@ -2,7 +2,7 @@
 
 Questa guida operativa permette di mettere online **H24 / 7 giorni su 7** la demo pubblica live di **MAGMA (`v0.9.2-cloud-pilot` su Arbitrum Sepolia)** combinando:
 - **Nodo 1 — Google Cloud (GCP Compute Engine, `0 GPU`)** come **Magma Trust Node H24** stabile con HTTPS automatico (Cloudflare Tunnel gratuito o Caddy);
-- **Nodo 2 — Vast.ai GPU Worker (`RTX 3060 12 GB` / `T4 16 GB` / `RTX 3070`)** collegato via **EIP-191 Signed Heartbeats**, pronto a servire il widget **Try Magma Live** su `https://marcocerux.github.io/magma`, il gateway **OpenAI `/v1/*`** e il server **MCP `/mcp`**.
+- **Nodo 2 — Vast.ai GPU Worker (`RTX 3060 12 GB` / `T4 16 GB` / `RTX 3070`)** collegato via **EIP-191 Signed Heartbeats**, pronto a servire il widget **Try Magma Live** su `https://magmafoundry.org`, il gateway **OpenAI `/v1/*`** e il server **MCP `/mcp`**.
 
 ---
 
@@ -85,7 +85,7 @@ echo "MAGMA_WORKER_JOIN_TOKEN=$(openssl rand -hex 32)"
 Modifica `deploy/cloud-pilot/.env` (`nano deploy/cloud-pilot/.env`) impostando:
 - `MAGMA_ADMIN_TOKEN` e `MAGMA_WORKER_JOIN_TOKEN` appena generati;
 - `MAGMA_WDK_SEED_PHRASE` (la mnemonica BIP-39 del tuo wallet **Arbitrum Sepolia testnet**, mai mainnet!);
-- `MAGMA_CORS_ORIGINS=https://marcocerux.github.io` (puoi aggiungere domini separati da virgola);
+- `MAGMA_CORS_ORIGINS=https://magmafoundry.org,https://www.magmafoundry.org,https://marcocerux.github.io` (puoi aggiungere domini separati da virgola);
 - `CLOUDFLARE_TUNNEL_TOKEN` (per Named Tunnel gratuito) oppure `MAGMA_DOMAIN` (se usi Caddy).
 
 ### Step 2.5 — Avvia il Trust Node H24 + HTTPS automatico
@@ -192,7 +192,7 @@ Sul Trust Node **GCP** non tocchi **nulla**:
 
 ### 5.1 Collega il widget *Try Magma Live*
 1. Puoi testare subito il tuo nodo senza modificare il codice aprendo:
-   `https://marcocerux.github.io/magma/?node=https://<TUO_URL_HTTPS_GCP>`
+   `https://magmafoundry.org/?node=https://<TUO_URL_HTTPS_GCP>`
 2. Quando sei pronto a renderlo il nodo predefinito per tutti i visitatori, imposta `DEFAULT_LIVE_NODE_URL` in `site/index.html` con il tuo URL HTTPS e fai push su `main`.
 
 ### 5.2 Smoke Test sui 4 endpoint pubblici
@@ -221,5 +221,5 @@ curl -fsS -X POST "${MAGMA_URL}/mcp" \
 - [ ] Credito prepagato senza auto-ricarica / Spending Limit (`$50/m`) attivo su Vast.ai.
 - [ ] `deploy/cloud-pilot/.env` **NON** tracciato in Git (`chmod 600`).
 - [ ] `MAGMA_PUBLIC_DEMO_MODE=true` attivo sul Trust Node GCP (blocca tutte le 16 rotte mutanti senza `MAGMA_ADMIN_TOKEN`).
-- [ ] `MAGMA_CORS_ORIGINS=https://marcocerux.github.io` configurato.
+- [ ] `MAGMA_CORS_ORIGINS=https://magmafoundry.org,https://www.magmafoundry.org,https://marcocerux.github.io` configurato.
 - [ ] Wallet WDK di demo contiene **solo** fondi testnet Arbitrum Sepolia (zero fondi mainnet).

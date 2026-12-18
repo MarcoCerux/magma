@@ -7,7 +7,7 @@
 - **Versione Whitepaper:** `v1.1`
 - **Baseline Verificata su Codice & Testnet:** `v0.9.0-freemium-pool` (`46/46` Rust, `20/20` Foundry + `1,000` extended fuzz, `13/13` Node.js, `258/258` chiavi IT/EN, EIP-170 `23,893 / 24,576 B`, Arbitrum Sepolia L2 & Ethereum Sepolia L1 Live, Audit-Ready)
 - **Repository Open-Source:** [https://github.com/MarcoCerux/magma](https://github.com/MarcoCerux/magma) (`Apache-2.0`, Zero Token Speculativi, 100% USDt)
-- **Landing Page Bilingue Live:** [https://marcocerux.github.io/magma](https://marcocerux.github.io/magma)
+- **Landing Page Bilingue Live:** [https://magmafoundry.org](https://magmafoundry.org)
 - **Autore / Voce:** Co-Founder & Principal Architect — Magma Protocol
 - **Data:** 2026-12-03
 
@@ -186,7 +186,7 @@ flowchart TB
    - `MagmaComputeEscrow.sol` (**`1,560` righe**, `~1,197` SLOC effettive, **`23,893 / 24,576 B` EIP-170** runtime bytecode con **`+683 B` headroom**, zero import esterni) con guard `nonReentrant`, **`SafeERC20` low-level** compatibile con il return vuoto non-standard di Tether USDt Mainnet, rotazione governance 2-step (`proposeGovernance` / `acceptGovernance`), cap globale `2:1`, bucket di scadenza giornalieri per breakage e pool freemium per-network (`20/20` Foundry test PASS, `512` fuzz runs standard + `1,000` extended fuzz).
 3. **Runtime AI, Wallet & Web (`qvac-runtime`, Node.js `v22.23.5` firmato OpenJS):**
    - **`@qvac/sdk 0.24.0`** + **`@qvac/cli 0.19.0`**: catalogo multi-tier a **11 modelli** con **`Gemma 4 E4B`** (`GEMMA4_4B_MULTIMODAL_Q4_K_M`) come default Class M, famiglia verticale **Tether QVAC Psy** (`MedPsy 4B`, `TranslatePsy 4B`, `VisionPsy Nano 460M`), `Qwen 3.5 9B` / `Qwen 3 8B/4B/0.6B` con sottolivello dinamico **`Fast` (`/no_think`) vs `Deep Thinking` (`/think`)** in streaming NDJSON (`thinkingDelta` / `contentDelta`), e tier Workstation/Cluster (`Gemma 4 31B`, `Qwen 3.8 27B`, `Qwen 3.8 Flash-Next 177B MoE`) protetti da Anti-Model-Downgrade `HTTP 503`.
-   - **`@tetherto/wdk-wallet-evm 1.0.0-beta.27`** + **`@tetherto/wdk-wallet-evm-erc-4337 1.0.0-beta.26`**: firma BIP-39 non-custodial, derivazione deterministica Safe Account `v0.3.0` (`EntryPoint v0.7` `0x0000000071727De22E5E9d8BAf0edAc6f37da032`), supporto Paymaster sponsored e ERC-20 USDt, configurazione fail-fast e feature flag dinamici caricati dal CMDB `workspace/CLIENT_CONFIG_MATRIX.yaml` (`13/13` suite Node.js PASS, `258/258` chiavi IT/EN + Landing Page bilingue live su [https://marcocerux.github.io/magma](https://marcocerux.github.io/magma)).
+   - **`@tetherto/wdk-wallet-evm 1.0.0-beta.27`** + **`@tetherto/wdk-wallet-evm-erc-4337 1.0.0-beta.26`**: firma BIP-39 non-custodial, derivazione deterministica Safe Account `v0.3.0` (`EntryPoint v0.7` `0x0000000071727De22E5E9d8BAf0edAc6f37da032`), supporto Paymaster sponsored e ERC-20 USDt, configurazione fail-fast e feature flag dinamici caricati dal CMDB `workspace/CLIENT_CONFIG_MATRIX.yaml` (`13/13` suite Node.js PASS, `258/258` chiavi IT/EN + Landing Page bilingue live su [https://magmafoundry.org](https://magmafoundry.org)).
 
 ---
 
@@ -413,7 +413,7 @@ In questo modo l'**Ecosystem Bounty Vault** non genera mai lavoro inutile: trasf
 
 ## 7. Stato di Esecuzione Verificato (`v0.9.0-freemium-pool`, Audit-Ready)
 
-Magma rifiuta la cultura dei whitepaper puramente speculativi. Ogni componente core descritto in questo documento — inclusi **Market Pricing Calibration (`KZ-021a`)**, **Operator Plan Studio (`KZ-018`)**, **Mainnet Solvency Hardening (`KZ-019`)**, **Weighted Fair Routing SWRR (`KZ-020`)**, **Freemium Unified Network (`KZ-021b`)**, catalogo multi-tier a 11 modelli con **Tether QVAC Psy**, Gateway OpenAI `/v1/*`, Dual-Transport MCP Server, Plugin nativo Google Antigravity, Landing Page bilingue live ([https://marcocerux.github.io/magma](https://marcocerux.github.io/magma)) e CI pubblica GitHub Actions su [https://github.com/MarcoCerux/magma](https://github.com/MarcoCerux/magma) — è costruito, versionato su Git, certificato dal gate automatico `scripts/qa-regression.ps1` e deployato live su due testnet EVM.
+Magma rifiuta la cultura dei whitepaper puramente speculativi. Ogni componente core descritto in questo documento — inclusi **Market Pricing Calibration (`KZ-021a`)**, **Operator Plan Studio (`KZ-018`)**, **Mainnet Solvency Hardening (`KZ-019`)**, **Weighted Fair Routing SWRR (`KZ-020`)**, **Freemium Unified Network (`KZ-021b`)**, catalogo multi-tier a 11 modelli con **Tether QVAC Psy**, Gateway OpenAI `/v1/*`, Dual-Transport MCP Server, Plugin nativo Google Antigravity, Landing Page bilingue live ([https://magmafoundry.org](https://magmafoundry.org)) e CI pubblica GitHub Actions su [https://github.com/MarcoCerux/magma](https://github.com/MarcoCerux/magma) — è costruito, versionato su Git, certificato dal gate automatico `scripts/qa-regression.ps1` e deployato live su due testnet EVM.
 
 ### 7.1 Metriche di Qualità & Governance Certificate (`v0.9.0-freemium-pool`)
 
@@ -424,7 +424,7 @@ Magma rifiuta la cultura dei whitepaper puramente speculativi. Ogni componente c
 | **Footprint Bytecode EIP-170 (`MagmaComputeEscrow.sol`)** | **`23,893 / 24,576 B` (`+683 B` headroom)** | `1,560` righe (`~1,197` SLOC), `docs/AUDIT-PACK-v0.9.0.md` |
 | **Suite Runtime Node.js (WDK, P2P, SWRR, MCP, Pricing, Freemium)** | **`13 / 13` PASS** | `scripts/qa-regression.ps1` + CI (`node-and-harness`) |
 | **Catalogo Modelli Multi-Tier + Tether QVAC Psy** | **`11` modelli (`Class S/M/L/XL`)** | `Gemma 4 E4B` default + `MedPsy` / `TranslatePsy` / `VisionPsy` → `Qwen 3.8 177B` |
-| **Localizzazione Bilingue `IT` / `EN` & Landing Page** | **`258 / 258` chiavi + Landing live** | `web/locales/{it,en}.json` + [marcocerux.github.io/magma](https://marcocerux.github.io/magma) |
+| **Localizzazione Bilingue `IT` / `EN` & Landing Page** | **`258 / 258` chiavi + Landing live** | `web/locales/{it,en}.json` + [magmafoundry.org](https://magmafoundry.org) |
 | **Kaizen Card Completate (PDCA)** | **`22+` (`KZ-001` → `KZ-023`)** | `workspace/LIVING_ROADMAP.md` & `workspace/KAIZEN_BOARD.md` |
 | **Segreti / Chiavi Private Hardcoded nel Runtime** | **`0` (Secret Scanner PASS)** | `scripts/qa-regression.ps1` + CI (`security-hygiene`) |
 | **Onboarding Guidato Worker Pilota** | **`< 3 minuti`** | `scripts/onboard-worker.ps1`, `scripts/onboard-worker.sh` |
@@ -491,7 +491,7 @@ Per approfondimenti tecnici e di audit, consulta:
 - `docs/OPERATOR-VPS-GUIDE.md` — Guida produzione per Founding Trust Network Operators H24.
 - `docs/WORKER-PILOT-ONBOARDING.md` — Guida onboarding Worker `< 3 min` e verifica firme.
 - `workspace/USER_JOURNEYS.md` — Flussi UX 3-sided e design Zero-Friction.
-- [https://marcocerux.github.io/magma](https://marcocerux.github.io/magma) — Landing Page pubblica bilingue live.
+- [https://magmafoundry.org](https://magmafoundry.org) — Landing Page pubblica bilingue live.
 
 ---
 
