@@ -1,13 +1,10 @@
-﻿<#
-  Magma GPU Worker — 1-Click Zero-Prerequisite Windows Installer (KZ-025)
-  Usage (Windows PowerShell 5.1 & 7+):
-    irm https://magmafoundry.org/install.ps1 | iex
-  Optional overrides via env vars:
-    $env:MAGMA_WORKER_INVITE_CODE="magma_inv_..."; irm https://magmafoundry.org/install.ps1 | iex
-
-  Installs portable Node.js 22 + Magma Worker strictly inside %LOCALAPPDATA%\MagmaWorker
-  (no Git, no Node, no cloudflared, no router port forwarding, no admin rights required).
-#>
+﻿# Magma GPU Worker - 1-Click Zero-Prerequisite Windows Installer (KZ-025)
+# Usage (Windows PowerShell 5.1 and 7+):
+#   irm https://magmafoundry.org/install.ps1 | iex
+# Optional overrides via env vars:
+#   $env:MAGMA_WORKER_INVITE_CODE="magma_inv_..."; irm https://magmafoundry.org/install.ps1 | iex
+# Installs portable Node.js 22 + Magma Worker inside %LOCALAPPDATA%\MagmaWorker
+# (zero Git, zero Node, zero cloudflared, zero router ports, zero admin rights).
 
 function Install-MagmaWorker {
   param(
@@ -22,7 +19,7 @@ function Install-MagmaWorker {
 
   Write-Host ""
   Write-Host "==================================================================" -ForegroundColor Cyan
-  Write-Host "  MAGMA GPU WORKER — 1-Click Gamer Setup (v0.9.3 NAT-Zero)" -ForegroundColor Cyan
+  Write-Host "  MAGMA GPU WORKER - 1-Click Gamer Setup (v0.9.3 NAT-Zero)" -ForegroundColor Cyan
   Write-Host "  https://magmafoundry.org | Apache-2.0 Open Source" -ForegroundColor DarkCyan
   Write-Host "==================================================================" -ForegroundColor Cyan
 
@@ -111,12 +108,12 @@ function Install-MagmaWorker {
     Set-Content -Path $envWorkerPath -Value ($lines -join "`n") -Encoding UTF8
   }
 
-  # 6. Create 1-click launcher & Desktop shortcut
+  # 6. Create 1-click launcher and Desktop shortcut
   Write-Host "[4/4] Creating Desktop shortcut 'Magma GPU Worker'..." -ForegroundColor Cyan
   $launcherCmd = Join-Path $baseDir "Start-MagmaWorker.cmd"
   $cmdBody = @"
 @echo off
-title Magma GPU Worker — Local Gamer Dashboard
+title Magma GPU Worker - Local Gamer Dashboard
 set "PATH=$nodeDir;%PATH%"
 set "MAGMA_WORKER_ENV_PATH=$envWorkerPath"
 set "MAGMA_DEFER_MODEL_PRELOAD=true"
@@ -133,7 +130,7 @@ pause
     $sc = $wsh.CreateShortcut($shortcutPath)
     $sc.TargetPath = $launcherCmd
     $sc.WorkingDirectory = $appDir
-    $sc.Description = "Magma GPU Worker — Local Gamer Dashboard (http://127.0.0.1:7810)"
+    $sc.Description = "Magma GPU Worker - Local Gamer Dashboard (http://127.0.0.1:7810)"
     $sc.Save()
     Write-Host "[OK] Desktop shortcut created: $shortcutPath" -ForegroundColor Green
   } catch {
