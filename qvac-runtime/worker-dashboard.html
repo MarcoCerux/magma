@@ -361,6 +361,28 @@
               sub.textContent = 'Auto-Paused: Game / 3D App detected (' + (s.utilization_pct || 0) + '% GPU)';
               ban.className = 'banner show warn';
               ban.textContent = '🎮 Gaming Auto-Pause active — Magma will resume automatically 30s after you finish playing.';
+            } else if (s.connection_state === 'pending_approval') {
+              dot.className = 'brand-dot paused';
+              var minsLeft = s.pairing_expires_at_secs
+                ? Math.max(1, Math.ceil((s.pairing_expires_at_secs - Math.floor(Date.now() / 1000)) / 60))
+                : 60;
+              sub.textContent =
+                lang === 'it'
+                  ? 'In attesa di approvazione Operatore • Codice: ' + (s.pairing_code || 'MAGMA')
+                  : 'Waiting for Operator 1-click approval • Code: ' + (s.pairing_code || 'MAGMA');
+              ban.className = 'banner show warn';
+              ban.textContent =
+                lang === 'it'
+                  ? '⏳ Richiesta inviata automaticamente! Codice Pairing: ' +
+                    (s.pairing_code || '') +
+                    ' (valido ancora ' +
+                    minsLeft +
+                    ' min). Appena l’Operatore clicca Approva, questa pagina diventerà VERDE da sola — oppure inserisci un Invite Code qui sotto.'
+                  : '⏳ Pairing request sent automatically! Code: ' +
+                    (s.pairing_code || '') +
+                    ' (' +
+                    minsLeft +
+                    ' min left). As soon as the Operator clicks Approve, this dot turns GREEN automatically — or paste an Invite Code below.';
             } else if (s.connection_state === 'connected') {
               dot.className = 'brand-dot online';
               sub.textContent = 'Connected to ' + s.trust_node_url + ' • Warm: ' + (s.active_model || 'none');

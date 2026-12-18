@@ -2578,7 +2578,10 @@
             <div class="wj-code-wrap">
               <div class="wj-code-bar">
                 <span id="wjCodeLabel">bash • magma-qvac-worker.mjs (Linux / Vast.ai)</span>
-                <button type="button" class="btn btn-teal btn-sm" id="wjCopyBtn" data-i18n="wj_copy">Copy Command</button>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="wjDownloadBtn" data-i18n="wj_download">⬇ Download 1-Click File</button>
+                  <button type="button" class="btn btn-teal btn-sm" id="wjCopyBtn" data-i18n="wj_copy">Copy Command</button>
+                </div>
               </div>
               <pre><code id="wjCode"></code></pre>
             </div>
@@ -2879,7 +2882,8 @@
           wj_lbl_token: 'One-Time Invite Code (or Join Token)',
           wj_copy: 'Copy Command',
           wj_copied: 'Copied!',
-          wj_note: 'Gaming PCs auto-open the Local Gamer Dashboard (http://127.0.0.1:7810) with Auto-Pause Gaming (0 FPS loss), AC Wake-Lock, and Desktop Shortcut. Native EV-signed .exe Tray App tracked in KZ-026.',
+          wj_download: '⬇ Download 1-Click File',
+          wj_note: 'No token needed to start: launch the 1-click file to get an automatic 1-hour Pairing Code (MAGMA-XXXX) approved by the Operator in 1 click, with Auto-Pause Gaming (0 FPS loss) & Desktop Shortcut.',
           wj_telemetry: 'Verify Live EU Workers ↗',
           net_eyebrow: 'Section 04 • On-Chain Proof & Open-Source',
           net_title: 'Verified Live Testnets & Contributor Tracks',
@@ -3071,7 +3075,8 @@
           wj_lbl_token: 'Invite Code Monouso (o Join Token)',
           wj_copy: 'Copia Comando',
           wj_copied: 'Copiato!',
-          wj_note: 'Su PC Gaming si apre la Dashboard Gamer locale (http://127.0.0.1:7810) con Auto-Pausa Gaming (0 FPS persi), Wake-Lock AC e collegamento sul Desktop. App .exe firmata EV in KZ-026.',
+          wj_download: '⬇ Scarica File 1-Click',
+          wj_note: 'Nessun token obbligatorio per partire: avvia il file 1-click per ricevere un Codice Pairing automatico da 1 ora (MAGMA-XXXX) approvato dall’Operatore in 1 clic, con Auto-Pausa Gaming (0 FPS persi) e collegamento Desktop.',
           wj_telemetry: 'Verifica Worker Live EU ↗',
           net_eyebrow: 'Sezione 04 • Prove On-Chain & Open-Source',
           net_title: 'Testnet Live Verificate & Track Open-Source',
@@ -3939,6 +3944,7 @@
         var codeEl = document.getElementById('wjCode');
         var labelEl = document.getElementById('wjCodeLabel');
         var copyBtn = document.getElementById('wjCopyBtn');
+        var downloadBtn = document.getElementById('wjDownloadBtn');
         if (!osEl || !codeEl) return;
 
         function cleanVal(val, fallback) {
@@ -4014,7 +4020,45 @@
           } else {
             if (tempEl && tempEl.value === '78') tempEl.value = '74';
           }
-          renderJoinSnippet();
+          if (downloadBtn) {
+          downloadBtn.addEventListener('click', function () {
+            var os = osEl.value || 'windows';
+            var nodeUrl = cleanVal(nodeEl && nodeEl.value, 'https://eu.magmafoundry.org');
+            var model = cleanVal(modelEl && modelEl.value, 'GEMMA4_4B_MULTIMODAL_Q4_K_M');
+            var tempNum = Math.min(85, Math.max(60, parseInt((tempEl && tempEl.value) || '74', 10) || 74));
+            var token = cleanVal(tokenEl && tokenEl.value, '');
+            var filename = 'Magma-GPU-Worker-Setup.cmd';
+            var content = '';
+
+            if (os === 'windows') {
+              filename = 'Magma-GPU-Worker-Setup.cmd';
+              content =
+                '@echo off\r\n' +
+                'title Magma GPU Worker - 1-Click Setup\r\n' +
+                'set "MAGMA_TRUST_NODE_URL=' + nodeUrl + '"\r\n' +
+                'set "MAGMA_DEFAULT_MODEL=' + model + '"\r\n' +
+                'set "MAGMA_MAX_TEMP_C=' + tempNum + '"\r\n' +
+                (token ? 'set "MAGMA_WORKER_INVITE_CODE=' + token + '"\r\n' : '') +
+                'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://magmafoundry.org/install.ps1 | iex"\r\n' +
+                'pause\r\n';
+            } else {
+              filename = 'magma-gpu-worker-setup.sh';
+              content = '#!/usr/bin/env bash\nset -euo pipefail\n' + (codeEl.textContent || '') + '\n';
+            }
+
+            var blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          });
+        }
+
+        renderJoinSnippet();
         });
 
         [nodeEl, modelEl, endpointEl, tempEl, tokenEl].forEach(function (el) {
@@ -4036,6 +4080,44 @@
                 }, 1800);
               }).catch(function () {});
             }
+          });
+        }
+
+        if (downloadBtn) {
+          downloadBtn.addEventListener('click', function () {
+            var os = osEl.value || 'windows';
+            var nodeUrl = cleanVal(nodeEl && nodeEl.value, 'https://eu.magmafoundry.org');
+            var model = cleanVal(modelEl && modelEl.value, 'GEMMA4_4B_MULTIMODAL_Q4_K_M');
+            var tempNum = Math.min(85, Math.max(60, parseInt((tempEl && tempEl.value) || '74', 10) || 74));
+            var token = cleanVal(tokenEl && tokenEl.value, '');
+            var filename = 'Magma-GPU-Worker-Setup.cmd';
+            var content = '';
+
+            if (os === 'windows') {
+              filename = 'Magma-GPU-Worker-Setup.cmd';
+              content =
+                '@echo off\r\n' +
+                'title Magma GPU Worker - 1-Click Setup\r\n' +
+                'set "MAGMA_TRUST_NODE_URL=' + nodeUrl + '"\r\n' +
+                'set "MAGMA_DEFAULT_MODEL=' + model + '"\r\n' +
+                'set "MAGMA_MAX_TEMP_C=' + tempNum + '"\r\n' +
+                (token ? 'set "MAGMA_WORKER_INVITE_CODE=' + token + '"\r\n' : '') +
+                'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://magmafoundry.org/install.ps1 | iex"\r\n' +
+                'pause\r\n';
+            } else {
+              filename = 'magma-gpu-worker-setup.sh';
+              content = '#!/usr/bin/env bash\nset -euo pipefail\n' + (codeEl.textContent || '') + '\n';
+            }
+
+            var blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
           });
         }
 

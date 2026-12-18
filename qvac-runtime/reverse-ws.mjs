@@ -23,6 +23,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 
 import { timingSafeTokenEqual } from './config-loader.mjs';
+import { verifySignedHeartbeat } from './p2p-mesh.mjs';
 
 const WS_MAGIC_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_WS_FRAME_BYTES = 4 * 1024 * 1024; // 4 MiB anti-DoS cap
@@ -254,10 +255,13 @@ export function acceptWebSocketUpgrade(req, socket, head) {
  * Stores only SHA-256 hashes of invite codes (zero plaintext secrets on disk).
  */
 export class WorkerInviteRegistry {
-  constructor({ persistPath = '' } = {}) {
+  constructor({ persistPath = '', autoApprove = false, pendingTtlSecs = 3600 } = {}) {
     this.persistPath = persistPath ? path.resolve(persistPath) : '';
+    this.autoApprove = Boolean(autoApprove);
+    this.pendingTtlSecs = Math.max(300, Math.min(86400, Math.floor(Number(pendingTtlSecs || 3600))));
     this.invites = new Map(); // codeHash -> { id, codeHash, label, createdAtSecs, expiresAtSecs, usedBy, usedAtSecs, revoked }
     this.approvedWorkers = new Map(); // addrLower -> { worker, label, approvedAtSecs, inviteId, revoked, revokedAtSecs }
+    this.pendingWorkers = new Map(); // addrLower -> { worker, pairingCode, gpu, vramTotalMib, vramFreeMib, tempC, eligibleModels, peerIp, requestedAtSecs, expiresAtSecs }
     this._load();
   }
 
@@ -399,8 +403,120 @@ export class WorkerInviteRegistry {
     return { ok: true, worker, revoked: true, revoked_at_secs: nowSecs };
   }
 
+  pruneExpiredPending(nowSecs = Math.floor(Date.now() / 1000)) {
+    for (const [k, item] of this.pendingWorkers.entries()) {
+      if (nowSecs > item.expiresAtSecs) {
+        this.pendingWorkers.delete(k);
+      }
+    }
+  }
+
+  enqueuePendingWorker(hbPayload, peerIp = '') {
+    const worker = String(hbPayload?.worker || '').trim();
+    if (!/^0x[0-9a-fA-F]{40}$/.test(worker)) {
+      return { ok: false, status: 400, error: 'Invalid 0x worker address.' };
+    }
+    const nowSecs = Math.floor(Date.now() / 1000);
+    this.pruneExpiredPending(nowSecs);
+    const addrKey = worker.toLowerCase();
+
+    // Anti-spam cap: max 5 simultaneous pending requests per IP
+    const normIp = String(peerIp || '').trim();
+    if (normIp && !this.pendingWorkers.has(addrKey)) {
+      let sameIpCount = 0;
+      for (const p of this.pendingWorkers.values()) {
+        if (p.peerIp === normIp) sameIpCount += 1;
+      }
+      if (sameIpCount >= 5) {
+        return { ok: false, status: 429, error: 'Too many pending pairing requests from this IP (max 5/hour).' };
+      }
+    }
+
+    const existing = this.pendingWorkers.get(addrKey);
+    const pairingCode = existing
+      ? existing.pairingCode
+      : `MAGMA-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+    const entry = {
+      worker,
+      pairingCode,
+      gpu: String(hbPayload.gpu || 'NVIDIA GPU').slice(0, 80),
+      vramTotalMib: Math.max(0, Number(hbPayload.vram_total_mib || 0)),
+      vramFreeMib: Math.max(0, Number(hbPayload.vram_free_mib || 0)),
+      tempC: Math.max(0, Number(hbPayload.temp_c || 0)),
+      eligibleModels: Array.isArray(hbPayload.eligible_models) ? hbPayload.eligible_models.slice(0, 16).map(String) : [],
+      peerIp: normIp,
+      requestedAtSecs: existing ? existing.requestedAtSecs : nowSecs,
+      expiresAtSecs: existing ? existing.expiresAtSecs : nowSecs + this.pendingTtlSecs,
+    };
+    this.pendingWorkers.set(addrKey, entry);
+    return { ok: true, entry };
+  }
+
+  approveWorker({ worker = '', pairingCode = '', label = '' } = {}) {
+    const nowSecs = Math.floor(Date.now() / 1000);
+    this.pruneExpiredPending(nowSecs);
+
+    let targetAddr = String(worker || '').trim();
+    const normCode = String(pairingCode || '').trim().toUpperCase();
+    let pendingEntry = null;
+
+    if (targetAddr && /^0x[0-9a-fA-F]{40}$/.test(targetAddr)) {
+      pendingEntry = this.pendingWorkers.get(targetAddr.toLowerCase()) || null;
+    } else if (normCode) {
+      for (const entry of this.pendingWorkers.values()) {
+        if (entry.pairingCode === normCode) {
+          pendingEntry = entry;
+          targetAddr = entry.worker;
+          break;
+        }
+      }
+    }
+
+    if (!/^0x[0-9a-fA-F]{40}$/.test(targetAddr)) {
+      return { ok: false, status: 404, error: 'Pending worker or valid 0x address not found (may have expired).' };
+    }
+
+    const addrKey = targetAddr.toLowerCase();
+    this.pendingWorkers.delete(addrKey);
+    const finalLabel =
+      String(label || '').trim() ||
+      (pendingEntry ? `${pendingEntry.gpu} (${pendingEntry.pairingCode})` : 'Approved GPU Worker');
+    this.approvedWorkers.set(addrKey, {
+      worker: targetAddr,
+      label: finalLabel.slice(0, 80),
+      approvedAtSecs: nowSecs,
+      inviteId: pendingEntry ? pendingEntry.pairingCode : 'operator-direct',
+      revoked: false,
+      revokedAtSecs: 0,
+    });
+    this._save();
+    return { ok: true, worker: targetAddr, label: finalLabel, approved_at_secs: nowSecs };
+  }
+
+  rejectPendingWorker({ worker = '', pairingCode = '' } = {}) {
+    this.pruneExpiredPending();
+    let addrKey = String(worker || '').trim().toLowerCase();
+    const normCode = String(pairingCode || '').trim().toUpperCase();
+    if (!addrKey && normCode) {
+      for (const [k, entry] of this.pendingWorkers.entries()) {
+        if (entry.pairingCode === normCode) {
+          addrKey = k;
+          break;
+        }
+      }
+    }
+    const existing = this.pendingWorkers.get(addrKey);
+    if (!existing) {
+      return { ok: false, status: 404, error: 'Pending worker request not found.' };
+    }
+    this.pendingWorkers.delete(addrKey);
+    return { ok: true, worker: existing.worker, rejected: true };
+  }
+
   listSummary() {
     const nowSecs = Math.floor(Date.now() / 1000);
+    this.pruneExpiredPending(nowSecs);
     const invites = [...this.invites.values()].map((i) => ({
       id: i.id,
       label: i.label,
@@ -422,7 +538,19 @@ export class WorkerInviteRegistry {
       invite_id: w.inviteId || null,
       revoked: Boolean(w.revoked),
     }));
-    return { invites, workers };
+    const pending = [...this.pendingWorkers.values()].map((p) => ({
+      worker: p.worker,
+      pairing_code: p.pairingCode,
+      gpu: p.gpu,
+      vram_total_mib: p.vramTotalMib,
+      vram_free_mib: p.vramFreeMib,
+      temp_c: p.tempC,
+      eligible_models: p.eligibleModels,
+      requested_at_secs: p.requestedAtSecs,
+      expires_at_secs: p.expiresAtSecs,
+      remaining_secs: Math.max(0, p.expiresAtSecs - nowSecs),
+    }));
+    return { auto_approve: this.autoApprove, invites, workers, pending };
   }
 }
 
@@ -435,10 +563,14 @@ export class ReverseWorkerHub {
     this.inviteRegistry = inviteRegistry;
     this.sharedJoinToken = String(sharedJoinToken || '').trim();
     this.sessions = new Map(); // workerLower -> { ws, worker, peerIp, connectedAtSecs }
+    this.pendingSessions = new Map(); // workerLower -> { ws, worker, peerIp, lastHbPayload, lastSignature, authTimeout }
     this.pendingJobs = new Map(); // requestId -> { workerLower, resolve, reject, onMeta, onDelta, stats, timer }
     this._pingTimer = setInterval(() => {
       for (const session of this.sessions.values()) {
         session.ws.ping('magma-hb');
+      }
+      for (const ps of this.pendingSessions.values()) {
+        ps.ws.ping('magma-pending');
       }
     }, Math.max(5000, Number(pingIntervalMs || 25000)));
     if (typeof this._pingTimer.unref === 'function') this._pingTimer.unref();
@@ -452,6 +584,14 @@ export class ReverseWorkerHub {
 
   disconnectWorker(workerAddress, reason = 'Worker revoked by operator') {
     const key = String(workerAddress || '').trim().toLowerCase();
+    const pending = this.pendingSessions.get(key);
+    if (pending) {
+      this.pendingSessions.delete(key);
+      try {
+        pending.ws.sendJson({ type: 'auth_error', status: 403, error: reason });
+        pending.ws.close(4003, reason);
+      } catch {}
+    }
     const session = this.sessions.get(key);
     if (session) {
       this.sessions.delete(key);
@@ -462,6 +602,23 @@ export class ReverseWorkerHub {
     }
     this._failJobsForWorker(key, reason);
     this._markWorkerOfflineInPool(key);
+  }
+
+  /**
+   * Instantly promotes a live waiting pending reverse-ws worker to active authenticated status
+   * right when the Operator clicks Approve (zero restart needed on the gamer's PC!).
+   */
+  promotePendingWorker(workerAddress) {
+    const key = String(workerAddress || '').trim().toLowerCase();
+    const pending = this.pendingSessions.get(key);
+    if (!pending || !pending.ws || pending.ws.readyState !== 1) {
+      return false;
+    }
+    this.pendingSessions.delete(key);
+    if (pending.promoteFn) {
+      return pending.promoteFn();
+    }
+    return false;
   }
 
   _markWorkerOfflineInPool(workerLower) {
@@ -491,12 +648,57 @@ export class ReverseWorkerHub {
     ws.on('error', () => {});
 
     let authedWorkerLower = '';
+    let pendingWorkerLower = '';
+    let pendingTimer = null;
     const authTimeout = setTimeout(() => {
-      if (!authedWorkerLower) {
+      if (!authedWorkerLower && !pendingWorkerLower) {
         ws.sendJson({ type: 'auth_error', status: 401, error: 'Authentication timeout (send EIP-191 auth frame within 10s).' });
         ws.close(4001, 'Auth timeout');
       }
     }, 10000);
+
+    const completeAuth = (hbPayload, signature, workerAddr, workerLower, extraFlags = {}) => {
+      hbPayload.transport_mode = 'reverse-ws';
+      hbPayload.endpoint = `reverse-ws://${workerAddr}`;
+      hbPayload.peer_ip = peerIp || hbPayload.peer_ip || '';
+      const reg = this.p2pPool.registerHeartbeat(hbPayload, signature, { requireSignature: true });
+      if (!reg.ok) {
+        ws.sendJson({ type: 'auth_error', status: reg.status || 401, error: reg.reason || 'Invalid EIP-191 signature' });
+        ws.close(4001, reg.reason || 'Invalid signature');
+        return false;
+      }
+
+      clearTimeout(authTimeout);
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+      }
+      if (pendingWorkerLower) {
+        this.pendingSessions.delete(pendingWorkerLower);
+        pendingWorkerLower = '';
+      }
+      const prev = this.sessions.get(workerLower);
+      if (prev && prev.ws !== ws) {
+        try {
+          prev.ws.close(4000, 'Replaced by newer connection');
+        } catch {}
+      }
+      authedWorkerLower = workerLower;
+      this.sessions.set(workerLower, {
+        ws,
+        worker: workerAddr,
+        peerIp: peerIp || '',
+        connectedAtSecs: Math.floor(Date.now() / 1000),
+      });
+      ws.sendJson({
+        type: 'auth_ok',
+        worker: workerAddr,
+        transport_mode: 'reverse-ws',
+        approved: true,
+        ...extraFlags,
+      });
+      return true;
+    };
 
     ws.on('message', (rawText) => {
       let msg;
@@ -539,48 +741,108 @@ export class ReverseWorkerHub {
                 return;
               }
               inviteRedeemed = true;
-            } else if (this.sharedJoinToken || this.inviteRegistry) {
-              ws.sendJson({
-                type: 'auth_error',
-                status: 401,
-                error: 'Unauthorized: provide a valid one-time invite_code or approved EIP-191 worker identity.',
+            } else if (this.inviteRegistry) {
+              // Validate EIP-191 signature BEFORE enqueuing into pending pairing queue (anti-spoof)
+              hbPayload.transport_mode = 'reverse-ws';
+              hbPayload.endpoint = `reverse-ws://${workerAddr}`;
+              const sigCheck = verifySignedHeartbeat(hbPayload, signature);
+              if (!sigCheck.valid) {
+                ws.sendJson({ type: 'auth_error', status: 401, error: sigCheck.reason || 'Invalid EIP-191 signature' });
+                ws.close(4001, 'Invalid signature');
+                return;
+              }
+
+              // Modalita B: Auto-Approve if enabled and GPU meets >= 3 GB VRAM + eligible models
+              const hasRealGpu =
+                Number(hbPayload.vram_total_mib || 0) >= 3000 &&
+                Array.isArray(hbPayload.eligible_models) &&
+                hbPayload.eligible_models.length > 0;
+              if (this.inviteRegistry.autoApprove && hasRealGpu) {
+                this.inviteRegistry.approveWorker({ worker: workerAddr, label: `${hbPayload.gpu || 'GPU'} (Auto-Approved)` });
+                completeAuth(hbPayload, signature, workerAddr, workerLower, { invite_redeemed: false, auto_approved: true });
+                return;
+              }
+
+              // Modalita A (Default): 1-Hour Self-Service Device Pairing Queue (1-click Operator Approve)
+              const enq = this.inviteRegistry.enqueuePendingWorker(hbPayload, peerIp);
+              if (!enq.ok) {
+                ws.sendJson({ type: 'auth_error', status: enq.status || 429, error: enq.error });
+                ws.close(4001, enq.error);
+                return;
+              }
+              clearTimeout(authTimeout);
+              pendingWorkerLower = workerLower;
+              const entry = enq.entry;
+              const remainMs = Math.max(5000, (entry.expiresAtSecs - Math.floor(Date.now() / 1000)) * 1000);
+              if (pendingTimer) clearTimeout(pendingTimer);
+              pendingTimer = setTimeout(() => {
+                if (pendingWorkerLower && !authedWorkerLower) {
+                  this.pendingSessions.delete(pendingWorkerLower);
+                  ws.sendJson({ type: 'auth_error', status: 401, error: 'Pairing request expired (1h TTL). Click Save & Connect to retry.' });
+                  ws.close(4001, 'Pairing expired');
+                }
+              }, remainMs);
+
+              this.pendingSessions.set(workerLower, {
+                ws,
+                worker: workerAddr,
+                peerIp: peerIp || '',
+                promoteFn: () => {
+                  // EIP-191 signature was already cryptographically verified on entry.
+                  // Promote live socket immediately; worker sends a fresh signed heartbeat upon auth_ok.
+                  clearTimeout(authTimeout);
+                  if (pendingTimer) {
+                    clearTimeout(pendingTimer);
+                    pendingTimer = null;
+                  }
+                  if (pendingWorkerLower) {
+                    this.pendingSessions.delete(pendingWorkerLower);
+                    pendingWorkerLower = '';
+                  }
+                  const prev = this.sessions.get(workerLower);
+                  if (prev && prev.ws !== ws) {
+                    try {
+                      prev.ws.close(4000, 'Replaced by newer connection');
+                    } catch {}
+                  }
+                  authedWorkerLower = workerLower;
+                  this.sessions.set(workerLower, {
+                    ws,
+                    worker: workerAddr,
+                    peerIp: peerIp || '',
+                    connectedAtSecs: Math.floor(Date.now() / 1000),
+                  });
+                  // Also register initial peer snapshot if original timestamp is still fresh
+                  this.p2pPool.registerHeartbeat(
+                    { ...hbPayload, peer_ip: peerIp || hbPayload.peer_ip || '' },
+                    signature,
+                    { requireSignature: true }
+                  );
+                  ws.sendJson({
+                    type: 'auth_ok',
+                    worker: workerAddr,
+                    transport_mode: 'reverse-ws',
+                    approved: true,
+                    invite_redeemed: false,
+                    operator_approved: true,
+                    pairing_code: entry.pairingCode,
+                  });
+                  return true;
+                },
               });
-              ws.close(4001, 'Unauthorized');
+
+              ws.sendJson({
+                type: 'auth_pending',
+                worker: workerAddr,
+                pairing_code: entry.pairingCode,
+                expires_at_secs: entry.expiresAtSecs,
+                message: `Pending Operator approval (${entry.pairingCode}, valid 1h).`,
+              });
               return;
             }
           }
 
-          hbPayload.transport_mode = 'reverse-ws';
-          hbPayload.endpoint = `reverse-ws://${workerAddr}`;
-          hbPayload.peer_ip = peerIp || hbPayload.peer_ip || '';
-          const reg = this.p2pPool.registerHeartbeat(hbPayload, signature, { requireSignature: true });
-          if (!reg.ok) {
-            ws.sendJson({ type: 'auth_error', status: reg.status || 401, error: reg.reason || 'Invalid EIP-191 signature' });
-            ws.close(4001, reg.reason || 'Invalid signature');
-            return;
-          }
-
-          clearTimeout(authTimeout);
-          const prev = this.sessions.get(workerLower);
-          if (prev && prev.ws !== ws) {
-            try {
-              prev.ws.close(4000, 'Replaced by newer connection');
-            } catch {}
-          }
-          authedWorkerLower = workerLower;
-          this.sessions.set(workerLower, {
-            ws,
-            worker: workerAddr,
-            peerIp: peerIp || '',
-            connectedAtSecs: Math.floor(Date.now() / 1000),
-          });
-          ws.sendJson({
-            type: 'auth_ok',
-            worker: workerAddr,
-            transport_mode: 'reverse-ws',
-            invite_redeemed: inviteRedeemed,
-            approved: true,
-          });
+          completeAuth(hbPayload, signature, workerAddr, workerLower, { invite_redeemed: inviteRedeemed });
           return;
         }
 
@@ -647,6 +909,11 @@ export class ReverseWorkerHub {
 
     ws.on('close', () => {
       clearTimeout(authTimeout);
+      if (pendingTimer) clearTimeout(pendingTimer);
+      if (pendingWorkerLower) {
+        const curP = this.pendingSessions.get(pendingWorkerLower);
+        if (curP && curP.ws === ws) this.pendingSessions.delete(pendingWorkerLower);
+      }
       if (authedWorkerLower) {
         const current = this.sessions.get(authedWorkerLower);
         if (current && current.ws === ws) {
@@ -718,6 +985,12 @@ export class ReverseWorkerHub {
         session.ws.close(1001, 'Trust Node shutting down');
       } catch {}
     }
+    for (const ps of this.pendingSessions.values()) {
+      try {
+        ps.ws.close(1001, 'Trust Node shutting down');
+      } catch {}
+    }
+    this.pendingSessions.clear();
     this.sessions.clear();
   }
 }

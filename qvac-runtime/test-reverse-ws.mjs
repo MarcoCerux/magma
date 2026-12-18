@@ -56,6 +56,9 @@ async function run() {
   for (const [m, p] of [
     ['GET', '/operator/invites'],
     ['POST', '/operator/invites'],
+    ['POST', '/operator/settings'],
+    ['POST', '/operator/workers/approve'],
+    ['POST', '/operator/workers/reject'],
     ['POST', '/operator/workers/revoke'],
   ]) {
     const blocked = checkPublicDemoAccess({ method: m, pathname: p, publicDemoMode: true, adminToken: adminTok });
@@ -225,12 +228,49 @@ async function run() {
   const revokedErr = await revokedErrPromise;
   assert.equal(revokedErr.status, 403);
 
+  // 3b) Self-Service 1-Hour Device Pairing Queue (zero invite code -> auth_pending -> 1-click live approve!)
+  const workerC = Wallet.createRandom();
+  const wsC = new WebSocket(wsUrl);
+  await new Promise((resolve) => wsC.addEventListener('open', resolve, { once: true }));
+  const hbC = await signHb(workerC, {
+    endpoint: `reverse-ws://${workerC.address}`,
+    gpu: 'NVIDIA GeForce RTX 4070',
+    vram_total_mib: 12288,
+    vram_free_mib: 11800,
+    temp_c: 44,
+    ac_power: true,
+    max_class: 'LaptopGpu',
+    tok_per_sec: 110,
+    active_model: 'GEMMA4_4B_MULTIMODAL_Q4_K_M',
+    eligible_models: ['GEMMA4_4B_MULTIMODAL_Q4_K_M'],
+    hardware_fingerprint: 'fp-gamer-c',
+    timestamp_secs: nowSecs,
+    nonce: 1,
+  });
+  const pendingPromise = waitForWsMessage(wsC, (m) => m.type === 'auth_pending');
+  wsC.send(JSON.stringify({ type: 'auth', payload: hbC.payload, signature: hbC.signature }));
+  const pendingMsg = await pendingPromise;
+  assert.equal(pendingMsg.type, 'auth_pending');
+  assert.match(pendingMsg.pairing_code, /^MAGMA-[0-9A-F]{4}$/);
+  assert.equal(hub.hasConnectedWorker(workerC.address), false, 'Pending worker must NOT be active before Operator approves');
+
+  const promotedAuthPromise = waitForWsMessage(wsC, (m) => m.type === 'auth_ok');
+  const appRes = registry.approveWorker({ pairingCode: pendingMsg.pairing_code });
+  assert.equal(appRes.ok, true);
+  assert.equal(hub.promotePendingWorker(appRes.worker), true);
+  const promotedAuth = await promotedAuthPromise;
+  assert.equal(promotedAuth.operator_approved, true);
+  assert.equal(hub.hasConnectedWorker(workerC.address), true, 'Approved worker must be promoted LIVE without restart');
+  wsC.close();
+
   // 4) Syntax & Dashboard Security check (0 innerHTML / eval / CDN)
   for (const f of ['reverse-ws.mjs', 'magma-qvac-worker.mjs', 'magma-console-server.mjs']) {
     execFileSync(process.execPath, ['--check', path.join(__dirname, f)], { stdio: 'pipe' });
   }
   const dashHtml = fs.readFileSync(path.join(__dirname, 'worker-dashboard.html'), 'utf8');
   assert.equal(/innerHTML|\beval\(|cdn\.|unpkg\.com|googleapis\.com/i.test(dashHtml), false, 'Dashboard must be zero-XSS/zero-CDN');
+  const opHtml = fs.readFileSync(path.resolve(__dirname, '..', 'site', 'operator', 'index.html'), 'utf8');
+  assert.equal(/innerHTML|\beval\(|cdn\.|unpkg\.com|googleapis\.com/i.test(opHtml), false, 'Operator Console must be zero-XSS/zero-CDN');
 
   hub.close();
   server.close();
@@ -246,7 +286,8 @@ async function run() {
         reverseWsEip191HandshakeAndInferStream: 'PASS',
         reAuthWithoutInviteCode: 'PASS',
         singleWorkerRevocationLiveDrop: 'PASS',
-        syntaxAndGamerDashboardSecurity: 'PASS',
+        devicePairingPendingAndLivePromote: 'PASS',
+        syntaxAndDashboardsSecurity: 'PASS',
       },
       null,
       2

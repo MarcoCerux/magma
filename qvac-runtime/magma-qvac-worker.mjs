@@ -335,6 +335,8 @@ async function startWorkerDaemon() {
   let gamingLowUtilSinceMs = 0;
   let connectionState = 'starting';
   let lastError = '';
+  let pairingCode = '';
+  let pairingExpiresAtSecs = 0;
 
   let reverseWs = null;
   let reverseAuthed = false;
@@ -650,14 +652,32 @@ async function startWorkerDaemon() {
         reconnectAttempt = 0;
         connectionState = 'connected';
         lastError = '';
+        pairingCode = '';
+        pairingExpiresAtSecs = 0;
         if (msg.invite_redeemed && inviteCode) {
           inviteCode = '';
           console.log('[MAGMA-WORKER] One-time invite code redeemed and bound to local EIP-191 identity!');
         }
+        if (msg.operator_approved) {
+          console.log('[MAGMA-WORKER] Approved by Trust Network Operator — GPU is now LIVE!');
+        }
         console.log(`[MAGMA-WORKER] Connected via outbound reverse-ws -> ${wsUrl}`);
         if (manualPaused || gamingPaused) {
           notifyReverseOffline();
+        } else {
+          sendSignedHeartbeat();
         }
+        return;
+      }
+
+      if (msg.type === 'auth_pending') {
+        reverseAuthed = false;
+        reconnectAttempt = 0;
+        connectionState = 'pending_approval';
+        lastError = '';
+        pairingCode = String(msg.pairing_code || '');
+        pairingExpiresAtSecs = Number(msg.expires_at_secs || 0);
+        console.log(`[MAGMA-WORKER] Pairing request active: ${pairingCode} (waiting for 1-click Operator approval, valid 1h).`);
         return;
       }
 
@@ -797,6 +817,8 @@ async function startWorkerDaemon() {
             transport_mode: TRANSPORT_MODE,
             connection_state: connectionState,
             last_error: lastError,
+            pairing_code: pairingCode,
+            pairing_expires_at_secs: pairingExpiresAtSecs,
             manual_paused: manualPaused,
             gaming_paused: gamingPaused,
             gaming_auto_pause: gamingAutoPause,

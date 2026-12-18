@@ -371,7 +371,11 @@ const p2pPool = new P2PWorkerPool();
 const WORKER_REGISTRY_PATH = String(
   process.env.MAGMA_WORKER_REGISTRY_PATH || path.join(ROOT, '.magma-worker-registry.json')
 ).trim();
-const workerInviteRegistry = new WorkerInviteRegistry({ persistPath: WORKER_REGISTRY_PATH });
+const workerInviteRegistry = new WorkerInviteRegistry({
+  persistPath: WORKER_REGISTRY_PATH,
+  autoApprove: String(process.env.MAGMA_AUTO_APPROVE_WORKERS || '').toLowerCase() === 'true',
+  pendingTtlSecs: Number(process.env.MAGMA_PENDING_PAIRING_TTL_SECS || 3600),
+});
 const reverseWorkerHub = new ReverseWorkerHub({
   p2pPool,
   inviteRegistry: workerInviteRegistry,
@@ -2502,9 +2506,27 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && pathname === '/operator/invites') {
       const summary = workerInviteRegistry.listSummary();
+      const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
+      const livePeers = p2pPool.listPeers({ maxTempC }).map((p) => ({
+        worker: p.worker,
+        gpu: p.gpu,
+        temp_c: p.temp_c,
+        vram_free_mib: p.vram_free_mib,
+        vram_total_mib: p.vram_total_mib,
+        tok_per_sec: p.tok_per_sec,
+        active_model: p.active_model,
+        transport_mode: p.transport_mode,
+        healthy: Boolean(p.healthy),
+        stale: Boolean(p.stale),
+        reverse_ws_connected: reverseWorkerHub.hasConnectedWorker(p.worker),
+      }));
       return sendJson(res, 200, {
         ok: true,
+        auto_approve: summary.auto_approve,
         reverse_ws_connected: reverseWorkerHub.sessions.size,
+        pending_count: summary.pending.length,
+        pending: summary.pending,
+        live_peers: livePeers,
         invites: summary.invites,
         workers: summary.workers,
       });
@@ -2517,6 +2539,44 @@ const server = http.createServer(async (req, res) => {
         ttlSecs: body.ttl_secs ?? body.ttlSecs ?? 900,
       });
       return sendJson(res, 200, created);
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/settings') {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      if (typeof body.auto_approve === 'boolean') {
+        workerInviteRegistry.autoApprove = body.auto_approve;
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        auto_approve: workerInviteRegistry.autoApprove,
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/workers/approve') {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const approved = workerInviteRegistry.approveWorker({
+        worker: body.worker || '',
+        pairingCode: body.pairing_code || body.pairingCode || '',
+        label: body.label || '',
+      });
+      if (!approved.ok) {
+        return sendJson(res, approved.status || 404, approved);
+      }
+      const promotedLive = reverseWorkerHub.promotePendingWorker(approved.worker);
+      return sendJson(res, 200, { ...approved, promoted_live: promotedLive });
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/workers/reject') {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const rejected = workerInviteRegistry.rejectPendingWorker({
+        worker: body.worker || '',
+        pairingCode: body.pairing_code || body.pairingCode || '',
+      });
+      if (!rejected.ok) {
+        return sendJson(res, rejected.status || 404, rejected);
+      }
+      reverseWorkerHub.disconnectWorker(rejected.worker, 'Pairing request rejected by operator');
+      return sendJson(res, 200, rejected);
     }
 
     if (req.method === 'POST' && pathname === '/operator/workers/revoke') {

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MagmaFoundry — Operator Fleet &amp; Pairing Console</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f1626;
+      --surface-2: #141e33;
+      --border: rgba(148, 163, 184, 0.2);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --ember: #ff5722;
+      --teal: #00c4a7;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, rgba(255, 87, 34, 0.14), transparent 45%),
+                  radial-gradient(circle at bottom left, rgba(0, 196, 167, 0.12), transparent 45%),
+                  var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 14px 48px;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.32rem; letter-spacing: -0.02em; }
+    h2 { margin: 0 0 12px; font-size: 1.02rem; }
+    .sub { color: var(--muted); font-size: 0.84rem; margin-top: 2px; }
+    .card {
+      background: rgba(15, 22, 38, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input[type="url"], input[type="password"], input[type="text"], select {
+      background: #090e1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      padding: 10px 12px;
+      flex: 1 1 220px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 10px 15px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--teal); }
+    .btn-ok { background: linear-gradient(135deg, #00c4a7, #059669); border: none; color: #041310; }
+    .btn-ember { background: linear-gradient(135deg, #ff5722, #e64a19); border: none; color: #fff; }
+    .btn-danger { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 0.74rem; font-weight: 700; font-family: var(--mono);
+      border: 1px solid var(--border); background: #090e1a;
+    }
+    .pill-ok { border-color: rgba(0, 196, 167, 0.5); color: #5eead4; }
+    .pill-warn { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
+    .pill-bad { border-color: rgba(239, 68, 68, 0.5); color: #fecaca; }
+    .list { display: flex; flex-direction: column; gap: 10px; }
+    .item {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 13px 14px;
+      background: #090e1a; border: 1px solid var(--border); border-radius: 12px;
+    }
+    .item-meta { display: flex; flex-direction: column; gap: 3px; }
+    .mono { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); word-break: break-all; }
+    .banner {
+      margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 0.84rem; display: none;
+    }
+    .banner.show { display: block; }
+    .banner.ok { background: rgba(0, 196, 167, 0.14); border: 1px solid rgba(0, 196, 167, 0.45); color: #99f6e4; }
+    .banner.err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .invite-out {
+      margin-top: 12px; padding: 12px; border-radius: 10px; background: #070b14;
+      border: 1px dashed rgba(0, 196, 167, 0.5); display: none;
+    }
+    .invite-out.show { display: block; }
+    pre { margin: 8px 0 0; white-space: pre-wrap; word-break: break-all; font-family: var(--mono); font-size: 0.78rem; color: #d7e7ff; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>🛡️ MagmaFoundry — Operator Fleet Console</h1>
+        <div class="sub">1-Click GPU Pairing (1h TTL) • Live Fleet • Revoca Singola — zero GCP SSH</div>
+      </div>
+      <div class="row">
+        <a class="btn" href="/">← magmafoundry.org</a>
+        <button type="button" class="btn btn-danger hidden" id="lockBtn">🔒 Lock</button>
+      </div>
+    </header>
+
+    <section class="card" id="authCard">
+      <h2>1. Connessione Operatore (Bearer Admin Token)</h2>
+      <div class="row">
+        <input id="nodeUrl" type="url" value="https://eu.magmafoundry.org" />
+        <input id="adminTok" type="password" placeholder="Incolla MAGMA_ADMIN_TOKEN (solo sessionStorage)" autocomplete="off" />
+        <button type="button" class="btn btn-ok" id="connectBtn">Sblocca Console</button>
+      </div>
+      <div class="sub" style="margin-top: 8px;">
+        Nessun segreto è salvato nel codice o su GitHub: senza il tuo <code>MAGMA_ADMIN_TOKEN</code> il Trust Node risponde sempre <code>403 Forbidden</code>.
+      </div>
+      <div class="banner" id="authBanner"></div>
+    </section>
+
+    <div id="fleetArea" class="hidden">
+      <section class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <h2 style="margin: 0;">⏳ Richieste GPU in Attesa (Pairing 1h TTL)</h2>
+          <div class="row">
+            <span class="pill pill-warn" id="pendingBadge">0 pending</span>
+            <button type="button" class="btn" id="refreshBtn">↻ Aggiorna</button>
+          </div>
+        </div>
+        <div class="list" id="pendingList"></div>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <h2 style="margin: 0;">🟢 Flotta GPU Live &amp; Identità EIP-191 Approvate</h2>
+          <span class="pill pill-ok" id="liveBadge">0 reverse-ws</span>
+        </div>
+        <div class="list" id="fleetList"></div>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <h2 style="margin: 0;">⚙️ Modalità Pairing &amp; VIP Invite Monouso</h2>
+          <label class="pill" style="cursor: pointer;">
+            <input type="checkbox" id="autoApproveToggle" />
+            <span>Auto-Approve GPU (&ge; 3 GB)</span>
+          </label>
+        </div>
+        <div class="row">
+          <input id="invLabel" type="text" placeholder="Etichetta (es. Luca-RTX4080)" />
+          <select id="invTtl" style="flex: 0 1 160px;">
+            <option value="900">15 minuti</option>
+            <option value="3600" selected>1 ora</option>
+            <option value="86400">24 ore</option>
+          </select>
+          <button type="button" class="btn btn-ember" id="genInviteBtn">⚡ Genera VIP Invite Monouso</button>
+        </div>
+        <div class="invite-out" id="inviteOut">
+          <div class="row" style="justify-content: space-between;">
+            <strong style="color: #5eead4;">Messaggio pronto per WhatsApp / Telegram / DM:</strong>
+            <button type="button" class="btn btn-ok" id="copyInviteBtn">Copia Messaggio</button>
+          </div>
+          <pre id="inviteMsg"></pre>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var pollTimer = null;
+      var nodeInput = document.getElementById('nodeUrl');
+      var tokInput = document.getElementById('adminTok');
+      var authBanner = document.getElementById('authBanner');
+      var fleetArea = document.getElementById('fleetArea');
+      var lockBtn = document.getElementById('lockBtn');
+
+      function getBase() {
+        return String(nodeInput.value || 'https://eu.magmafoundry.org').trim().replace(/\/+$/, '');
+      }
+      function getToken() {
+        return String(tokInput.value || sessionStorage.getItem('magma_op_tok') || '').trim();
+      }
+      function showBanner(el, ok, msg) {
+        el.className = 'banner show ' + (ok ? 'ok' : 'err');
+        el.textContent = msg;
+      }
+
+      async function api(method, path, body) {
+        var opts = {
+          method: method,
+          headers: {
+            Authorization: 'Bearer ' + getToken(),
+            'Content-Type': 'application/json',
+          },
+        };
+        if (body !== undefined) opts.body = JSON.stringify(body);
+        var res = await fetch(getBase() + path, opts);
+        var data = await res.json().catch(function () { return {}; });
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+        return data;
+      }
+
+      function clearNode(el) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+      }
+
+      function renderPending(list) {
+        var box = document.getElementById('pendingList');
+        var badge = document.getElementById('pendingBadge');
+        clearNode(box);
+        badge.textContent = list.length + ' pending';
+        if (!list.length) {
+          var empty = document.createElement('div');
+          empty.className = 'sub';
+          empty.textContent = 'Nessuna richiesta in attesa. Quando un gamer avvia Magma, apparirà qui con il codice MAGMA-XXXX.';
+          box.appendChild(empty);
+          return;
+        }
+        list.forEach(function (p) {
+          var row = document.createElement('div');
+          row.className = 'item';
+
+          var meta = document.createElement('div');
+          meta.className = 'item-meta';
+          var title = document.createElement('strong');
+          var mins = Math.max(1, Math.ceil((p.remaining_secs || 0) / 60));
+          title.textContent = p.pairing_code + '  •  ' + (p.gpu || 'NVIDIA GPU') + ' (' + Math.round((p.vram_total_mib || 0) / 1024) + ' GB, ' + (p.temp_c || 0) + '°C)  •  ' + mins + ' min';
+          var addr = document.createElement('div');
+          addr.className = 'mono';
+          addr.textContent = p.worker;
+          meta.appendChild(title);
+          meta.appendChild(addr);
+
+          var actions = document.createElement('div');
+          actions.className = 'row';
+          var okBtn = document.createElement('button');
+          okBtn.type = 'button';
+          okBtn.className = 'btn btn-ok';
+          okBtn.textContent = '✅ Approva';
+          okBtn.addEventListener('click', function () {
+            api('POST', '/operator/workers/approve', { worker: p.worker }).then(refreshFleet).catch(function (e) {
+              showBanner(authBanner, false, e.message);
+            });
+          });
+          var noBtn = document.createElement('button');
+          noBtn.type = 'button';
+          noBtn.className = 'btn btn-danger';
+          noBtn.textContent = '❌ Rifiuta';
+          noBtn.addEventListener('click', function () {
+            api('POST', '/operator/workers/reject', { worker: p.worker }).then(refreshFleet).catch(function (e) {
+              showBanner(authBanner, false, e.message);
+            });
+          });
+          actions.appendChild(okBtn);
+          actions.appendChild(noBtn);
+
+          row.appendChild(meta);
+          row.appendChild(actions);
+          box.appendChild(row);
+        });
+      }
+
+      function renderFleet(livePeers, approvedWorkers) {
+        var box = document.getElementById('fleetList');
+        clearNode(box);
+        var byAddr = {};
+        (livePeers || []).forEach(function (lp) {
+          byAddr[String(lp.worker || '').toLowerCase()] = lp;
+        });
+        var seen = {};
+        var merged = [];
+        (livePeers || []).forEach(function (lp) {
+          var k = String(lp.worker || '').toLowerCase();
+          seen[k] = true;
+          merged.push({ worker: lp.worker, live: lp, approved: null });
+        });
+        (approvedWorkers || []).forEach(function (aw) {
+          var k = String(aw.worker || '').toLowerCase();
+          if (seen[k]) {
+            merged.forEach(function (m) {
+              if (String(m.worker || '').toLowerCase() === k) m.approved = aw;
+            });
+          } else {
+            merged.push({ worker: aw.worker, live: null, approved: aw });
+          }
+        });
+
+        if (!merged.length) {
+          var empty = document.createElement('div');
+          empty.className = 'sub';
+          empty.textContent = 'Nessun worker registrato.';
+          box.appendChild(empty);
+          return;
+        }
+
+        merged.forEach(function (entry) {
+          var row = document.createElement('div');
+          row.className = 'item';
+          var meta = document.createElement('div');
+          meta.className = 'item-meta';
+
+          var title = document.createElement('strong');
+          if (entry.live) {
+            var st = entry.live.healthy ? '🟢 ONLINE' : '⚪ STALE';
+            title.textContent =
+              st + '  •  ' + entry.live.gpu + ' • ' + (entry.live.temp_c || 0) + '°C • ' +
+              (entry.live.tok_per_sec || 0) + ' tok/s • ' + (entry.live.transport_mode || 'direct-http');
+          } else {
+            title.textContent = (entry.approved && entry.approved.revoked ? '🚫 REVOCATO' : '⚪ OFFLINE') + '  •  ' + ((entry.approved && entry.approved.label) || 'Approved Worker');
+          }
+          var addr = document.createElement('div');
+          addr.className = 'mono';
+          addr.textContent = entry.worker;
+          meta.appendChild(title);
+          meta.appendChild(addr);
+
+          var actions = document.createElement('div');
+          actions.className = 'row';
+          var isRevoked = Boolean(entry.approved && entry.approved.revoked);
+          if (!isRevoked) {
+            var revBtn = document.createElement('button');
+            revBtn.type = 'button';
+            revBtn.className = 'btn btn-danger';
+            revBtn.textContent = 'Revoca';
+            revBtn.addEventListener('click', function () {
+              api('POST', '/operator/workers/revoke', { worker: entry.worker }).then(refreshFleet).catch(function (e) {
+                showBanner(authBanner, false, e.message);
+              });
+            });
+            actions.appendChild(revBtn);
+          }
+
+          row.appendChild(meta);
+          row.appendChild(actions);
+          box.appendChild(row);
+        });
+      }
+
+      async function refreshFleet() {
+        var data = await api('GET', '/operator/invites');
+        fleetArea.classList.remove('hidden');
+        lockBtn.classList.remove('hidden');
+        document.getElementById('liveBadge').textContent = (data.reverse_ws_connected || 0) + ' reverse-ws live';
+        document.getElementById('autoApproveToggle').checked = Boolean(data.auto_approve);
+        renderPending(data.pending || []);
+        renderFleet(data.live_peers || [], data.workers || []);
+      }
+
+      function unlock() {
+        var tok = getToken();
+        if (!tok) {
+          showBanner(authBanner, false, 'Inserisci il tuo MAGMA_ADMIN_TOKEN.');
+          return;
+        }
+        sessionStorage.setItem('magma_op_tok', tok);
+        refreshFleet()
+          .then(function () {
+            showBanner(authBanner, true, 'Console Operatore connessa a ' + getBase() + ' ✅');
+            if (pollTimer) clearInterval(pollTimer);
+            pollTimer = setInterval(function () {
+              refreshFleet().catch(function () {});
+            }, 5000);
+          })
+          .catch(function (err) {
+            sessionStorage.removeItem('magma_op_tok');
+            fleetArea.classList.add('hidden');
+            showBanner(authBanner, false, 'Accesso negato: ' + err.message);
+          });
+      }
+
+      document.getElementById('connectBtn').addEventListener('click', unlock);
+      document.getElementById('refreshBtn').addEventListener('click', function () {
+        refreshFleet().catch(function (e) { showBanner(authBanner, false, e.message); });
+      });
+      lockBtn.addEventListener('click', function () {
+        sessionStorage.removeItem('magma_op_tok');
+        tokInput.value = '';
+        if (pollTimer) clearInterval(pollTimer);
+        fleetArea.classList.add('hidden');
+        lockBtn.classList.add('hidden');
+        authBanner.className = 'banner';
+      });
+      document.getElementById('autoApproveToggle').addEventListener('change', function (e) {
+        api('POST', '/operator/settings', { auto_approve: Boolean(e.target.checked) })
+          .then(function () { refreshFleet(); })
+          .catch(function (err) { showBanner(authBanner, false, err.message); });
+      });
+      document.getElementById('genInviteBtn').addEventListener('click', function () {
+        var label = document.getElementById('invLabel').value.trim() || 'Founding GPU Worker';
+        var ttl = Number(document.getElementById('invTtl').value || 3600);
+        api('POST', '/operator/invites', { label: label, ttl_secs: ttl })
+          .then(function (res) {
+            var msg =
+              'Unisciti alla rete GPU MagmaFoundry (Windows 11 — zero porte, auto-pausa gaming):\n' +
+              'Apri PowerShell e incolla:\n' +
+              '$env:MAGMA_WORKER_INVITE_CODE="' + res.invite_code + '"; irm https://magmafoundry.org/install.ps1 | iex\n' +
+              '(Codice monouso valido ' + Math.round((res.ttl_secs || ttl) / 60) + ' min)';
+            document.getElementById('inviteMsg').textContent = msg;
+            document.getElementById('inviteOut').className = 'invite-out show';
+            refreshFleet();
+          })
+          .catch(function (err) { showBanner(authBanner, false, err.message); });
+      });
+      document.getElementById('copyInviteBtn').addEventListener('click', function () {
+        var text = document.getElementById('inviteMsg').textContent || '';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            document.getElementById('copyInviteBtn').textContent = 'Copiato! ✅';
+            setTimeout(function () {
+              document.getElementById('copyInviteBtn').textContent = 'Copia Messaggio';
+            }, 1800);
+          });
+        }
+      });
+
+      var savedTok = sessionStorage.getItem('magma_op_tok');
+      if (savedTok) {
+        tokInput.value = savedTok;
+        unlock();
+      }
+    })();
+  </script>
+</body>
+</html>
