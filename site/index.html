@@ -1789,10 +1789,14 @@
         </div>
 
         <div class="live-shell">
-          <!-- Trust Node URL Connection Row -->
+          <!-- Trust Network Directory & URL Connection Row -->
           <div class="live-conn-row">
-            <label for="liveNodeUrl" style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted);" data-i18n="live_url_lbl">Trust Node URL</label>
-            <input id="liveNodeUrl" class="live-input" type="url" placeholder="https://api.your-magma-node.example or http://127.0.0.1:7710" autocomplete="off" />
+            <label for="liveNetworkSelect" style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-muted);" data-i18n="live_url_lbl">Trust Network</label>
+            <select id="liveNetworkSelect" class="live-select" aria-label="Select Trust Network" style="max-width: 280px;">
+              <option value="https://eu.magmafoundry.org">MagmaFoundry EU (eu.magmafoundry.org)</option>
+              <option value="__custom__">Custom Trust Node URL...</option>
+            </select>
+            <input id="liveNodeUrl" class="live-input" type="url" value="https://eu.magmafoundry.org" placeholder="https://eu.magmafoundry.org or http://127.0.0.1:7710" autocomplete="off" />
             <button id="liveConnectBtn" class="btn btn-teal btn-sm" type="button" data-i18n="live_connect_btn">Connect</button>
           </div>
 
@@ -3098,7 +3102,7 @@
         }
       };
 
-      var DEFAULT_LIVE_NODE_URL = '';
+      var DEFAULT_LIVE_NODE_URL = 'https://eu.magmafoundry.org';
       var currentLang = 'en';
       var currentTab = 'antigravity';
       var currentRole = 'client';
@@ -3678,7 +3682,7 @@
           });
         }
 
-        // Resolve initial node URL: ?node= query param > localStorage > DEFAULT_LIVE_NODE_URL
+        // Resolve initial node URL: ?node= query param > non-ephemeral localStorage > DEFAULT_LIVE_NODE_URL
         var queryNode = '';
         try {
           queryNode = new URLSearchParams(window.location.search).get('node') || '';
@@ -3686,7 +3690,27 @@
           queryNode = '';
         }
         var savedNode = safeGetStorage('magma_live_node_url') || '';
+        if (savedNode && savedNode.indexOf('.trycloudflare.com') !== -1) {
+          savedNode = '';
+          safeSetStorage('magma_live_node_url', '');
+        }
+        var netSelect = document.getElementById('liveNetworkSelect');
+        if (netSelect) {
+          netSelect.addEventListener('change', function () {
+            if (netSelect.value === '__custom__') {
+              if (urlInput) {
+                urlInput.value = '';
+                urlInput.focus();
+              }
+            } else {
+              connectLiveNode(netSelect.value, true);
+            }
+          });
+        }
         var initialUrl = queryNode || savedNode || DEFAULT_LIVE_NODE_URL;
+        if (netSelect) {
+          netSelect.value = initialUrl === DEFAULT_LIVE_NODE_URL ? DEFAULT_LIVE_NODE_URL : '__custom__';
+        }
         if (initialUrl) {
           connectLiveNode(initialUrl, Boolean(queryNode));
         } else {

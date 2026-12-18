@@ -409,6 +409,8 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
 
 export const DEFAULT_CORS_ORIGINS = Object.freeze([
   'https://marcocerux.github.io',
+  'https://magmafoundry.org',
+  'https://www.magmafoundry.org',
   'http://127.0.0.1:7710',
   'http://localhost:7710',
 ]);

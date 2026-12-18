@@ -196,6 +196,7 @@ async function startWorkerDaemon() {
   let activeJobs = 0;
   let lastTokPerSec = 45.0;
   let heartbeatNonce = Math.floor(Date.now() / 1000);
+  let heartbeatInFlight = false;
   let modelSwitchPromise = Promise.resolve();
 
   function sanitizeErr(msg) {
@@ -284,33 +285,35 @@ async function startWorkerDaemon() {
   }
 
   async function sendSignedHeartbeat() {
-    const tel = readLiveGpuTelemetry(MAX_TEMP_C);
-    heartbeatNonce += 1;
-    const nowSecs = Math.floor(Date.now() / 1000);
-    const payload = {
-      worker: identity.address,
-      endpoint: PUBLIC_ENDPOINT,
-      gpu: tel.gpu,
-      vram_total_mib: tel.vram_total_mib,
-      vram_free_mib: tel.vram_free_mib,
-      temp_c: tel.temp_c,
-      ac_power: true,
-      max_class: tel.max_class,
-      tok_per_sec: Number(lastTokPerSec.toFixed(1)),
-      active_model: loadedModelKey || 'nessuno',
-      eligible_models: tel.eligible_models,
-      hardware_fingerprint: HARDWARE_FP,
-      timestamp_secs: nowSecs,
-      nonce: heartbeatNonce,
-      active_jobs: activeJobs,
-      max_concurrent_jobs: MAX_CONCURRENT_JOBS,
-      transport_mode: process.env.MAGMA_P2P_TRANSPORT || 'direct-http',
-      relay_url: process.env.MAGMA_HOLEPUNCH_RELAY_URL || '',
-      peer_id: process.env.MAGMA_P2P_PEER_ID || HARDWARE_FP,
-      is_local: false,
-    };
-
+    if (heartbeatInFlight) return;
+    heartbeatInFlight = true;
     try {
+      const tel = readLiveGpuTelemetry(MAX_TEMP_C);
+      heartbeatNonce += 1;
+      const nowSecs = Math.floor(Date.now() / 1000);
+      const payload = {
+        worker: identity.address,
+        endpoint: PUBLIC_ENDPOINT,
+        gpu: tel.gpu,
+        vram_total_mib: tel.vram_total_mib,
+        vram_free_mib: tel.vram_free_mib,
+        temp_c: tel.temp_c,
+        ac_power: true,
+        max_class: tel.max_class,
+        tok_per_sec: Number(lastTokPerSec.toFixed(1)),
+        active_model: loadedModelKey || 'nessuno',
+        eligible_models: tel.eligible_models,
+        hardware_fingerprint: HARDWARE_FP,
+        timestamp_secs: nowSecs,
+        nonce: heartbeatNonce,
+        active_jobs: activeJobs,
+        max_concurrent_jobs: MAX_CONCURRENT_JOBS,
+        transport_mode: process.env.MAGMA_P2P_TRANSPORT || 'direct-http',
+        relay_url: process.env.MAGMA_HOLEPUNCH_RELAY_URL || '',
+        peer_id: process.env.MAGMA_P2P_PEER_ID || HARDWARE_FP,
+        is_local: false,
+      };
+
       const signed = await identity.signHeartbeat(payload);
       const headers = { 'Content-Type': 'application/json' };
       if (JOIN_TOKEN) {
@@ -327,6 +330,8 @@ async function startWorkerDaemon() {
       }
     } catch (err) {
       console.error(`[MAGMA-WORKER] Heartbeat delivery error: ${sanitizeErr(err?.message || err)}`);
+    } finally {
+      heartbeatInFlight = false;
     }
   }
 
