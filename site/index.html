@@ -3967,11 +3967,11 @@
           if (os === 'windows') {
             if (labelEl) labelEl.textContent = 'PowerShell • Windows 11 Gaming / Home PC (Zero Prereqs, Zero Ports)';
             if (token || nodeUrl !== 'https://eu.magmafoundry.org' || model !== 'GEMMA4_4B_MULTIMODAL_Q4_K_M' || tempNum !== 74) {
-              var args = '-TrustNode "' + nodeUrl + '" -DefaultModel "' + model + '" -MaxTempC ' + tempNum;
-              if (token) args += ' -InviteCode "' + token + '"';
+              var envSet = '$env:MAGMA_TRUST_NODE_URL="' + nodeUrl + '"; $env:MAGMA_DEFAULT_MODEL="' + model + '"; $env:MAGMA_MAX_TEMP_C="' + tempNum + '"; ';
+              if (token) envSet += '$env:MAGMA_WORKER_INVITE_CODE="' + token + '"; ';
               codeEl.textContent =
                 '# 1-Click Installer: downloads portable Node 22 + Magma, creates Desktop shortcut, opens Gamer Dashboard (http://127.0.0.1:7810)\n' +
-                '& ([scriptblock]::Create((irm https://magmafoundry.org/install.ps1))) ' + args;
+                envSet + 'irm https://magmafoundry.org/install.ps1 | iex';
             } else {
               codeEl.textContent =
                 '# 1-Click Installer: zero Git, zero Node, zero cloudflared, zero router ports!\n' +
