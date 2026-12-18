@@ -3984,7 +3984,7 @@
               'MAGMA_WORKER_PORT=7810\n' +
               'MAGMA_DEFAULT_MODEL=' + model + '\n' +
               'MAGMA_MAX_TEMP_C=' + tempNum + '\n' +
-              'MAGMA_WDK_SEED_PHRASE=${SEED}\n' +
+              'MAGMA_WDK_SEED_PHRASE="${SEED}"\n' +
               'EOF\n' +
               'chmod 600 .env.worker && unset SEED\n' +
               'set -a; source .env.worker; set +a\n' +
