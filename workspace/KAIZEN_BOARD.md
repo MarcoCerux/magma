@@ -16,31 +16,28 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — `KZ-024` certificata ✅ (`v0.9.2-cloud-pilot`) + Step A Onboarding (`docs/WORKER-PILOT-ONBOARDING.md` v0.9.2 & generatore 1-comando su `https://magmafoundry.org`) completati; pronti per Public Launch & `KZ-025`)*
+*(Nessun task in corso — `KZ-025` certificata ✅ (`v0.9.3-gamer-join`); infrastruttura live H24 su `https://magmafoundry.org` & `https://eu.magmafoundry.org` con `RTX 3060 Ti` Francia `91 tok/s` e tutti e 4 i modelli pre-caricati!)*
 
 ---
 
 ## READY FOR DEV
-
-- **ID:** KZ-025
-- **Collegato a Roadmap:** RM-06 (Post-Launch Supply Scaling)
-- **Titolo:** Home GPU NAT-Zero Join — Trasporto Outbound-Only (WebSocket / Holepunch Reverse Stream) per Worker dietro Router
-- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.9.2-cloud-pilot` → `v0.9.3-nat-zero-worker` *(pianificata subito dopo il lancio pubblico)*
-- **Tracciamento Temporale:** Pianificata: `2026-12-18 15:28` | Avvio: `[post-lancio]` | Fine: `[TBD]`
-- **Ipotesi PDCA (Plan):** Se aggiungiamo un canale persistente **outbound-only** (WebSocket autenticato `X-Magma-Worker-Token` + EIP-191, o Holepunch reverse relay) da `magma-qvac-worker.mjs` verso `https://eu.magmafoundry.org`, allora qualsiasi PC/Laptop Windows/Linux con RTX 3060/3070/4090 dietro router di casa potrà unirsi alla rete con **1 solo comando in 60 secondi** senza `cloudflared` né port-forwarding, aumentando il tasso di conversione dei Founding 10 GPU Workers.
-- **Scope Tecnico:** Full-Stack (`qvac-runtime/magma-qvac-worker.mjs`, `qvac-runtime/magma-console-server.mjs`, `site/index.html`, `docs/WORKER-PILOT-ONBOARDING.md`) | **Feature Flag:** `ff_outbound_worker_relay`
-- **Criteri di Accettazione (Do & Check):**
-  - [ ] Worker apre connessione outbound persistente verso Trust Node con auth `X-Magma-Worker-Token` + firma EIP-191 e auto-reconnect con backoff esponenziale
-  - [ ] Trust Node instrada `/infer/stream` NDJSON sul canale reverse quando `transport_mode === 'reverse-ws'` (mantenendo retrocompatibilità 100% con `direct-http` Vast.ai/VPS)
-  - [ ] Protezioni invariate: Anti-Model-Downgrade (`HTTP 503`), HITL thermal guard (`<= 74°C`/`78°C`), Anti-Self-Farming Free Tier, 0 segreti nei log
-  - [ ] Generatore 1-comando su `https://magmafoundry.org/#join-worker` aggiornato a 1 singolo comando senza `cloudflared` per Windows/Linux di casa
-  - [ ] Regressione completa (`scripts/qa-regression.ps1`) + test E2E su RTX 3070 Laptop locale dietro router superati su `QA Agent`
-- **Esito Post-Rilascio (Act):** `[Da compilare post-lancio]`
+*(Nessun task bloccante — pronti per Lancio Pubblico, Onboarding Founding 10 GPU Workers & External Security Audit `RM-08`)*
 
 ---
 
 ## BACKLOG / NEXT
-*(Tutti i prerequisiti pre-audit, Audit Pack & Cloud Pilot Setup A completati in `v0.9.2-cloud-pilot` — prossimo gate: Live Pilot Execution `RM-06` & External Security Audit `RM-08`)*
+
+- **ID:** KZ-026
+- **Collegato a Roadmap:** RM-06 / RM-08 (Post-Grant Consumer Distribution)
+- **Titolo:** Installer Nativo Firmato Windows EV Authenticode (`MagmaWorkerSetup.exe`) con System Tray App
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.9.3-gamer-join` → `v0.9.4-signed-tray` *(pianificata appena arrivano i primi fondi Grant/Audit per certificato EV Code Signing)*
+- **Ipotesi PDCA (Plan):** Se impacchettiamo la Local Gamer Dashboard + `reverse-ws` worker di `KZ-025` in un installer nativo firmato EV Authenticode (`MagmaWorkerSetup.exe`) con icona System Tray di Windows e auto-update firmato EIP-191, eliminiamo anche l'ultimo passo PowerShell e gli avvisi SmartScreen, massimizzando il tasso di conversione dei PC gamer mainstream.
+- **Scope Tecnico:** Packaging / Desktop (`scripts/package-release.ps1`, `.github/workflows/release.yml`, EV Authenticode) | **Feature Flag:** `ff_signed_release_updater`
+- **Criteri di Accettazione (Do & Check):**
+  - [ ] Certificato Windows EV Authenticode configurato in GitHub Actions Secrets (`WINDOWS_CERT_PFX_B64`)
+  - [ ] Installer `MagmaWorkerSetup.exe` firmato SHA-256 + RFC 3161 senza falsi positivi Defender/Norton/SmartScreen
+  - [ ] Icona Windows System Tray (Stato ON/PAUSE/Gaming Auto-Pause + temperatura live + apertura Dashboard)
+  - [ ] QA & Regression Gate PASS su `QA Agent`
 
 ---
 
@@ -74,8 +71,9 @@
 | **KZ-022** | RM-06 / RM-07.12 | `v0.9.0-freemium-pool` → **`v0.9.1-audit-pack-sync`** (`main`) | `v0.9.1-audit-pack-sync` | `2026-12-03 14:00` | `2026-12-03 14:33` | `~14 min` *(parallelo `22 min`)* | ✅ PASS *(6/6 L2, 148/148 site, 40/40 WP)* |
 | **KZ-023** | RM-08 | `v0.9.0-freemium-pool` → **`v0.9.1-audit-pack-sync`** (`main`) | `v0.9.1-audit-pack-sync` | `2026-12-03 14:06` | `2026-12-03 14:33` | `~8 min` *(parallelo `22 min`)* | ✅ PASS *(SHA-256 match, 0 diff Sol)* |
 | **KZ-024** | RM-06 | `v0.9.1-audit-pack-sync` → **`v0.9.2-cloud-pilot`** (`main`) | `v0.9.2-cloud-pilot` | `2026-12-17 14:36` | `2026-12-17 14:52` | `~16 min` | ✅ PASS *(15/15 Node, 16/16 403, 176/176 site)* |
+| **KZ-025** | RM-06 | `v0.9.2-cloud-pilot` → **`v0.9.3-gamer-join`** (`main`) | `v0.9.3-gamer-join` | `2026-12-18 18:11` | `2026-12-18 18:22` | `~11 min` | ✅ PASS *(7/7 Reverse-WS E2E, 6/6 Cloud, 190/190 site)* |
 
-*Totale Cicli `RM-01`..`RM-08` (**25 Kaizen Card chiuse**): **~288 min** di esecuzione attiva complessiva su **20 rilasci certificati** (`v0.1.0-mvp` → `v0.1.1` → `v0.2.0-beta` → `v0.2.2-surfaces` → `v0.2.3-gasless` → `v0.3.0-p2p` → `v0.4.0-pilot` → `v0.4.1-l2-pilot` → `v0.5.0-harness` → `v0.5.1-prod-wallet` → `v0.6.0-oss-launch` → `v0.6.1-qvac-psy` → `v0.7.0-landing-pages` → `v0.7.1-plan-studio` → `v0.8.0-audit-ready` → `v0.8.1-fair-routing` → `v0.8.2-pricing-calibration` → `v0.9.0-freemium-pool` → `v0.9.1-audit-pack-sync` → `v0.9.2-cloud-pilot`).*
+*Totale Cicli `RM-01`..`RM-08` (**26 Kaizen Card chiuse**): **~299 min** di esecuzione attiva complessiva su **21 rilasci certificati** (`v0.1.0-mvp` → ... → `v0.9.2-cloud-pilot` → `v0.9.3-gamer-join`).*
 
 ---
 

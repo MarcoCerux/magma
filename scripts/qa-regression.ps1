@@ -72,7 +72,9 @@ try {
         "qvac-runtime\magma-console-server.mjs",
         "qvac-runtime\magma-qvac-server.mjs",
         "qvac-runtime\magma-qvac-worker.mjs",
-        "qvac-runtime\test-cloud-pilot.mjs"
+        "qvac-runtime\reverse-ws.mjs",
+        "qvac-runtime\test-cloud-pilot.mjs",
+        "qvac-runtime\test-reverse-ws.mjs"
     )
     foreach ($relPath in $NodeScripts) {
         $fullPath = Join-Path $Root $relPath
@@ -91,6 +93,12 @@ try {
     & $NodeExe (Join-Path $Root "qvac-runtime\test-cloud-pilot.mjs")
     if ($LASTEXITCODE -ne 0) {
         Write-Error "[3/4] Cloud Pilot unit tests failed with exit code $LASTEXITCODE"
+        exit $LASTEXITCODE
+    }
+    Write-Host "  Running NAT-Zero Reverse-WS & One-Time Invite E2E tests (test-reverse-ws.mjs) ..."
+    & $NodeExe (Join-Path $Root "qvac-runtime\test-reverse-ws.mjs")
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "[3/4] Reverse-WS & Invite E2E tests failed with exit code $LASTEXITCODE"
         exit $LASTEXITCODE
     }
     Write-Host "[3/4] PASS" -ForegroundColor Green

@@ -390,6 +390,8 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
   } else if (
     p === '/epoch/breakage' ||
     p === '/p2p/spot-check' ||
+    p === '/operator/invites' ||
+    p === '/operator/workers/revoke' ||
     p.startsWith('/operator/plans/') ||
     p.startsWith('/operator/free-tier/')
   ) {

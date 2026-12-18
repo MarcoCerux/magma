@@ -16,6 +16,7 @@ node_modules/
 # Secrets & local environment overrides
 .env
 .env.*
+.magma-worker-registry.json
 !.env.example
 !.env.*.example
 

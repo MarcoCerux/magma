@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magma GPU Worker — Local Gamer Dashboard</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f1626;
+      --surface-2: #141e33;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --ember: #ff5722;
+      --teal: #00c4a7;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, rgba(255, 87, 34, 0.14), transparent 45%),
+                  radial-gradient(circle at bottom left, rgba(0, 196, 167, 0.12), transparent 45%),
+                  var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 40px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--muted);
+      box-shadow: 0 0 14px rgba(148, 163, 184, 0.4);
+    }
+    .brand-dot.online { background: var(--teal); box-shadow: 0 0 16px rgba(0, 196, 167, 0.7); }
+    .brand-dot.paused { background: var(--warn); box-shadow: 0 0 14px rgba(245, 158, 11, 0.6); }
+    .brand-dot.error { background: var(--danger); box-shadow: 0 0 14px rgba(239, 68, 68, 0.6); }
+    h1 { margin: 0; font-size: 1.28rem; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 0.84rem; margin-top: 2px; }
+    .lang-row { display: flex; gap: 6px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 650;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text);
+    }
+    .card {
+      background: rgba(15, 22, 38, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .hero-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--teal); }
+    .btn-big {
+      padding: 14px 26px;
+      font-size: 1rem;
+      border-radius: 14px;
+      min-width: 190px;
+    }
+    .btn-start { background: linear-gradient(135deg, #00c4a7, #059669); border: none; color: #041310; }
+    .btn-pause { background: linear-gradient(135deg, #f59e0b, #ea580c); border: none; color: #160a02; }
+    .btn-primary { background: linear-gradient(135deg, #ff5722, #e64a19); border: none; color: #fff; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .stat {
+      background: rgba(7, 11, 20, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .stat-lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-family: var(--mono); font-size: 1.05rem; font-weight: 700; margin-top: 4px; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    label { font-size: 0.78rem; color: var(--muted); font-weight: 650; }
+    input[type="text"], input[type="url"], input[type="password"], select {
+      background: #090e1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      padding: 10px 12px;
+      width: 100%;
+    }
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 10px 12px;
+      background: #090e1a; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 0.84rem;
+    }
+    .banner {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      margin-top: 12px;
+      display: none;
+    }
+    .banner.show { display: block; }
+    .banner.ok { background: rgba(0, 196, 167, 0.14); border: 1px solid rgba(0, 196, 167, 0.45); color: #99f6e4; }
+    .banner.warn { background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .banner.err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45); color: #fecaca; }
+    .mono { font-family: var(--mono); font-size: 0.8rem; word-break: break-all; }
+    .seed-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #070b14;
+      border: 1px dashed rgba(245, 158, 11, 0.5);
+      display: none;
+    }
+    .seed-box.show { display: block; }
+    @media (max-width: 680px) {
+      .stats-grid, .form-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" id="statusDot"></span>
+        <div>
+          <h1 data-i18n="title">Magma GPU Worker — Gamer Dashboard</h1>
+          <div class="sub" id="statusSubtitle">Connecting to local GPU daemon...</div>
+        </div>
+      </div>
+      <div class="lang-row">
+        <span class="pill" id="transportPill">reverse-ws</span>
+        <button type="button" class="btn" id="btnEn">EN</button>
+        <button type="button" class="btn" id="btnIt">IT</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="hero-row">
+        <div>
+          <div class="stat-lbl" data-i18n="gpu_lbl">Detected NVIDIA GPU</div>
+          <div style="font-size: 1.12rem; font-weight: 750; margin-top: 3px;" id="gpuName">Detecting nvidia-smi...</div>
+          <div class="sub mono" id="workerAddr">Wallet: 0x...</div>
+        </div>
+        <button type="button" class="btn btn-big btn-pause" id="toggleBtn">Pause GPU</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-lbl" data-i18n="st_temp">GPU Temp</div>
+          <div class="stat-val" id="statTemp">-- °C</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl" data-i18n="st_vram">Free VRAM</div>
+          <div class="stat-val" id="statVram">-- MiB</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl" data-i18n="st_speed">Last Speed</div>
+          <div class="stat-val" id="statSpeed">-- tok/s</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl" data-i18n="st_jobs">Jobs Served</div>
+          <div class="stat-val" id="statJobs">0</div>
+        </div>
+      </div>
+
+      <div class="banner" id="stateBanner"></div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin: 0 0 14px; font-size: 1rem;" data-i18n="cfg_title">Network Connection &amp; Gamer-Safe Guardrails</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="inpNode" data-i18n="lbl_node">Trust Network URL</label>
+          <input id="inpNode" type="url" value="https://eu.magmafoundry.org" />
+        </div>
+        <div class="field">
+          <label for="inpInvite" data-i18n="lbl_invite">One-Time Invite Code (or Join Token)</label>
+          <input id="inpInvite" type="password" placeholder="magma_inv_... (leave empty once bound)" />
+        </div>
+        <div class="field">
+          <label for="inpModel" data-i18n="lbl_model">Default Warm Model</label>
+          <select id="inpModel">
+            <option value="GEMMA4_4B_MULTIMODAL_Q4_K_M">Gemma 4 E4B (Default • 1.5x Warm)</option>
+            <option value="HEALTHCARE_4B_MEDICAL_Q4_K_M">Tether MedPsy 4B (Medicine)</option>
+            <option value="TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M">Tether TranslatePsy 4B (Translation)</option>
+            <option value="QWEN3_600M_INST_Q4">Qwen 3 0.6B (Edge Ultra-Fast)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="inpTemp"><span data-i18n="lbl_temp">HITL Max Temp Limit</span>: <strong id="tempVal">74°C</strong></label>
+          <input id="inpTemp" type="range" min="62" max="82" value="74" />
+        </div>
+        <div class="field">
+          <div class="toggle-row">
+            <span data-i18n="lbl_gaming">🎮 Auto-Pause while Gaming (0 FPS loss)</span>
+            <input id="inpGaming" type="checkbox" checked />
+          </div>
+        </div>
+        <div class="field">
+          <div class="toggle-row">
+            <span data-i18n="lbl_sleep">⚡ Prevent PC Sleep on AC Power</span>
+            <input id="inpSleep" type="checkbox" checked />
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px;">
+        <button type="button" class="btn btn-primary" id="saveBtn" data-i18n="btn_save">Save &amp; Connect</button>
+        <button type="button" class="btn" id="seedBtn" data-i18n="btn_seed">Backup 12-Word WDK Seed</button>
+      </div>
+      <div class="banner" id="saveBanner"></div>
+      <div class="seed-box" id="seedBox">
+        <div style="font-size: 0.78rem; color: #fde68a; margin-bottom: 6px;" data-i18n="seed_warn">
+          Keep this BIP-39 phrase offline. Never share it with anyone or paste it in chat.
+        </div>
+        <div class="mono" id="seedText"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      var lang = 'en';
+      var DICT = {
+        en: {
+          title: 'Magma GPU Worker — Gamer Dashboard',
+          gpu_lbl: 'Detected NVIDIA GPU',
+          st_temp: 'GPU Temp',
+          st_vram: 'Free VRAM',
+          st_speed: 'Last Speed',
+          st_jobs: 'Jobs Served',
+          cfg_title: 'Network Connection & Gamer-Safe Guardrails',
+          lbl_node: 'Trust Network URL',
+          lbl_invite: 'One-Time Invite Code (or Join Token)',
+          lbl_model: 'Default Warm Model',
+          lbl_temp: 'HITL Max Temp Limit',
+          lbl_gaming: '🎮 Auto-Pause while Gaming (0 FPS loss)',
+          lbl_sleep: '⚡ Prevent PC Sleep on AC Power',
+          btn_save: 'Save & Connect',
+          btn_seed: 'Backup 12-Word WDK Seed',
+          btn_pause: '⏸ Pause GPU',
+          btn_start: '▶ Start GPU',
+          seed_warn: 'Keep this BIP-39 phrase offline. Never share it with anyone or paste it in chat.',
+          saved_ok: 'Settings saved to local .env.worker — reconnecting cleanly...',
+        },
+        it: {
+          title: 'Magma GPU Worker — Dashboard Gamer',
+          gpu_lbl: 'GPU NVIDIA Rilevata',
+          st_temp: 'Temp GPU',
+          st_vram: 'VRAM Libera',
+          st_speed: 'Velocità',
+          st_jobs: 'Job Serviti',
+          cfg_title: 'Connessione Network & Protezioni Gamer-Safe',
+          lbl_node: 'URL Trust Network',
+          lbl_invite: 'Invite Code Monouso (o Join Token)',
+          lbl_model: 'Modello Pre-Caricato in VRAM',
+          lbl_temp: 'Limite Termico HITL',
+          lbl_gaming: '🎮 Auto-Pausa durante il Gaming (0 FPS persi)',
+          lbl_sleep: '⚡ Evita Standby PC con alimentazione AC',
+          btn_save: 'Salva & Connetti',
+          btn_seed: 'Backup 12 Parole Wallet WDK',
+          btn_pause: '⏸ Metti in Pausa GPU',
+          btn_start: '▶ Avvia GPU',
+          seed_warn: 'Conserva questa frase BIP-39 offline. Non condividerla mai con nessuno né in chat.',
+          saved_ok: 'Impostazioni salvate in .env.worker locale — riconnessione in corso...',
+        },
+      };
+
+      var currentPaused = false;
+      var formInitialized = false;
+
+      function applyLang(next) {
+        lang = next === 'it' ? 'it' : 'en';
+        var d = DICT[lang];
+        var nodes = document.querySelectorAll('[data-i18n]');
+        for (var i = 0; i < nodes.length; i++) {
+          var k = nodes[i].getAttribute('data-i18n');
+          if (d[k]) nodes[i].textContent = d[k];
+        }
+        updateToggleBtn();
+      }
+
+      function updateToggleBtn() {
+        var btn = document.getElementById('toggleBtn');
+        var d = DICT[lang];
+        if (!btn) return;
+        if (currentPaused) {
+          btn.textContent = d.btn_start;
+          btn.className = 'btn btn-big btn-start';
+        } else {
+          btn.textContent = d.btn_pause;
+          btn.className = 'btn btn-big btn-pause';
+        }
+      }
+
+      function refreshStatus() {
+        fetch('/local/status')
+          .then(function (r) { return r.json(); })
+          .then(function (s) {
+            if (!s || !s.ok) return;
+            currentPaused = Boolean(s.manual_paused);
+            updateToggleBtn();
+            document.getElementById('gpuName').textContent = s.gpu || 'NVIDIA GPU';
+            document.getElementById('workerAddr').textContent = 'WDK Wallet: ' + (s.worker || '0x...');
+            document.getElementById('statTemp').textContent = (s.temp_c || 0) + ' °C (max ' + s.max_temp_c + '°C)';
+            document.getElementById('statVram').textContent = (s.vram_free_mib || 0) + ' / ' + (s.vram_total_mib || 0) + ' MiB';
+            document.getElementById('statSpeed').textContent = (s.tok_per_sec || 0) + ' tok/s';
+            document.getElementById('statJobs').textContent = String(s.jobs_served || 0);
+            document.getElementById('transportPill').textContent = s.transport_mode || 'reverse-ws';
+
+            var dot = document.getElementById('statusDot');
+            var sub = document.getElementById('statusSubtitle');
+            var ban = document.getElementById('stateBanner');
+            ban.className = 'banner';
+            ban.textContent = '';
+
+            if (s.manual_paused) {
+              dot.className = 'brand-dot paused';
+              sub.textContent = 'Paused by user (zero GPU load)';
+            } else if (s.gaming_paused) {
+              dot.className = 'brand-dot paused';
+              sub.textContent = 'Auto-Paused: Game / 3D App detected (' + (s.utilization_pct || 0) + '% GPU)';
+              ban.className = 'banner show warn';
+              ban.textContent = '🎮 Gaming Auto-Pause active — Magma will resume automatically 30s after you finish playing.';
+            } else if (s.connection_state === 'connected') {
+              dot.className = 'brand-dot online';
+              sub.textContent = 'Connected to ' + s.trust_node_url + ' • Warm: ' + (s.active_model || 'none');
+            } else if (s.last_error) {
+              dot.className = 'brand-dot error';
+              sub.textContent = 'Waiting for authorization / connection';
+              ban.className = 'banner show err';
+              ban.textContent = s.last_error;
+            } else {
+              dot.className = 'brand-dot paused';
+              sub.textContent = 'Connecting (' + (s.connection_state || 'init') + ')...';
+            }
+
+            if (!formInitialized) {
+              formInitialized = true;
+              document.getElementById('inpNode').value = s.trust_node_url || 'https://eu.magmafoundry.org';
+              document.getElementById('inpModel').value = s.default_model || 'GEMMA4_4B_MULTIMODAL_Q4_K_M';
+              document.getElementById('inpTemp').value = String(s.max_temp_c || 74);
+              document.getElementById('tempVal').textContent = (s.max_temp_c || 74) + '°C';
+              document.getElementById('inpGaming').checked = Boolean(s.gaming_auto_pause);
+              document.getElementById('inpSleep').checked = Boolean(s.prevent_sleep);
+            }
+          })
+          .catch(function () {});
+      }
+
+      document.getElementById('btnEn').addEventListener('click', function () { applyLang('en'); });
+      document.getElementById('btnIt').addEventListener('click', function () { applyLang('it'); });
+      document.getElementById('inpTemp').addEventListener('input', function (e) {
+        document.getElementById('tempVal').textContent = e.target.value + '°C';
+      });
+      document.getElementById('toggleBtn').addEventListener('click', function () {
+        fetch('/local/toggle', { method: 'POST' }).then(refreshStatus);
+      });
+      document.getElementById('saveBtn').addEventListener('click', function () {
+        var body = {
+          trust_node_url: document.getElementById('inpNode').value.trim(),
+          invite_code: document.getElementById('inpInvite').value.trim(),
+          default_model: document.getElementById('inpModel').value,
+          max_temp_c: Number(document.getElementById('inpTemp').value || 74),
+          gaming_auto_pause: document.getElementById('inpGaming').checked,
+          prevent_sleep: document.getElementById('inpSleep').checked,
+        };
+        fetch('/local/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            var ban = document.getElementById('saveBanner');
+            if (res && res.ok) {
+              document.getElementById('inpInvite').value = '';
+              ban.className = 'banner show ok';
+              ban.textContent = DICT[lang].saved_ok;
+            } else {
+              ban.className = 'banner show err';
+              ban.textContent = (res && res.error) || 'Failed to save config';
+            }
+            refreshStatus();
+          });
+      });
+      document.getElementById('seedBtn').addEventListener('click', function () {
+        var box = document.getElementById('seedBox');
+        if (box.classList.contains('show')) {
+          box.className = 'seed-box';
+          document.getElementById('seedText').textContent = '';
+          return;
+        }
+        fetch('/local/reveal-seed', { method: 'POST' })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (res && res.ok && res.seed_phrase) {
+              document.getElementById('seedText').textContent = res.seed_phrase;
+              box.className = 'seed-box show';
+            }
+          });
+      });
+
+      applyLang(navigator.language && navigator.language.toLowerCase().startsWith('it') ? 'it' : 'en');
+      refreshStatus();
+      setInterval(refreshStatus, 3000);
+    })();
+  </script>
+</body>
+</html>

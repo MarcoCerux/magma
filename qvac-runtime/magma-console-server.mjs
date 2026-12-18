@@ -68,6 +68,10 @@ import {
   MCP_SERVER_INFO,
   handleMcpRequest,
 } from './magma-mcp-server.mjs';
+import {
+  ReverseWorkerHub,
+  WorkerInviteRegistry,
+} from './reverse-ws.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -364,6 +368,15 @@ const transcripts = new Map();
 const sessionCuUsage = new Map();
 const sessionPlanMeta = new Map();
 const p2pPool = new P2PWorkerPool();
+const WORKER_REGISTRY_PATH = String(
+  process.env.MAGMA_WORKER_REGISTRY_PATH || path.join(ROOT, '.magma-worker-registry.json')
+).trim();
+const workerInviteRegistry = new WorkerInviteRegistry({ persistPath: WORKER_REGISTRY_PATH });
+const reverseWorkerHub = new ReverseWorkerHub({
+  p2pPool,
+  inviteRegistry: workerInviteRegistry,
+  sharedJoinToken: WORKER_JOIN_TOKEN,
+});
 const FREE_ROUTING_SECRET = process.env.MAGMA_FREE_ROUTING_SECRET || crypto.randomBytes(32).toString('hex');
 const freeRateLimiter = new FairUseRateLimiter({
   maxPerHour: Number(clientConfig.customOverrides?.freemium_rate_limit_per_hour || 20),
@@ -818,6 +831,9 @@ async function initQvac() {
 function isRemoteWorkerPeer(peer) {
   if (!peer || peer.is_local) return false;
   const ep = String(peer.endpoint || '').trim();
+  if (peer.transport_mode === 'reverse-ws' || ep.startsWith('reverse-ws://')) {
+    return reverseWorkerHub.hasConnectedWorker(peer.worker);
+  }
   if (!/^https?:\/\//i.test(ep)) return false;
   if (ep.includes(`127.0.0.1:${PORT}`) || ep.includes(`localhost:${PORT}`)) return false;
   return true;
@@ -851,6 +867,34 @@ async function dispatchRemoteInferStream({
   onDelta,
 }) {
   const baseUrl = String(peer.endpoint || '').trim().replace(/\/+$/, '');
+
+  // KZ-025: Outbound-only reverse WebSocket worker dispatch (zero open router ports)
+  if (peer.transport_mode === 'reverse-ws' || baseUrl.startsWith('reverse-ws://')) {
+    const revStats = await reverseWorkerHub.dispatchInfer({
+      peer,
+      modelId: targetModelId,
+      system,
+      prompt,
+      maxTokens,
+      onMeta,
+      onDelta,
+    });
+    const peerRecord = p2pPool.peers.get(String(peer.worker || '').trim().toLowerCase());
+    if (peerRecord) {
+      if (revStats.tokPerSec > 0) peerRecord.tok_per_sec = Number(revStats.tokPerSec.toFixed(1));
+      if (revStats.tempC > 0) peerRecord.temp_c = revStats.tempC;
+      peerRecord.active_model = targetModelId;
+    }
+    return {
+      content: String(revStats.fullText || '').trim(),
+      promptTokens: revStats.promptTokens || Math.max(1, Math.ceil(`${system}\n${prompt}`.length / 4)),
+      completionTokens: revStats.completionTokens || Math.max(1, Math.ceil(String(revStats.fullText || '').length / 4)),
+      tokPerSec: revStats.tokPerSec,
+      gpu: revStats.gpu,
+      tempC: revStats.tempC,
+    };
+  }
+
   const headers = { 'Content-Type': 'application/json' };
   if (WORKER_JOIN_TOKEN) {
     headers['X-Magma-Worker-Token'] = WORKER_JOIN_TOKEN;
@@ -2431,23 +2475,59 @@ const server = http.createServer(async (req, res) => {
       if (!p2pEnabled) {
         return sendJson(res, 403, { ok: false, error: 'Feature disabled: ff_multi_worker_p2p' });
       }
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const hbPayload = body.payload && typeof body.payload === 'object' ? { ...body.payload } : { ...body };
+      const workerAddr = String(hbPayload.worker || '').trim();
+      if (workerAddr && workerInviteRegistry.isWorkerRevoked(workerAddr)) {
+        return sendJson(res, 403, { ok: false, error: 'Worker address has been revoked by operator.' });
+      }
       if (WORKER_JOIN_TOKEN) {
         const providedWorkerToken = req.headers['x-magma-worker-token'];
-        if (!timingSafeTokenEqual(providedWorkerToken, WORKER_JOIN_TOKEN)) {
+        const tokenValid = timingSafeTokenEqual(providedWorkerToken, WORKER_JOIN_TOKEN);
+        const approvedByInvite = Boolean(workerAddr && workerInviteRegistry.isWorkerApproved(workerAddr));
+        if (!tokenValid && !approvedByInvite) {
           return sendJson(res, 401, {
             ok: false,
-            error: 'Invalid or missing X-Magma-Worker-Token',
+            error: 'Invalid or missing X-Magma-Worker-Token (or unapproved worker identity)',
           });
         }
       }
-      const body = JSON.parse((await readBody(req)) || '{}');
-      const hbPayload = body.payload && typeof body.payload === 'object' ? { ...body.payload } : { ...body };
       if (!hbPayload.peer_ip) {
         hbPayload.peer_ip = extractClientIp(req);
       }
       const signature = body.signature || '';
       const result = p2pPool.registerHeartbeat(hbPayload, signature, { requireSignature: true });
       return sendJson(res, result.status || (result.ok ? 200 : 400), result);
+    }
+
+    if (req.method === 'GET' && pathname === '/operator/invites') {
+      const summary = workerInviteRegistry.listSummary();
+      return sendJson(res, 200, {
+        ok: true,
+        reverse_ws_connected: reverseWorkerHub.sessions.size,
+        invites: summary.invites,
+        workers: summary.workers,
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/invites') {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const created = workerInviteRegistry.createInvite({
+        label: body.label || 'Founding GPU Worker',
+        ttlSecs: body.ttl_secs ?? body.ttlSecs ?? 900,
+      });
+      return sendJson(res, 200, created);
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/workers/revoke') {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const targetWorker = String(body.worker || '').trim();
+      const result = workerInviteRegistry.revokeWorker(targetWorker);
+      if (!result.ok) {
+        return sendJson(res, result.status || 400, result);
+      }
+      reverseWorkerHub.disconnectWorker(targetWorker, 'Worker revoked by operator');
+      return sendJson(res, 200, result);
     }
 
     if (req.method === 'POST' && pathname === '/p2p/spot-check') {
@@ -3097,7 +3177,25 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+server.on('upgrade', (req, socket, head) => {
+  try {
+    const reqUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
+    if (reqUrl.pathname === '/p2p/worker-stream') {
+      if (!p2pEnabled) {
+        socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      reverseWorkerHub.handleUpgrade(req, socket, head, extractClientIp(req));
+      return;
+    }
+  } catch {}
+  socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+  socket.destroy();
+});
+
 async function shutdown() {
+  reverseWorkerHub.close();
   server.close();
   if (modelId && qvacSdk) { try { await qvacSdk.unloadModel({ modelId, clearStorage: false }); } catch {} }
   if (qvacSdk) { try { await qvacSdk.close(); } catch {} }
