@@ -1299,6 +1299,121 @@
       width: 100%;
     }
 
+    /* Interactive Join as a GPU Worker Generator */
+    .worker-join-panel {
+      margin-top: 24px;
+      background: rgba(10, 14, 24, 0.94);
+      border: 1px solid rgba(0, 196, 167, 0.34);
+      border-radius: 16px;
+      padding: 22px 20px;
+    }
+
+    .worker-join-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .worker-join-head h3 {
+      margin: 4px 0 0;
+      font-size: 1.12rem;
+      font-weight: 760;
+    }
+
+    .worker-join-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .wj-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .wj-field label {
+      font-size: 0.76rem;
+      font-weight: 650;
+      color: var(--text-dim);
+      letter-spacing: 0.02em;
+    }
+
+    .wj-field input,
+    .wj-field select {
+      background: rgba(16, 22, 36, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      padding: 9px 11px;
+      width: 100%;
+    }
+
+    .wj-field input:focus,
+    .wj-field select:focus {
+      outline: none;
+      border-color: var(--teal);
+    }
+
+    .wj-code-wrap {
+      background: #080c16;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .wj-code-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-dim);
+    }
+
+    .wj-code-wrap pre {
+      margin: 0;
+      padding: 14px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: #d7e7ff;
+    }
+
+    .wj-foot {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+
+    @media (max-width: 900px) {
+      .worker-join-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .worker-join-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     /* Testnets Table */
     .table-wrap {
       overflow-x: auto;
@@ -2410,6 +2525,68 @@
               <a class="btn btn-sm" href="https://github.com/MarcoCerux/magma/blob/main/plugins/magma-compute/README.md" target="_blank" rel="noopener noreferrer" data-i18n="p3_cta">Connect Agent via MCP / v1 ↗</a>
             </article>
           </div>
+
+          <!-- Interactive Join as a GPU Worker 1-Command Generator -->
+          <div class="worker-join-panel" id="join-worker">
+            <div class="worker-join-head">
+              <div>
+                <span class="pill-tag pill-teal" data-i18n="wj_pill">Instant Onboarding • Magma v0.9.2</span>
+                <h3 data-i18n="wj_title">⚡ Join as a GPU Worker (1-Command Generator)</h3>
+              </div>
+              <a class="btn btn-sm" href="https://github.com/MarcoCerux/magma/discussions" target="_blank" rel="noopener noreferrer" data-i18n="wj_req_token">Request Founding 10 Join Token ↗</a>
+            </div>
+            <p class="section-desc" style="margin: 0 0 14px; font-size: 0.88rem;" data-i18n="wj_desc">
+              Configure your GPU environment below to generate a ready-to-paste command. Your Tether WDK BIP-39 wallet is generated strictly locally on your machine and never touches this page.
+            </p>
+
+            <div class="worker-join-grid">
+              <div class="wj-field">
+                <label for="wjOs" data-i18n="wj_lbl_os">Environment / OS</label>
+                <select id="wjOs">
+                  <option value="linux">Linux / Vast.ai / Server (Port 7810)</option>
+                  <option value="windows">Windows 11 Home PC (Zero Router Port)</option>
+                </select>
+              </div>
+              <div class="wj-field">
+                <label for="wjNode" data-i18n="wj_lbl_node">Trust Network URL</label>
+                <input id="wjNode" type="url" value="https://eu.magmafoundry.org" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="wj-field">
+                <label for="wjModel" data-i18n="wj_lbl_model">Default Warm Model</label>
+                <select id="wjModel">
+                  <option value="GEMMA4_4B_MULTIMODAL_Q4_K_M">Gemma 4 E4B (Default • 1.5x Warm)</option>
+                  <option value="HEALTHCARE_4B_MEDICAL_Q4_K_M">Tether MedPsy 4B (Medicine)</option>
+                  <option value="TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M">Tether TranslatePsy 4B (Translation)</option>
+                  <option value="QWEN3_600M_INST_Q4">Qwen 3 0.6B (Edge Ultra-Fast)</option>
+                </select>
+              </div>
+              <div class="wj-field">
+                <label for="wjEndpoint" data-i18n="wj_lbl_endpoint">Public Endpoint / Tunnel URL</label>
+                <input id="wjEndpoint" type="text" value="http://<YOUR_PUBLIC_IP>:7810" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="wj-field">
+                <label for="wjTemp" data-i18n="wj_lbl_temp">HITL Max GPU Temp (°C)</label>
+                <input id="wjTemp" type="number" min="60" max="85" value="78" />
+              </div>
+              <div class="wj-field">
+                <label for="wjToken" data-i18n="wj_lbl_token">Worker Join Token (never saved)</label>
+                <input id="wjToken" type="password" placeholder="<YOUR_JOIN_TOKEN>" autocomplete="off" spellcheck="false" />
+              </div>
+            </div>
+
+            <div class="wj-code-wrap">
+              <div class="wj-code-bar">
+                <span id="wjCodeLabel">bash • magma-qvac-worker.mjs (Linux / Vast.ai)</span>
+                <button type="button" class="btn btn-teal btn-sm" id="wjCopyBtn" data-i18n="wj_copy">Copy Command</button>
+              </div>
+              <pre><code id="wjCode"></code></pre>
+            </div>
+
+            <div class="wj-foot">
+              <span data-i18n="wj_note">Within 5s your GPU appears live at eu.magmafoundry.org/public/info. Coming next in KZ-025: native outbound-only WebSocket/Holepunch home join (zero cloudflared needed).</span>
+              <a class="mono-link" href="https://eu.magmafoundry.org/public/info" target="_blank" rel="noopener noreferrer" data-i18n="wj_telemetry">Verify Live EU Workers ↗</a>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -2689,6 +2866,20 @@
           p3_t: 'Early AI Agent Builder',
           p3_d: 'Point Google Antigravity, Cline, Aider, or LangGraph at a verifiable P2P model catalog with HTTP 503 Anti-Model-Downgrade.',
           p3_cta: 'Connect Agent via MCP / v1 ↗',
+          wj_pill: 'Instant Onboarding • Magma v0.9.2',
+          wj_title: '⚡ Join as a GPU Worker (1-Command Generator)',
+          wj_req_token: 'Request Founding 10 Join Token ↗',
+          wj_desc: 'Configure your GPU environment below to generate a ready-to-paste command. Your Tether WDK BIP-39 wallet is generated strictly locally on your machine and never touches this page.',
+          wj_lbl_os: 'Environment / OS',
+          wj_lbl_node: 'Trust Network URL',
+          wj_lbl_model: 'Default Warm Model',
+          wj_lbl_endpoint: 'Public Endpoint / Tunnel URL',
+          wj_lbl_temp: 'HITL Max GPU Temp (°C)',
+          wj_lbl_token: 'Worker Join Token (never saved)',
+          wj_copy: 'Copy Command',
+          wj_copied: 'Copied!',
+          wj_note: 'Within 5s your GPU appears live at eu.magmafoundry.org/public/info. Coming next in KZ-025: native outbound-only WebSocket/Holepunch home join (zero cloudflared needed).',
+          wj_telemetry: 'Verify Live EU Workers ↗',
           net_eyebrow: 'Section 04 • On-Chain Proof & Open-Source',
           net_title: 'Verified Live Testnets & Contributor Tracks',
           net_desc: 'Inspect live SafeERC20 Escrow deployments and verified E2E USDt settlement transactions directly on Etherscan and Arbiscan, then pick a contributor track.',
@@ -2867,6 +3058,20 @@
           p3_t: 'Early AI Agent Builder',
           p3_d: 'Collega Google Antigravity, Cline, Aider o LangGraph a un catalogo P2P verificabile con blocco Anti-Model-Downgrade HTTP 503.',
           p3_cta: 'Collega Agente via MCP / v1 ↗',
+          wj_pill: 'Onboarding Istantaneo • Magma v0.9.2',
+          wj_title: '⚡ Unisciti come GPU Worker (Generatore 1-Comando)',
+          wj_req_token: 'Richiedi Join Token Founding 10 ↗',
+          wj_desc: 'Configura qui sotto il tuo ambiente GPU per generare un comando pronto copia-incolla. Il wallet Tether WDK BIP-39 viene generato solo in locale sulla tua macchina e non lascia mai il tuo PC.',
+          wj_lbl_os: 'Ambiente / OS',
+          wj_lbl_node: 'URL Trust Network',
+          wj_lbl_model: 'Modello Pre-Caricato in VRAM',
+          wj_lbl_endpoint: 'Endpoint Pubblico / Tunnel URL',
+          wj_lbl_temp: 'Limite Termico HITL (°C)',
+          wj_lbl_token: 'Worker Join Token (mai salvato)',
+          wj_copy: 'Copia Comando',
+          wj_copied: 'Copiato!',
+          wj_note: 'Entro 5s la tua GPU appare live su eu.magmafoundry.org/public/info. In arrivo con KZ-025: connessione nativa outbound-only WebSocket/Holepunch per PC di casa (senza cloudflared).',
+          wj_telemetry: 'Verifica Worker Live EU ↗',
           net_eyebrow: 'Sezione 04 • Prove On-Chain & Open-Source',
           net_title: 'Testnet Live Verificate & Track Open-Source',
           net_desc: 'Verifica i contratti SafeERC20 Escrow e le transazioni E2E in USDt direttamente su Etherscan e Arbiscan, poi scegli una track di contribuzione.',
@@ -3718,6 +3923,111 @@
         }
       }
 
+      function initWorkerJoinGenerator() {
+        var osEl = document.getElementById('wjOs');
+        var nodeEl = document.getElementById('wjNode');
+        var modelEl = document.getElementById('wjModel');
+        var endpointEl = document.getElementById('wjEndpoint');
+        var tempEl = document.getElementById('wjTemp');
+        var tokenEl = document.getElementById('wjToken');
+        var codeEl = document.getElementById('wjCode');
+        var labelEl = document.getElementById('wjCodeLabel');
+        var copyBtn = document.getElementById('wjCopyBtn');
+        if (!osEl || !codeEl) return;
+
+        function cleanVal(val, fallback) {
+          var s = String(val || '').replace(/[\r\n`"'$\\;]/g, '').trim();
+          return s || fallback;
+        }
+
+        function renderJoinSnippet() {
+          var os = osEl.value === 'windows' ? 'windows' : 'linux';
+          var nodeUrl = cleanVal(nodeEl && nodeEl.value, 'https://eu.magmafoundry.org');
+          var model = cleanVal(modelEl && modelEl.value, 'GEMMA4_4B_MULTIMODAL_Q4_K_M');
+          var tempNum = Math.min(85, Math.max(60, parseInt((tempEl && tempEl.value) || '78', 10) || 78));
+          var token = cleanVal(tokenEl && tokenEl.value, '<YOUR_JOIN_TOKEN>');
+          var endpoint = cleanVal(
+            endpointEl && endpointEl.value,
+            os === 'windows' ? 'https://<YOUR_TRYCLOUDFLARE_URL>' : 'http://<YOUR_PUBLIC_IP>:7810'
+          );
+
+          if (os === 'windows') {
+            if (labelEl) labelEl.textContent = 'PowerShell • Windows 11 Home PC (Zero Router Port Forwarding)';
+            codeEl.textContent =
+              '# Terminal 1 — Zero-port HTTPS tunnel (copy printed trycloudflare.com URL)\n' +
+              'winget install --id Cloudflare.cloudflared -e\n' +
+              'cloudflared tunnel --url http://127.0.0.1:7810\n\n' +
+              '# Terminal 2 — Start Magma GPU Worker (non-custodial WDK BIP-39 generated locally)\n' +
+              'git clone https://github.com/MarcoCerux/magma.git; cd magma\\qvac-runtime; npm ci; cd ..\n' +
+              '$env:MAGMA_TRUST_NODE_URL = "' + nodeUrl + '"\n' +
+              '$env:MAGMA_WORKER_JOIN_TOKEN = "' + token + '"\n' +
+              '$env:MAGMA_WORKER_PUBLIC_ENDPOINT = "' + endpoint + '"\n' +
+              '$env:MAGMA_WORKER_BIND = "127.0.0.1"; $env:MAGMA_WORKER_PORT = "7810"\n' +
+              '$env:MAGMA_DEFAULT_MODEL = "' + model + '"; $env:MAGMA_MAX_TEMP_C = "' + tempNum + '"\n' +
+              '$env:MAGMA_WDK_SEED_PHRASE = (node -e "import(\'ethers\').then(e=>console.log(e.Wallet.createRandom().mnemonic.phrase))")\n' +
+              'node qvac-runtime/magma-qvac-worker.mjs';
+          } else {
+            if (labelEl) labelEl.textContent = 'bash • magma-qvac-worker.mjs (Linux / Vast.ai / Cloud GPU)';
+            codeEl.textContent =
+              'git clone https://github.com/MarcoCerux/magma.git && cd magma/qvac-runtime && npm ci && cd ..\n' +
+              'SEED=$(node -e "import(\'ethers\').then(e=>console.log(e.Wallet.createRandom().mnemonic.phrase))")\n' +
+              'cat << EOF > .env.worker\n' +
+              'MAGMA_TRUST_NODE_URL=' + nodeUrl + '\n' +
+              'MAGMA_WORKER_JOIN_TOKEN=' + token + '\n' +
+              'MAGMA_WORKER_PUBLIC_ENDPOINT=' + endpoint + '\n' +
+              'MAGMA_WORKER_BIND=0.0.0.0\n' +
+              'MAGMA_WORKER_PORT=7810\n' +
+              'MAGMA_DEFAULT_MODEL=' + model + '\n' +
+              'MAGMA_MAX_TEMP_C=' + tempNum + '\n' +
+              'MAGMA_WDK_SEED_PHRASE=${SEED}\n' +
+              'EOF\n' +
+              'chmod 600 .env.worker && unset SEED\n' +
+              'set -a; source .env.worker; set +a\n' +
+              'nohup node qvac-runtime/magma-qvac-worker.mjs > magma-worker.log 2>&1 &\n' +
+              'sleep 4 && tail -n 20 magma-worker.log';
+          }
+        }
+
+        osEl.addEventListener('change', function () {
+          if (osEl.value === 'windows') {
+            if (tempEl && tempEl.value === '78') tempEl.value = '74';
+            if (endpointEl && endpointEl.value.indexOf('<YOUR_PUBLIC_IP>') !== -1) {
+              endpointEl.value = 'https://<YOUR_TRYCLOUDFLARE_URL>';
+            }
+          } else {
+            if (tempEl && tempEl.value === '74') tempEl.value = '78';
+            if (endpointEl && endpointEl.value.indexOf('<YOUR_TRYCLOUDFLARE_URL>') !== -1) {
+              endpointEl.value = 'http://<YOUR_PUBLIC_IP>:7810';
+            }
+          }
+          renderJoinSnippet();
+        });
+
+        [nodeEl, modelEl, endpointEl, tempEl, tokenEl].forEach(function (el) {
+          if (!el) return;
+          el.addEventListener('input', renderJoinSnippet);
+          el.addEventListener('change', renderJoinSnippet);
+        });
+
+        if (copyBtn) {
+          copyBtn.addEventListener('click', function () {
+            var snippet = codeEl.textContent || '';
+            var dict = I18N[currentLang] || I18N.en;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(snippet).then(function () {
+                copyBtn.textContent = dict.wj_copied || 'Copied!';
+                setTimeout(function () {
+                  var d2 = I18N[currentLang] || I18N.en;
+                  copyBtn.textContent = d2.wj_copy || 'Copy Command';
+                }, 1800);
+              }).catch(function () {});
+            }
+          });
+        }
+
+        renderJoinSnippet();
+      }
+
       function init() {
         var langBtns = document.querySelectorAll('.lang-btn');
         for (var i = 0; i < langBtns.length; i++) {
@@ -3751,6 +4061,7 @@
           applyLanguage('en', false);
         }
         initLiveWidget();
+        initWorkerJoinGenerator();
       }
 
       if (document.readyState === 'loading') {

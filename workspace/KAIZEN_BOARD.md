@@ -16,12 +16,26 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — `KZ-024` certificata ✅ (`v0.9.2-cloud-pilot`); pronti per avvio live Hetzner+Vast.ai `RM-06` & External Security Audit `RM-08`)*
+*(Nessun task in corso — `KZ-024` certificata ✅ (`v0.9.2-cloud-pilot`) + Step A Onboarding (`docs/WORKER-PILOT-ONBOARDING.md` v0.9.2 & generatore 1-comando su `https://magmafoundry.org`) completati; pronti per Public Launch & `KZ-025`)*
 
 ---
 
 ## READY FOR DEV
-*(Nessun task in coda immediata — pronti per i prossimi Kaizen da Pilot VoC `RM-06` & External Security Audit `RM-08`)*
+
+- **ID:** KZ-025
+- **Collegato a Roadmap:** RM-06 (Post-Launch Supply Scaling)
+- **Titolo:** Home GPU NAT-Zero Join — Trasporto Outbound-Only (WebSocket / Holepunch Reverse Stream) per Worker dietro Router
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.9.2-cloud-pilot` → `v0.9.3-nat-zero-worker` *(pianificata subito dopo il lancio pubblico)*
+- **Tracciamento Temporale:** Pianificata: `2026-12-18 15:28` | Avvio: `[post-lancio]` | Fine: `[TBD]`
+- **Ipotesi PDCA (Plan):** Se aggiungiamo un canale persistente **outbound-only** (WebSocket autenticato `X-Magma-Worker-Token` + EIP-191, o Holepunch reverse relay) da `magma-qvac-worker.mjs` verso `https://eu.magmafoundry.org`, allora qualsiasi PC/Laptop Windows/Linux con RTX 3060/3070/4090 dietro router di casa potrà unirsi alla rete con **1 solo comando in 60 secondi** senza `cloudflared` né port-forwarding, aumentando il tasso di conversione dei Founding 10 GPU Workers.
+- **Scope Tecnico:** Full-Stack (`qvac-runtime/magma-qvac-worker.mjs`, `qvac-runtime/magma-console-server.mjs`, `site/index.html`, `docs/WORKER-PILOT-ONBOARDING.md`) | **Feature Flag:** `ff_outbound_worker_relay`
+- **Criteri di Accettazione (Do & Check):**
+  - [ ] Worker apre connessione outbound persistente verso Trust Node con auth `X-Magma-Worker-Token` + firma EIP-191 e auto-reconnect con backoff esponenziale
+  - [ ] Trust Node instrada `/infer/stream` NDJSON sul canale reverse quando `transport_mode === 'reverse-ws'` (mantenendo retrocompatibilità 100% con `direct-http` Vast.ai/VPS)
+  - [ ] Protezioni invariate: Anti-Model-Downgrade (`HTTP 503`), HITL thermal guard (`<= 74°C`/`78°C`), Anti-Self-Farming Free Tier, 0 segreti nei log
+  - [ ] Generatore 1-comando su `https://magmafoundry.org/#join-worker` aggiornato a 1 singolo comando senza `cloudflared` per Windows/Linux di casa
+  - [ ] Regressione completa (`scripts/qa-regression.ps1`) + test E2E su RTX 3070 Laptop locale dietro router superati su `QA Agent`
+- **Esito Post-Rilascio (Act):** `[Da compilare post-lancio]`
 
 ---
 

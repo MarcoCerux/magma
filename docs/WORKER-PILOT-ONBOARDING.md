@@ -1,121 +1,121 @@
-# Guida Pilot Worker Onboarding (`< 3 min`) — Magma (`magma.crypto`)
+# GPU Worker Onboarding Guide (`< 3 min`) — MagmaFoundry (`v0.9.2`)
 
-Questa guida accompagna i primi **5–10 Compute Worker pilota** (`v0.4.0-pilot`) dalla verifica del pacchetto firmato fino all'avvio del nodo GPU in meno di **3 minuti**, mantenendo controllo locale completo (*Human-in-the-Loop*) e custodia esclusiva delle chiavi tramite **Tether WDK BIP-39**.
+This guide walks **Founding 10 GPU Workers** from zero to a verified, EIP-191 signed GPU node connected live to the **MagmaFoundry EU Trust Node (`https://eu.magmafoundry.org`)** in under **3 minutes**, keeping full local control (*Human-in-the-Loop* thermal guardrails) and strict self-custodial keys via **Tether WDK BIP-39**.
+
+- **Live Network & Try-Free Widget:** `https://magmafoundry.org`
+- **EU Trust Node Telemetry:** `https://eu.magmafoundry.org/public/info`
+- **Request a Founding 10 Join Token:** [GitHub Discussions](https://github.com/MarcoCerux/magma/discussions)
 
 ---
 
-## 1. Prerequisiti Rapidi
+## 1. Hardware & Software Requirements
 
-| Requisito | Dettaglio |
+| Requirement | Detail |
 | :--- | :--- |
-| **GPU NVIDIA** | Driver aggiornati con `nvidia-smi` disponibile (`Class S` ≥ 3 GB, `Class M` ≥ 6 GB, `Class L` ≥ 20 GB VRAM) |
-| **Alimentazione** | Alimentazione AC collegata (`MAGMA_HITL_REQUIRE_AC=true` di default) |
-| **OS** | Windows 10/11 (`x64`) o Linux Ubuntu/Debian (`x64`) |
-| **Rete** | Accesso HTTPS/HTTP in uscita verso il Trust Node del proprio Operatore |
+| **NVIDIA GPU** | CUDA drivers + `nvidia-smi` (`Class S` ≥ 3 GB, `Class M` ≥ 8 GB e.g. RTX 3060/3070/4060, `Class L` ≥ 24 GB e.g. RTX 3090/4090/A100) |
+| **Runtime** | **Node.js `>= 22`** (`@qvac/sdk@0.24.0` installed via `npm ci` inside `qvac-runtime/`) |
+| **OS** | Linux Ubuntu/Debian (`x64` — Vast.ai, cloud GPU, bare metal) or Windows 10/11 (`x64`) |
+| **Power & Thermals** | AC power recommended; built-in HITL thermal guard (`MAGMA_MAX_TEMP_C=78`, recommended `74` on laptops) |
+| **Join Token** | Anti-Sybil `MAGMA_WORKER_JOIN_TOKEN` issued by your Trust Network Operator (`MagmaFoundry EU` or your own VPS) |
 
 ---
 
-## 2. Verifica Integrità (`SHA256SUMS`) & Manifest Firmato
+## 2. Option A — Linux / Vast.ai / Cloud GPU (Direct Public Port `7810`)
 
-Prima di eseguire qualsiasi binario scaricato dalla GitHub Release `v0.4.0-pilot`, verifica sempre il digest SHA-256 rispetto al file `SHA256SUMS` e al `release-manifest.json`.
+> Use this path on **Vast.ai** (expose `-p 7810:7810` in Docker Options), cloud GPU VMs, or any Linux server with an open TCP port.
 
-### Windows (PowerShell)
-```powershell
-Get-FileHash .\magma-v0.4.0-pilot-windows-x64.zip -Algorithm SHA256
-Get-Content .\SHA256SUMS
-Get-Content .\release-manifest.json
-```
-Confronta l'hash restituito da `Get-FileHash` (case-insensitive) con la riga corrispondente in `SHA256SUMS` e con il campo `"sha256"` in `release-manifest.json`.
-
-### Linux (Bash)
 ```bash
-sha256sum -c --ignore-missing SHA256SUMS
-cat release-manifest.json
+# 1) Clone repo & install QVAC + WDK worker dependencies
+git clone https://github.com/MarcoCerux/magma.git
+cd magma/qvac-runtime && npm ci && cd ..
+
+# 2) Generate a dedicated non-custodial BIP-39 worker seed (never printed or committed)
+SEED=$(node -e "import('ethers').then(e=>console.log(e.Wallet.createRandom().mnemonic.phrase))")
+
+# 3) Write local .env.worker (chmod 600, gitignored)
+cat << EOF > .env.worker
+MAGMA_TRUST_NODE_URL=https://eu.magmafoundry.org
+MAGMA_WORKER_JOIN_TOKEN=<YOUR_JOIN_TOKEN>
+MAGMA_WORKER_PUBLIC_ENDPOINT=http://<YOUR_PUBLIC_IP>:<MAPPED_PORT_7810>
+MAGMA_WORKER_BIND=0.0.0.0
+MAGMA_WORKER_PORT=7810
+MAGMA_DEFAULT_MODEL=GEMMA4_4B_MULTIMODAL_Q4_K_M
+MAGMA_MAX_TEMP_C=78
+MAGMA_WDK_SEED_PHRASE=${SEED}
+EOF
+chmod 600 .env.worker
+unset SEED
+
+# 4) Start GPU Worker daemon in background
+set -a; source .env.worker; set +a
+nohup node qvac-runtime/magma-qvac-worker.mjs > magma-worker.log 2>&1 &
+sleep 4 && tail -n 20 magma-worker.log
 ```
-Se la release è stata firmata in CI tramite `RELEASE_SIGNER_SEED` (o localmente tramite `MAGMA_RELEASE_SIGNER_SEED`), il campo `"signature"` in `release-manifest.json` contiene la firma EIP-191 del payload canonico:
-`magma-release:v1|<version>|<channel>|<platform>|<artifact_name>|<sha256>|<url>`
-associata al campo `"signer"`.
+
+Within **5 seconds**, your GPU will appear under `workers_online` at `https://eu.magmafoundry.org/public/info`!
+
+> **Multi-Model Tip:** You can specialize your GPU by changing `MAGMA_DEFAULT_MODEL` to `HEALTHCARE_4B_MEDICAL_Q4_K_M` (`MedPsy`), `TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M` (`TranslatePsy`), or `QWEN3_600M_INST_Q4`. Magma's **Weighted Fair Routing (SWRR)** gives a **`1.5× Warm-VRAM` boost** to workers that already hold the requested model hot in VRAM.
 
 ---
 
-## 3. Setup Guidato in `< 3 min`
+## 3. Option B — Home PC / Laptop Behind Router (Windows 11 or Linux, Zero Port Forwarding)
 
-### Windows
+> Have an **RTX 3060 / 3070 / 4070 / 4090** at home behind a NAT/Wi-Fi router? Until **KZ-025 (native outbound-only WebSocket/Holepunch worker reverse channel)** ships, you can join in 2 minutes with zero router changes using Cloudflare's free `cloudflared` quick tunnel:
+
+### Windows PowerShell (Terminal 1 — Temporary Reverse Tunnel)
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\onboard-worker.ps1
+winget install --id Cloudflare.cloudflared -e
+cloudflared tunnel --url http://127.0.0.1:7810
 ```
-Per automazione / CI / QA senza prompt interattivi:
+Copy the `https://<random>.trycloudflare.com` URL printed by `cloudflared`.
+
+### Windows PowerShell (Terminal 2 — Start Magma GPU Worker)
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\onboard-worker.ps1 `
-  -NonInteractive -TrustNodeUrl "http://127.0.0.1:7700" -MaxTempC 74 -AutoAcceptMin 30
+git clone https://github.com/MarcoCerux/magma.git
+cd magma\qvac-runtime; npm ci; cd ..
+
+$env:MAGMA_TRUST_NODE_URL = "https://eu.magmafoundry.org"
+$env:MAGMA_WORKER_JOIN_TOKEN = "<YOUR_JOIN_TOKEN>"
+$env:MAGMA_WORKER_PUBLIC_ENDPOINT = "https://<YOUR_TRYCLOUDFLARE_URL>"
+$env:MAGMA_WORKER_BIND = "127.0.0.1"
+$env:MAGMA_WORKER_PORT = "7810"
+$env:MAGMA_DEFAULT_MODEL = "GEMMA4_4B_MULTIMODAL_Q4_K_M"
+$env:MAGMA_MAX_TEMP_C = "74"
+$env:MAGMA_WDK_SEED_PHRASE = (node -e "import('ethers').then(e=>console.log(e.Wallet.createRandom().mnemonic.phrase))")
+
+node qvac-runtime/magma-qvac-worker.mjs
 ```
 
-### Linux
-```bash
-chmod +x ./scripts/onboard-worker.sh
-./scripts/onboard-worker.sh
-```
-Modalità non interattiva:
-```bash
-./scripts/onboard-worker.sh --non-interactive --trust-node-url "http://127.0.0.1:7700" --max-temp 74 --auto-accept-min 30
-```
-
-### Cosa esegue lo script (4 step automatici)
-1. **Auto-Discovery Hardware:** interroga `nvidia-smi` (modello GPU, VRAM libera/totale, temperatura live) e stato alimentazione AC, assegnando automaticamente la classe (`Class S` / `Class M` / `Class L`) e controllando la soglia termica.
-2. **Wallet Tether WDK BIP-39 Non-Custodial:** invoca `qvac-runtime/wdk-keygen.mjs` per generare una seed BIP-39 a 12 parole dentro `.env.worker` (già gitignored da `.env.*` e salvato con permessi `0600` su Linux). Se `.env.worker` contiene già una seed, **non viene mai sovrascritta né stampata su schermo**; viene mostrato solo l'indirizzo pubblico del Worker (`#3`).
-3. **Salvataggio Policy HITL:** scrive in `.env.worker` i limiti di sicurezza dell'utente (vedi sezione 4).
-4. **Pre-Flight Check:** verifica la raggiungibilità degli endpoint `/health` e `/p2p/peers` del Trust Node target e stampa il comando pronto per avviare `magma-worker`.
+> **Note on Home Testing (`Anti-Self-Farming`):** On the Free Tier (`0 USDt`), the Trust Node automatically avoids routing free requests back to a worker sharing the same household IP (preventing self-farming). External users on `https://magmafoundry.org` will immediately route to your home GPU, and you can verify your live registration at `https://eu.magmafoundry.org/public/info`.
 
 ---
 
-## 4. Configurazione Policy HITL (`.env.worker`)
+## 4. Worker Configuration Reference (`.env.worker`)
 
-Puoi modificare i limiti del tuo Worker in qualsiasi momento in `.env.worker`:
-
-| Variabile | Default | Significato |
+| Variable | Default | Meaning |
 | :--- | :---: | :--- |
-| `MAGMA_HITL_MAX_TEMP_C` | `74` | Temperatura GPU massima (°C) oltre la quale il Worker rifiuta nuovi cottimi |
-| `MAGMA_HITL_AUTO_ACCEPT_MIN` | `30` | Durata massima (minuti) accettata in automatico; job più lunghi richiedono conferma umana |
-| `MAGMA_HITL_REQUIRE_AC` | `true` | Accetta job solo se il PC/laptop è collegato alla rete elettrica (AC) |
-| `MAGMA_TRUST_NODE_URL` | `http://127.0.0.1:7700` | Endpoint HTTP/HTTPS del Trust Node di riferimento |
-| `MAGMA_UPDATE_CHANNEL` | `pilot` | Canale di aggiornamento (`pilot`, `beta`, `stable`) |
+| `MAGMA_TRUST_NODE_URL` | `https://eu.magmafoundry.org` | Target Trust Network HTTPS endpoint |
+| `MAGMA_WORKER_JOIN_TOKEN` | *(required)* | Timing-safe `X-Magma-Worker-Token` issued by the Trust Operator |
+| `MAGMA_WORKER_PUBLIC_ENDPOINT` | *(required)* | Reachable `http(s)://...` URL where the Trust Node dispatches `/infer/stream` |
+| `MAGMA_DEFAULT_MODEL` | `GEMMA4_4B_MULTIMODAL_Q4_K_M` | Model pre-warmed in VRAM on startup |
+| `MAGMA_MAX_TEMP_C` | `78` (`74` on laptops) | HITL thermal ceiling (°C); returns `HTTP 503` if exceeded |
+| `MAGMA_HEARTBEAT_INTERVAL_MS` | `5000` | EIP-191 signed Hardware Passport heartbeat cadence |
+| `MAGMA_WDK_SEED_PHRASE` | *(local only)* | Non-custodial BIP-39 mnemonic (`m/44'/60'/0'/0/3`); **never share or commit** |
 
-> **Sicurezza Wallet:** fai un backup offline della `MAGMA_WDK_SEED_PHRASE` presente in `.env.worker`. Non condividere mai `.env.worker` nei ticket di supporto né in repository Git. Comunica al tuo Trust Network Operator **solo** l'indirizzo pubblico `MAGMA_WORKER_ADDR` per ottenere `setWorkerApproval(networkId, workerAddr, true)`.
-
----
-
-## 5. Code Signing Authenticode EV/OV per Release Windows
-
-Per distribuire `magma-worker.exe` e `magma-trust-node.exe` a Worker pilota Windows senza falsi positivi di antivirus/SmartScreen (es. Norton, Windows Defender), la pipeline supporta **Windows Authenticode Code Signing (SHA-256 + RFC 3161 Timestamping)** senza mai committare certificati nel repository.
-
-### In GitHub Actions (`.github/workflows/release.yml`)
-Configura i seguenti **Repository / Environment Secrets** su GitHub:
-- `WINDOWS_CERT_PFX_B64`: certificato `.pfx` (EV o OV) codificato in Base64.
-- `WINDOWS_CERT_PASSWORD`: password di sblocco del file `.pfx`.
-- `WINDOWS_TIMESTAMP_URL` *(opzionale)*: server timestamp RFC 3161 (default `http://timestamp.digicert.com`).
-- `RELEASE_SIGNER_SEED` *(opzionale)*: seed BIP-39 dedicata esclusivamente alla firma EIP-191 di `release-manifest.json`.
-
-### Packaging Locale (`scripts/package-release.ps1`)
-Per firmare una build locale Windows senza salvare segreti su disco nel repo:
-```powershell
-$env:MAGMA_CODESIGN_PFX      = "C:\secure\magma-ev.pfx"
-$env:MAGMA_CODESIGN_PASS     = "<password-certificato>"
-$env:MAGMA_TIMESTAMP_URL     = "http://timestamp.digicert.com"
-.\scripts\package-release.ps1 -Version "v0.4.0-pilot" -Channel "pilot" -Platform "windows-x64"
-```
-Per testare localmente generazione di `SHA256SUMS` e `release-manifest.json` senza produrre `.exe` non firmati:
-```powershell
-.\scripts\package-release.ps1 -Version "v0.4.0-pilot" -Channel "pilot" -ManifestOnly -OutputDir "dist-qa"
-```
+> **Wallet Security:** Keep `.env.worker` strictly local (`chmod 600` on Linux; ignored by `.gitignore`). Only your public EVM address (`0x...`) is ever shared with the Trust Network Operator for on-chain `setWorkerApproval(networkId, workerAddr, true)`.
 
 ---
 
-## 6. Come guadagnano anche i laptop da 8 GB (`Class S/M`) — Freemium Growth Pool & Cloud Pilot
+## 5. How 8 GB Consumer GPUs (`Class S/M`) Earn Real USDt
 
-Con il modello **Freemium Unified (`v0.9.0-freemium-pool`)**, i nuovi clienti possono provare gratuitamente i modelli leggeri **`Class S` / `Class M`** (es. `Gemma 4 E4B`, `Qwen 3 8B`) a **`0 USDt`**, senza wallet né gas — ma **i Compute Worker da 8 GB vengono comunque pagati in USDt reali**:
+Under **Magma `v0.9.0-freemium-pool`**, new visitors can test `Class S/M` models (`Gemma 4 E4B`, `MedPsy`, `TranslatePsy`, `Qwen 3 0.6B`) at **`0 USDt`** with zero signup — while **8 GB GPU Workers still earn real USDt**:
 
-> **Economia reale per GPU da 8 GB (`Class S/M`):**
-> - **Job Pro / Pass a pagamento:** il Worker riceve l'**`80%`** del valore delle CU eseguite sul proprio Worker Vault (con Redeem on-demand o Auto-Stake).
-> - **Job Try Free (`0 USDt` per l'utente):** il Worker è remunerato in **USDt reali** dal **Free-Tier Growth Pool** on-chain del Trust Network, ripartito **`70%` sulle CU Free verificate** e **`30%` come Bonus Conversione (`Free → Pro`)** quando gli utenti serviti passano a un Pass a pagamento (con protezioni anti-self-farming attive).
+- **Paid Pro Pass Jobs (`10 USDt = 200,000 CU`):** Workers receive **`80%`** of verified Compute Units directly into their zero-gas **Worker Vault** (`redeem`, `restake`, or `1-click autoStake`), plus **`40%`** of end-of-epoch expiry breakage.
+- **Try-Free Jobs (`0 USDt` for users):** Workers are paid in real **USDt** from the Trust Network's on-chain **`freeTierPool`**, split **`70%` on verified Free CU** and **`30%` as a `Free -> Pro` Conversion Bonus** (protected by HMAC anti-self-farming routing).
+- **Strict Anti-Model-Downgrade (`HTTP 503`):** Every worker verifies live `nvidia-smi` VRAM with **`+15%` headroom** and refuses to silently swap a smaller model.
 
-Vuoi far girare un Worker GPU H24 in cloud invece che sul tuo laptop? Consulta la guida dedicata per noleggiare e collegare un Worker GPU su **Vast.ai** (`RTX 3060 12 GB` / `RTX 3070` / `T4 16 GB`): [docs/CLOUD-PILOT-SETUP-GUIDE.md](CLOUD-PILOT-SETUP-GUIDE.md).
+---
+
+## 6. Roadmap: Native Zero-Port Home Join (`KZ-025`)
+
+Next up after the public launch (**`KZ-025`**): native **outbound-only WebSocket / Holepunch reverse streaming** from `magma-qvac-worker.mjs` to `eu.magmafoundry.org` so home RTX 3070/4090 hosts can join with a single command and **zero external tunnel binary or router port forwarding**.
