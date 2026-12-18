@@ -3652,7 +3652,12 @@
             var workersPill = document.getElementById('liveWorkersPill');
             if (workersPill) workersPill.textContent = 'Workers: ' + onlineCount;
 
-            var primaryWorker = Array.isArray(info.workers) && info.workers.length > 0 ? info.workers[0] : null;
+            var healthyWorkers = Array.isArray(info.workers)
+              ? info.workers.filter(function (w) { return w && w.state === 'healthy'; })
+              : [];
+            var primaryWorker = healthyWorkers.length > 0
+              ? healthyWorkers[0]
+              : (Array.isArray(info.workers) && info.workers.length > 0 ? info.workers[0] : null);
             var gpuPill = document.getElementById('liveGpuPill');
             if (gpuPill) {
               if (primaryWorker) {
