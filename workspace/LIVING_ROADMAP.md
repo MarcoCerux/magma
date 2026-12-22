@@ -1,5 +1,5 @@
 # LIVING ROADMAP — Magma (`MagmaFoundry — magmafoundry.org`)
-*Ultimo aggiornamento: 2026-12-18 | Versione Core: `v0.9.3-gamer-join` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
+*Ultimo aggiornamento: 2026-12-22 | Versione Core: `v0.9.5-qvac-grid-adapter` | Metodologia: Outcome-Driven PM & Toyota Kaizen PDCA*
 
 ---
 
@@ -22,7 +22,7 @@
 
 | ID | Obiettivo / Outcome | Origine (Discovery / VoC / Strategy) | Kaizen Collegati | Stato |
 |---|---|---|---|---|
-| **RM-06** | **External Pilot Execution, Live Cloud Pilot H24 (`magmafoundry.org` + `RTX 3060 Ti` 91 tok/s) & NAT-Zero Gamer Join (`v0.9.3-gamer-join`):** re-deploy live `v0.9.0-freemium-pool` su Arbitrum Sepolia (`421614`, `6/6` TX E2E), **Cloud Pilot LIVE H24** (`https://magmafoundry.org` + EU Trust Node `https://eu.magmafoundry.org` su GCP Amsterdam + Vast.ai Verified Francia `RTX 3060 Ti` a **`91 tok/s`** con tutti e 4 i modelli QVAC/Psy pre-caricati), **NAT-Zero Outbound-Only `reverse-ws` + One-Time Invite Code EIP-191 + revoca singola + Local Gamer Dashboard** (Auto-Pause Gaming `0 FPS` + AC Wake-Lock) + **Installer 1-Click Zero-Prerequisiti (`install.ps1` / `install.sh`)**, prossimo step consumer `KZ-026` (`.exe` firmato EV Tray App). | Strategy & Pilot Validation Loop (`v0.4.0-pilot` → `v0.9.3-gamer-join`) | `KZ-012` ✅, `KZ-014` ✅, `KZ-022` ✅, `KZ-024` ✅, `KZ-025` ✅ DONE (`KZ-026` Backlog) | **LIVE H24 su `https://magmafoundry.org` & `https://eu.magmafoundry.org` (`91 tok/s`, 4/4 modelli caldi) + `KZ-025` NAT-Zero Gamer Join Certificato ✅ (`v0.9.3-gamer-join`)** |
+| **RM-06** | **External Pilot Execution, Live Cloud Pilot H24 (`magmafoundry.org` + `RTX 3060 Ti` 102 tok/s), NAT-Zero Gamer Join & Tether QVAC Grid Dual-Engine (`v0.9.5-qvac-grid-adapter`):** re-deploy live `v0.9.0-freemium-pool` su Arbitrum Sepolia (`421614`), **Cloud Pilot LIVE H24** (4+ giorni 100% uptime su `https://magmafoundry.org` + `https://eu.magmafoundry.org` + `/operator/` Fleet Console con 1h Device Pairing), **Dual-Engine Layer 3** (`@qvac/sdk` per PC Gaming 8–24 GB + **Tether QVAC Grid** adapter C++ per datacenter H100/B300 Class L/XL `12x–30x CU` in Node & Rust `QvacGridBackend`), lancio pubblico X USA in corso, prossimo step consumer `KZ-026` (`.exe` firmato EV Tray App). | Strategy & Pilot Validation Loop (`v0.4.0-pilot` → `v0.9.5-qvac-grid-adapter`) | `KZ-012` ✅, `KZ-014` ✅, `KZ-022` ✅, `KZ-024` ✅, `KZ-025` ✅, `KZ-027` ✅ DONE (`KZ-026` Backlog) | **LIVE H24 + Lancio X USA + Dual-Engine `@qvac/sdk` & Tether `QVAC Grid` Certificato ✅ (`v0.9.5-qvac-grid-adapter`)** |
 
 ### Ipotesi di Valore (NOW)
 - **RM-06 (JTBD Pilot Validation & Mainnet Trust):** *Come Founder, Trusted Advisor e Auditor di sicurezza, voglio validare sul campo con 5–10 tester esterni reali il flusso `< 3 min` Zero-ETH + Try Free 8 GB + P2P Multi-Worker Fair Routing + Agent Harness (`/v1/*` & MCP) + QVAC Psy + Operator Plan Studio e raccogliere dati oggettivi di SLA, termica e retention prima di aprire i fondi USDt reali in Mainnet L2.*

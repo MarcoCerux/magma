@@ -2546,6 +2546,7 @@
                   <option value="windows">Windows 11 Gaming / Home PC (1-Click • Zero Ports)</option>
                   <option value="linux-home">Linux / WSL2 Home PC (1-Click • Zero Ports)</option>
                   <option value="linux">Vast.ai / Cloud GPU Server (Direct Port 7810)</option>
+                  <option value="qvac-grid">Enterprise H100 / B300 — Tether QVAC Grid (12x–30x CU)</option>
                 </select>
               </div>
               <div class="wj-field">
@@ -2559,6 +2560,8 @@
                   <option value="HEALTHCARE_4B_MEDICAL_Q4_K_M">Tether MedPsy 4B (Medicine)</option>
                   <option value="TRANSLATEPSY_AFRISLM_4B_TRANSLATION_Q4_K_M">Tether TranslatePsy 4B (Translation)</option>
                   <option value="QWEN3_600M_INST_Q4">Qwen 3 0.6B (Edge Ultra-Fast)</option>
+                  <option value="GEMMA4_31B_MULTIMODAL_Q4_K_M">Gemma 4 31B (Class L • 12x CU • QVAC Grid)</option>
+                  <option value="QWEN3_8_27B_MULTIMODAL_UD_Q4_K_XL">Qwen 3.8 27B (Class L • 12x CU • QVAC Grid)</option>
                 </select>
               </div>
               <div class="wj-field">
@@ -3961,16 +3964,37 @@
           var endpoint = cleanVal(endpointEl && endpointEl.value, 'http://<YOUR_PUBLIC_IP>:7810');
 
           if (endpointEl) {
-            endpointEl.disabled = os !== 'linux';
-            if (os !== 'linux') {
+            endpointEl.disabled = os !== 'linux' && os !== 'qvac-grid';
+            if (os !== 'linux' && os !== 'qvac-grid') {
               endpointEl.value = 'NAT-Zero (outbound reverse-ws)';
-            } else if (endpointEl.value.indexOf('NAT-Zero') !== -1) {
+            } else if (os === 'qvac-grid' && (endpointEl.value.indexOf('NAT-Zero') !== -1 || endpointEl.value.indexOf('<YOUR_PUBLIC_IP>') !== -1)) {
+              endpointEl.value = 'http://127.0.0.1:8000';
+              endpoint = 'http://127.0.0.1:8000';
+            } else if (os === 'linux' && (endpointEl.value.indexOf('NAT-Zero') !== -1 || endpointEl.value === 'http://127.0.0.1:8000')) {
               endpointEl.value = 'http://<YOUR_PUBLIC_IP>:7810';
               endpoint = 'http://<YOUR_PUBLIC_IP>:7810';
             }
           }
 
-          if (os === 'windows') {
+          if (os === 'qvac-grid') {
+            if (labelEl) labelEl.textContent = 'bash • Enterprise H100/B300 — Tether QVAC Grid Backend (12x–30x CU)';
+            var gridUrl = cleanVal(endpointEl && endpointEl.value, 'http://127.0.0.1:8000');
+            codeEl.textContent =
+              '# Monetize idle H100/B300 capacity running Tether QVAC Grid (C++, 2.6x vLLM) in 100% USDt\n' +
+              'git clone https://github.com/MarcoCerux/magma.git && cd magma/qvac-runtime && npm ci && cd ..\n' +
+              'cat << EOF > .env.worker\n' +
+              'MAGMA_TRUST_NODE_URL=' + nodeUrl + '\n' +
+              'MAGMA_WORKER_TRANSPORT=reverse-ws\n' +
+              'MAGMA_INFERENCE_BACKEND=qvac-grid\n' +
+              'MAGMA_QVAC_GRID_URL=' + gridUrl + '\n' +
+              (token ? 'MAGMA_WORKER_INVITE_CODE=' + token + '\n' : '') +
+              'MAGMA_DEFAULT_MODEL=' + model + '\n' +
+              'MAGMA_MAX_TEMP_C=' + tempNum + '\n' +
+              'EOF\n' +
+              'chmod 600 .env.worker && set -a && source .env.worker && set +a\n' +
+              'nohup node qvac-runtime/magma-qvac-worker.mjs > magma-worker.log 2>&1 &\n' +
+              'sleep 4 && tail -n 20 magma-worker.log';
+          } else if (os === 'windows') {
             if (labelEl) labelEl.textContent = 'PowerShell • Windows 11 Gaming / Home PC (Zero Prereqs, Zero Ports)';
             if (token || nodeUrl !== 'https://eu.magmafoundry.org' || model !== 'GEMMA4_4B_MULTIMODAL_Q4_K_M' || tempNum !== 74) {
               var envSet = '$env:MAGMA_TRUST_NODE_URL="' + nodeUrl + '"; $env:MAGMA_DEFAULT_MODEL="' + model + '"; $env:MAGMA_MAX_TEMP_C="' + tempNum + '"; ';
@@ -4015,50 +4039,15 @@
         }
 
         osEl.addEventListener('change', function () {
-          if (osEl.value === 'linux') {
+          if (osEl.value === 'linux' || osEl.value === 'qvac-grid') {
             if (tempEl && tempEl.value === '74') tempEl.value = '78';
+            if (osEl.value === 'qvac-grid' && modelEl && modelEl.value === 'GEMMA4_4B_MULTIMODAL_Q4_K_M') {
+              modelEl.value = 'GEMMA4_31B_MULTIMODAL_Q4_K_M';
+            }
           } else {
             if (tempEl && tempEl.value === '78') tempEl.value = '74';
           }
-          if (downloadBtn) {
-          downloadBtn.addEventListener('click', function () {
-            var os = osEl.value || 'windows';
-            var nodeUrl = cleanVal(nodeEl && nodeEl.value, 'https://eu.magmafoundry.org');
-            var model = cleanVal(modelEl && modelEl.value, 'GEMMA4_4B_MULTIMODAL_Q4_K_M');
-            var tempNum = Math.min(85, Math.max(60, parseInt((tempEl && tempEl.value) || '74', 10) || 74));
-            var token = cleanVal(tokenEl && tokenEl.value, '');
-            var filename = 'Magma-GPU-Worker-Setup.cmd';
-            var content = '';
-
-            if (os === 'windows') {
-              filename = 'Magma-GPU-Worker-Setup.cmd';
-              content =
-                '@echo off\r\n' +
-                'title Magma GPU Worker - 1-Click Setup\r\n' +
-                'set "MAGMA_TRUST_NODE_URL=' + nodeUrl + '"\r\n' +
-                'set "MAGMA_DEFAULT_MODEL=' + model + '"\r\n' +
-                'set "MAGMA_MAX_TEMP_C=' + tempNum + '"\r\n' +
-                (token ? 'set "MAGMA_WORKER_INVITE_CODE=' + token + '"\r\n' : '') +
-                'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://magmafoundry.org/install.ps1 | iex"\r\n' +
-                'pause\r\n';
-            } else {
-              filename = 'magma-gpu-worker-setup.sh';
-              content = '#!/usr/bin/env bash\nset -euo pipefail\n' + (codeEl.textContent || '') + '\n';
-            }
-
-            var blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-            var url = URL.createObjectURL(blob);
-            var a = document.createElement('a');
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-          });
-        }
-
-        renderJoinSnippet();
+          renderJoinSnippet();
         });
 
         [nodeEl, modelEl, endpointEl, tempEl, tokenEl].forEach(function (el) {

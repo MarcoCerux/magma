@@ -57,9 +57,9 @@ flowchart TB
         TN <-->|"EIP-191 5s Heartbeat + P2P Inference"| WK
     end
 
-    subgraph L3["Layer 3 — Tether QVAC & QVAC Psy Local GPU Inference"]
-        QVAC["Tether QVAC Engine (@qvac/sdk 0.24.0 — 11-Model Catalog)\nGemma 4 E4B (Default), Qwen 3/3.5/3.8 + QVAC Psy (MedPsy, TranslatePsy, VisionPsy)"]
-        GPU["Consumer / Workstation GPU\n(Class S 1x | Class M 4x | Class L 12x | Class XL 30x CU)"]
+    subgraph L3["Layer 3 — Tether QVAC Dual-Engine Inference (Consumer + Enterprise)"]
+        QVAC["Tether QVAC (@qvac/sdk 0.24.0) + Tether QVAC Grid (C++ H100/B300)\nGemma 4 E4B/31B, Qwen 3/3.5/3.8 + QVAC Psy (MedPsy, TranslatePsy, VisionPsy)"]
+        GPU["Gaming/Consumer GPUs (8–24 GB) & Idle Datacenter H100/B300\n(Class S 1x | Class M 4x | Class L 12x | Class XL 30x CU)"]
         QVAC --> GPU
     end
 

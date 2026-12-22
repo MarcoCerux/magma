@@ -16,7 +16,7 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — `KZ-025` certificata ✅ (`v0.9.3-gamer-join`); infrastruttura live H24 su `https://magmafoundry.org` & `https://eu.magmafoundry.org` con `RTX 3060 Ti` Francia `91 tok/s` e tutti e 4 i modelli pre-caricati!)*
+*(Nessun task in corso — `KZ-027` (`v0.9.5-qvac-grid-adapter`) certificata ✅; infrastruttura live H24 su `https://magmafoundry.org` & `https://eu.magmafoundry.org` con Boost USA su X attivo e supporto Dual-Engine `@qvac/sdk` + **Tether QVAC Grid** H100/B300!)*
 
 ---
 
@@ -72,8 +72,9 @@
 | **KZ-023** | RM-08 | `v0.9.0-freemium-pool` → **`v0.9.1-audit-pack-sync`** (`main`) | `v0.9.1-audit-pack-sync` | `2026-12-03 14:06` | `2026-12-03 14:33` | `~8 min` *(parallelo `22 min`)* | ✅ PASS *(SHA-256 match, 0 diff Sol)* |
 | **KZ-024** | RM-06 | `v0.9.1-audit-pack-sync` → **`v0.9.2-cloud-pilot`** (`main`) | `v0.9.2-cloud-pilot` | `2026-12-17 14:36` | `2026-12-17 14:52` | `~16 min` | ✅ PASS *(15/15 Node, 16/16 403, 176/176 site)* |
 | **KZ-025** | RM-06 | `v0.9.2-cloud-pilot` → **`v0.9.3-gamer-join`** (`main`) | `v0.9.3-gamer-join` | `2026-12-18 18:11` | `2026-12-18 18:22` | `~11 min` | ✅ PASS *(7/7 Reverse-WS E2E, 6/6 Cloud, 190/190 site)* |
+| **KZ-027** | RM-06 / RM-07 | `v0.9.3-gamer-join` → **`v0.9.5-qvac-grid-adapter`** (`main`) | `v0.9.5-qvac-grid-adapter` | `2026-12-22 13:02` | `2026-12-22 13:09` | `~7 min` | ✅ PASS *(47/47 Rust, 20/20 Forge, 5/5 Grid E2E, 8/8 WS E2E)* |
 
-*Totale Cicli `RM-01`..`RM-08` (**26 Kaizen Card chiuse**): **~299 min** di esecuzione attiva complessiva su **21 rilasci certificati** (`v0.1.0-mvp` → ... → `v0.9.2-cloud-pilot` → `v0.9.3-gamer-join`).*
+*Totale Cicli `RM-01`..`RM-08` (**27 Kaizen Card chiuse**): **~306 min** di esecuzione attiva complessiva su **22 rilasci certificati** (`v0.1.0-mvp` → ... → `v0.9.3-gamer-join` → `v0.9.5-qvac-grid-adapter`).*
 
 ---
 

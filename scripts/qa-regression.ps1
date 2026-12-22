@@ -73,8 +73,10 @@ try {
         "qvac-runtime\magma-qvac-server.mjs",
         "qvac-runtime\magma-qvac-worker.mjs",
         "qvac-runtime\reverse-ws.mjs",
+        "qvac-runtime\qvac-grid-adapter.mjs",
         "qvac-runtime\test-cloud-pilot.mjs",
-        "qvac-runtime\test-reverse-ws.mjs"
+        "qvac-runtime\test-reverse-ws.mjs",
+        "qvac-runtime\test-qvac-grid.mjs"
     )
     foreach ($relPath in $NodeScripts) {
         $fullPath = Join-Path $Root $relPath
@@ -99,6 +101,12 @@ try {
     & $NodeExe (Join-Path $Root "qvac-runtime\test-reverse-ws.mjs")
     if ($LASTEXITCODE -ne 0) {
         Write-Error "[3/4] Reverse-WS & Invite E2E tests failed with exit code $LASTEXITCODE"
+        exit $LASTEXITCODE
+    }
+    Write-Host "  Running Tether QVAC Grid Backend Adapter E2E tests (test-qvac-grid.mjs) ..."
+    & $NodeExe (Join-Path $Root "qvac-runtime\test-qvac-grid.mjs")
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "[3/4] QVAC Grid Adapter E2E tests failed with exit code $LASTEXITCODE"
         exit $LASTEXITCODE
     }
     Write-Host "[3/4] PASS" -ForegroundColor Green

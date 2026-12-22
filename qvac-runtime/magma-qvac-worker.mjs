@@ -28,6 +28,11 @@ import {
   canonicalHeartbeatMessage,
   signWorkerHeartbeat,
 } from './p2p-mesh.mjs';
+import {
+  probeQvacGridModels,
+  resolveGridModelName,
+  streamQvacGridCompletion,
+} from './qvac-grid-adapter.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -42,6 +47,10 @@ export const WORKER_MODEL_SPECS = Object.freeze([
   { id: 'QWEN3_8B_INST_Q4_K_M', cls: 'LaptopGpu', vram: 5200, supportsThinking: true },
   { id: 'QWEN3_4B_INST_Q4_K_M', cls: 'LaptopGpu', vram: 2800, supportsThinking: true },
   { id: 'QWEN3_600M_INST_Q4', cls: 'EdgeFast', vram: 900, supportsThinking: true },
+  // Enterprise Class L / XL tiers (Tether QVAC Grid H100 / B300 — +15% VRAM Anti-Downgrade enforced)
+  { id: 'GEMMA4_31B_MULTIMODAL_Q4_K_M', cls: 'Workstation', vram: 22000, supportsThinking: false },
+  { id: 'QWEN3_8_27B_MULTIMODAL_UD_Q4_K_XL', cls: 'Workstation', vram: 20000, supportsThinking: true },
+  { id: 'QWEN3_8_FLASH_NEXT_177B_MULTIMODAL_UD_Q4_K_XL_SHARD', cls: 'ClusterXL', vram: 110000, supportsThinking: true },
 ]);
 
 const CLASS_RANK = Object.freeze({ None: 0, EdgeFast: 1, LaptopGpu: 2, Workstation: 3, ClusterXL: 4 });
@@ -308,6 +317,14 @@ async function startWorkerDaemon() {
     process.env.MAGMA_PREVENT_SLEEP ?? (TRANSPORT_MODE === 'reverse-ws' ? 'true' : 'false')
   ).toLowerCase() !== 'false';
 
+  const INFERENCE_BACKEND = String(process.env.MAGMA_INFERENCE_BACKEND || 'qvac-sdk').trim().toLowerCase() === 'qvac-grid'
+    ? 'qvac-grid'
+    : 'qvac-sdk';
+  const QVAC_GRID_URL = String(process.env.MAGMA_QVAC_GRID_URL || 'http://127.0.0.1:8000').trim().replace(/\/+$/, '');
+  const QVAC_GRID_API_KEY = String(process.env.MAGMA_QVAC_GRID_API_KEY || '').trim();
+  const QVAC_GRID_MODEL_MAP = String(process.env.MAGMA_QVAC_GRID_MODEL_MAP || '').trim();
+  const QVAC_GRID_MODEL_OVERRIDE = String(process.env.MAGMA_QVAC_GRID_MODEL_OVERRIDE || '').trim();
+
   const HEARTBEAT_INTERVAL_MS = Math.max(2000, Number(process.env.MAGMA_HEARTBEAT_INTERVAL_MS || 5000));
   const MAX_CONCURRENT_JOBS = Math.max(1, Math.floor(Number(process.env.MAGMA_WORKER_MAX_CONCURRENT || 1)));
 
@@ -353,6 +370,7 @@ async function startWorkerDaemon() {
     }
     if (joinToken) out = out.split(joinToken).join('[REDACTED_JOIN_TOKEN]');
     if (inviteCode) out = out.split(inviteCode).join('[REDACTED_INVITE]');
+    if (QVAC_GRID_API_KEY) out = out.split(QVAC_GRID_API_KEY).join('[REDACTED_GRID_KEY]');
     return out.replace(/0x[0-9a-fA-F]{64}/g, '0x[REDACTED]');
   }
 
@@ -507,6 +525,57 @@ async function startWorkerDaemon() {
       );
       err.httpStatus = 503;
       throw err;
+    }
+
+    // KZ-027: Tether QVAC Grid enterprise C++ backend (H100 / B300 OpenAI SSE)
+    if (INFERENCE_BACKEND === 'qvac-grid') {
+      const gridModel = resolveGridModelName(targetModelId, {
+        modelMapJson: QVAC_GRID_MODEL_MAP,
+        modelOverride: QVAC_GRID_MODEL_OVERRIDE,
+      });
+      activeJobs += 1;
+      try {
+        emit({
+          type: 'meta',
+          worker: identity.address,
+          gpu: tel.gpu,
+          tempC: tel.temp_c,
+          vramFreeMib: tel.vram_free_mib,
+          modelId: targetModelId,
+          backend: 'qvac-grid',
+        });
+
+        const gridRes = await streamQvacGridCompletion({
+          gridUrl: QVAC_GRID_URL,
+          apiKey: QVAC_GRID_API_KEY,
+          modelId: gridModel,
+          system,
+          prompt,
+          maxTokens,
+          onDelta: (chunk) => emit({ type: 'delta', content: chunk, text: chunk }),
+        });
+
+        if (gridRes.tokPerSec > 0) {
+          lastTokPerSec = gridRes.tokPerSec;
+        }
+        loadedModelKey = targetModelId;
+        jobsServed += 1;
+        const postTel = readLiveGpuTelemetry(maxTempC);
+
+        emit({
+          type: 'done',
+          promptTokens: gridRes.promptTokens,
+          completionTokens: gridRes.completionTokens,
+          tokPerSec: Number((gridRes.tokPerSec || lastTokPerSec).toFixed(1)),
+          gpu: postTel.gpu,
+          tempC: postTel.temp_c,
+          elapsedMs: gridRes.elapsedMs,
+          backend: 'qvac-grid',
+        });
+        return;
+      } finally {
+        activeJobs = Math.max(0, activeJobs - 1);
+      }
     }
 
     const activeModelHandle = await ensureModelReady(targetModelId);
@@ -815,6 +884,7 @@ async function startWorkerDaemon() {
             worker: identity.address,
             trust_node_url: trustNodeUrl,
             transport_mode: TRANSPORT_MODE,
+            inference_backend: INFERENCE_BACKEND,
             connection_state: connectionState,
             last_error: lastError,
             pairing_code: pairingCode,
@@ -917,6 +987,7 @@ async function startWorkerDaemon() {
           ok: true,
           worker: identity.address,
           transport_mode: TRANSPORT_MODE,
+          inference_backend: INFERENCE_BACKEND,
           endpoint: PUBLIC_ENDPOINT || `reverse-ws://${identity.address}`,
           gpu: tel.gpu,
           vram_total_mib: tel.vram_total_mib,
@@ -983,9 +1054,17 @@ async function startWorkerDaemon() {
     }
   });
 
-  // Pre-load default model if it fits in VRAM (non-blocking when dashboard/reverse-ws starts fast)
+  // Pre-load default model (qvac-sdk) or probe QVAC Grid endpoint (qvac-grid)
   const startupTel = readLiveGpuTelemetry(maxTempC);
-  if (startupTel.eligible_models.includes(defaultModel) && process.env.MAGMA_DEFER_MODEL_PRELOAD !== 'true') {
+  if (INFERENCE_BACKEND === 'qvac-grid') {
+    const probe = await probeQvacGridModels(QVAC_GRID_URL, { apiKey: QVAC_GRID_API_KEY });
+    if (probe.ok) {
+      loadedModelKey = defaultModel;
+      console.log(`[MAGMA-WORKER] Connected to Tether QVAC Grid (${QVAC_GRID_URL}) — models: ${probe.models.join(', ') || '(auto)'}`);
+    } else {
+      console.warn(`[MAGMA-WORKER] QVAC Grid probe warning (${QVAC_GRID_URL}): ${sanitizeErr(probe.error)}`);
+    }
+  } else if (startupTel.eligible_models.includes(defaultModel) && process.env.MAGMA_DEFER_MODEL_PRELOAD !== 'true') {
     try {
       await ensureModelReady(defaultModel);
     } catch (err) {
@@ -1028,6 +1107,7 @@ async function startWorkerDaemon() {
     console.log(`  MAGMA GPU WORKER ONLINE -> http://${WORKER_BIND}:${WORKER_PORT}`);
     console.log(`  Gamer Dashboard : http://127.0.0.1:${WORKER_PORT}/`);
     console.log(`  Transport Mode  : ${TRANSPORT_MODE}${TRANSPORT_MODE === 'reverse-ws' ? ' (NAT-Zero Outbound)' : ''}`);
+    console.log(`  Inference Engine: ${INFERENCE_BACKEND}${INFERENCE_BACKEND === 'qvac-grid' ? ` -> ${QVAC_GRID_URL}` : ' (@qvac/sdk local)'}`);
     console.log(`  Worker Address  : ${identity.address} (${identity.mode})`);
     if (PUBLIC_ENDPOINT) console.log(`  Public Endpoint : ${PUBLIC_ENDPOINT}`);
     console.log(`  Trust Node URL  : ${trustNodeUrl}`);

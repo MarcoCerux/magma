@@ -8,7 +8,7 @@
 metadata:
   schema_version: "2.0.0"
   project: "Magma (magma.crypto)"
-  last_updated: "2026-12-18"
+  last_updated: "2026-12-22"
   owner: "Configuration Management Agent"
   git_initialized: true
   git_branch: "main"
@@ -319,6 +319,14 @@ product_versions:
     eip170_runtime_bytes: 23893
     audit_pack: "docs/AUDIT-PACK-v0.9.0.md"
 
+  v0.9.5-qvac-grid-adapter:
+    branch: "main"
+    status: "active-dual-engine-qvac-grid"
+    release_date: "2026-12-22"
+    kaizen_cards:
+      - "KZ-027"
+    notes: "Dual-engine Layer 3 support uniting consumer/gaming GPUs (`@qvac/sdk`) and enterprise H100/B300 datacenters running Tether AI Research's pure C++ **QVAC Grid** (`MAGMA_INFERENCE_BACKEND=qvac-grid`, `qvac-runtime/qvac-grid-adapter.mjs`, Rust `QvacGridBackend` in `crates/magma-qvac`, Class L/XL +15% VRAM Anti-Model-Downgrade gating, `#join-worker` H100/B300 generator)."
+
   v0.9.3-gamer-join:
     branch: "main"
     status: "active-nat-zero-gamer-join"
@@ -420,7 +428,7 @@ distribution_artifacts:
       - "deploy/cloud-pilot/Dockerfile.vast-worker"
       - "deploy/cloud-pilot/start-vast-worker.sh"
       - "docs/CLOUD-PILOT-SETUP-GUIDE.md"
-    status: "active-v0.9.3-gamer-join"
+    status: "active-v0.9.5-qvac-grid-adapter"
 
 feature_flag_registry:
   ff_pro_rata_cu_settlement:
@@ -703,11 +711,23 @@ feature_flag_registry:
       - "site/install.ps1"
       - "site/install.sh"
 
+  ff_qvac_grid_backend:
+    status: "active"
+    default_enabled: true
+    introduced_in: "v0.9.5-qvac-grid-adapter"
+    layer: "rust-qvac + worker + landing + docs"
+    description: "Abilita l'adapter dual-engine verso Tether QVAC Grid (C++ H100/B300, API OpenAI SSE) sia nel core Rust (`QvacGridBackend`) sia nel Worker Node (`MAGMA_INFERENCE_BACKEND=qvac-grid`), mantenendo intatti Anti-Model-Downgrade (+15% VRAM), reverse-ws e settlement 100% USDt."
+    code_refs:
+      - "qvac-runtime/qvac-grid-adapter.mjs"
+      - "qvac-runtime/magma-qvac-worker.mjs"
+      - "crates/magma-qvac/src/lib.rs"
+      - "site/index.html"
+
 clients:
   internal-staging:
     client_name: "Magma Internal Staging (Local Workstation)"
     environment: "local-dev-staging"
-    deployed_version: "v0.9.3-gamer-join"
+    deployed_version: "v0.9.5-qvac-grid-adapter"
     branch: "main"
     sla_tier: "internal"
     trust_network:
@@ -767,7 +787,7 @@ clients:
   sepolia-alpha:
     client_name: "Magma Sepolia Alpha (Public Testnet)"
     environment: "public-testnet-sepolia"
-    deployed_version: "v0.9.3-gamer-join"
+    deployed_version: "v0.9.5-qvac-grid-adapter"
     branch: "main"
     sla_tier: "testnet-alpha"
     trust_network:
@@ -826,7 +846,7 @@ clients:
   arbitrum-sepolia-gasless:
     client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.9.3-gamer-join"
+    deployed_version: "v0.9.5-qvac-grid-adapter"
     branch: "main"
     sla_tier: "testnet-l2-gasless"
     trust_network:
@@ -893,7 +913,7 @@ clients:
   arbitrum-sepolia-eoa:
     client_name: "Magma Arbitrum Sepolia EOA (L2 Explicit Tether WDK EOA)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.9.3-gamer-join"
+    deployed_version: "v0.9.5-qvac-grid-adapter"
     branch: "main"
     sla_tier: "testnet-l2-eoa"
     trust_network:

@@ -68,6 +68,29 @@ sleep 5 && tail -n 15 magma-worker.log
 
 ---
 
+## 3b. Option D — Enterprise H100 / B300 Datacenters (Tether **QVAC Grid** Backend, `12x–30x CU`)
+
+> Already running Tether AI Research's pure C++ **QVAC Grid** inference engine (up to `2.6×` faster than vLLM) on enterprise **NVIDIA H100 / B300** GPUs? Plug idle datacenter capacity directly into Magma's **100% USDt settlement & Anti-Model-Downgrade layer** with zero open inbound ports (`reverse-ws`)!
+
+```bash
+git clone https://github.com/MarcoCerux/magma.git && cd magma/qvac-runtime && npm ci && cd ..
+cat << EOF > .env.worker
+MAGMA_TRUST_NODE_URL=https://eu.magmafoundry.org
+MAGMA_WORKER_TRANSPORT=reverse-ws
+MAGMA_INFERENCE_BACKEND=qvac-grid
+MAGMA_QVAC_GRID_URL=http://127.0.0.1:8000
+MAGMA_DEFAULT_MODEL=GEMMA4_31B_MULTIMODAL_Q4_K_M
+MAGMA_MAX_TEMP_C=78
+EOF
+chmod 600 .env.worker && set -a && source .env.worker && set +a
+nohup node qvac-runtime/magma-qvac-worker.mjs > magma-worker.log 2>&1 &
+sleep 4 && tail -n 20 magma-worker.log
+```
+
+*(Optional: set `MAGMA_QVAC_GRID_API_KEY` if your QVAC Grid server requires Bearer auth, and `MAGMA_QVAC_GRID_MODEL_MAP='{"GEMMA4_31B_MULTIMODAL_Q4_K_M":"local-name"}'` to remap custom model IDs.)*
+
+---
+
 ## 4. Operator Guide: Issuing One-Time Invite Codes & Single-Worker Revocation
 
 Trust Network Operators (`Authorization: Bearer <MAGMA_ADMIN_TOKEN>`) never need to share a master password with external GPU hosts:
