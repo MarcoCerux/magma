@@ -516,10 +516,15 @@ export class UptimeStipendLedger {
         last_status: enrolled ? 'pending' : 'excluded',
         last_reason: enrolled ? '' : 'Standard 80% CU mode (not enrolled in Host Stipend Budget)',
         last_check_secs: 0,
+        payouts: [],
       };
     }
 
     const unpaid = Math.max(0, Number((rec.accruedUsd - rec.paidUsd).toFixed(4)));
+    const workerPayouts = this.payouts
+      .filter((p) => String(p.worker || '').toLowerCase() === key)
+      .slice(-10)
+      .reverse();
     return {
       worker: rec.worker,
       gpu: rec.gpu,
@@ -546,6 +551,7 @@ export class UptimeStipendLedger {
       last_reason: rec.lastReason,
       last_tok_per_sec: rec.lastTokPerSec,
       last_check_secs: rec.lastCheckSecs,
+      payouts: workerPayouts,
     };
   }
 

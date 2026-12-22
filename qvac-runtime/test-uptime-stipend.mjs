@@ -193,6 +193,8 @@ test('7. markPaid settles unpaid balance and records currency + TX reference', (
   assert.equal(settled.payout.currency, 'EUR');
   assert.equal(settled.payout.tx_ref, 'arb-tx-0xabc123');
   assert.equal(settled.summary.unpaid_usd, 0);
+  assert.equal(settled.summary.payouts.length, 1);
+  assert.equal(settled.summary.payouts[0].tx_ref, 'arb-tx-0xabc123');
 
   const dup = ledger.markPaid({ worker: workerGamerA });
   assert.equal(dup.ok, false);

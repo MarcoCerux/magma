@@ -231,6 +231,13 @@
           <div class="stat-val" id="statChecks">0 pass / 0 fail</div>
         </div>
       </div>
+      <div class="sub" style="margin-top: 10px; line-height: 1.5;" id="stipendPayoutHelp" data-i18n="stipend_help">
+        Payouts: settled every Sunday once >= €5 verified — sent in real USDt on Arbitrum One to your WDK Wallet 0x... above (import 12-word seed in MetaMask/Rabby) or Steam Gift Card on request. Only Operator-whitelisted Founding Slots draw from the fixed stipend budget; all other GPUs earn 80% CU pay-per-use.
+      </div>
+      <div id="payoutHistoryWrap" style="margin-top: 10px; display: none;">
+        <div class="stat-lbl" style="margin-bottom: 6px;" data-i18n="st_receipts">Verified Payout Receipts</div>
+        <div id="payoutHistoryList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+      </div>
     </section>
 
     <section class="card">
@@ -301,6 +308,8 @@
           st_accrued: 'Accrued Reward',
           st_unpaid: 'Unpaid Balance',
           st_checks: 'Spot-Checks',
+          st_receipts: 'Verified Payout Receipts',
+          stipend_help: 'Payouts: settled every Sunday once >= €5 verified — sent in real USDt on Arbitrum One to your WDK Wallet 0x... above (import 12-word seed in MetaMask/Rabby) or Steam Gift Card on request. Only Operator-whitelisted Founding Slots draw from the fixed stipend budget; all other GPUs earn 80% CU pay-per-use.',
           cfg_title: 'Network Connection & Gamer-Safe Guardrails',
           lbl_node: 'Trust Network URL',
           lbl_invite: 'One-Time Invite Code (or Join Token)',
@@ -327,6 +336,8 @@
           st_accrued: 'Premio Maturato',
           st_unpaid: 'Saldo Da Pagare',
           st_checks: 'Spot-Check',
+          st_receipts: 'Ricevute Pagamenti Verificate',
+          stipend_help: 'Come incassi: pagamenti ogni domenica al raggiungimento di almeno €5 verificati — inviati in USDt reali su Arbitrum One al tuo Wallet WDK 0x... qui sopra (importa le 12 parole su MetaMask/Rabby) o in Buono Steam su richiesta. Solo gli slot Founding in Whitelist attingono al budget fisso; le altre GPU guadagnano 80% CU a consumo.',
           cfg_title: 'Connessione Network & Protezioni Gamer-Safe',
           lbl_node: 'URL Trust Network',
           lbl_invite: 'Invite Code Monouso (o Join Token)',
@@ -400,14 +411,53 @@
                   lang === 'it' ? 'Standard 80% CU' : 'Standard 80% CU';
                 document.getElementById('stipendMeta').textContent =
                   lang === 'it'
-                    ? 'Modalità Standard (80% CU a consumo) • Valutazione GPU ' + tierTxt + ': ' + rateTxt + '/h (Vast.ai −20%)'
-                    : 'Standard Pay-per-CU (80% CU) • GPU ' + tierTxt + ' estimate: ' + rateTxt + '/hr (Vast.ai −20%)';
+                    ? 'Modalità Standard (80% CU a consumo — Slot Founding non attivo) • Stima GPU ' + tierTxt + ': ' + rateTxt + '/h (Vast.ai −20%)'
+                    : 'Standard Pay-per-CU (80% CU — Founding Slot not assigned) • GPU ' + tierTxt + ' estimate: ' + rateTxt + '/hr (Vast.ai −20%)';
               } else {
                 document.getElementById('stipendStatusPill').textContent = stp.last_status || 'enrolled';
                 document.getElementById('stipendMeta').textContent =
                   lang === 'it'
                     ? 'Founding Stipend ATTIVO (' + tierTxt + ') • ' + rateTxt + '/ora verificata (Vast.ai −20%) • Cap ' + capTxt + '/mese'
                     : 'Founding Stipend ACTIVE (' + tierTxt + ') • ' + rateTxt + '/verified hr (Vast.ai −20%) • Cap ' + capTxt + '/mo';
+              }
+
+              var pWrap = document.getElementById('payoutHistoryWrap');
+              var pList = document.getElementById('payoutHistoryList');
+              var receipts = Array.isArray(stp.payouts) ? stp.payouts : [];
+              if (pWrap && pList) {
+                while (pList.firstChild) pList.removeChild(pList.firstChild);
+                if (receipts.length > 0) {
+                  pWrap.style.display = 'block';
+                  receipts.forEach(function (pr) {
+                    var item = document.createElement('div');
+                    item.className = 'toggle-row';
+                    var left = document.createElement('span');
+                    var pSym = pr.currency === 'USD' ? '$' : '€';
+                    var dStr = pr.paid_at_secs ? new Date(pr.paid_at_secs * 1000).toLocaleDateString() : '';
+                    left.textContent = '✅ ' + pSym + Number(pr.amount_usd || 0).toFixed(2) + (dStr ? ' • ' + dStr : '');
+                    item.appendChild(left);
+                    var refStr = String(pr.tx_ref || '').trim();
+                    if (/^0x[0-9a-fA-F]{64}$/.test(refStr)) {
+                      var link = document.createElement('a');
+                      link.href = 'https://arbiscan.io/tx/' + refStr;
+                      link.target = '_blank';
+                      link.rel = 'noopener noreferrer';
+                      link.style.color = '#5eead4';
+                      link.className = 'mono';
+                      link.textContent = 'Arbiscan ' + refStr.slice(0, 10) + '... ↗';
+                      item.appendChild(link);
+                    } else {
+                      var tag = document.createElement('span');
+                      tag.className = 'mono';
+                      tag.style.color = '#94a3b8';
+                      tag.textContent = refStr || 'verified-payout';
+                      item.appendChild(tag);
+                    }
+                    pList.appendChild(item);
+                  });
+                } else {
+                  pWrap.style.display = 'none';
+                }
               }
             }
 

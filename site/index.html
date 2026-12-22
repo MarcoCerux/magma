@@ -2539,6 +2539,31 @@
               Configure your GPU environment below to generate a ready-to-paste command. Your Tether WDK BIP-39 wallet is generated strictly locally on your machine and never touches this page.
             </p>
 
+            <!-- Transparent Founding Worker Stipend Rules & GPU Estimator (KZ-028) -->
+            <div style="margin: 0 0 18px; padding: 16px; border-radius: 12px; background: rgba(0, 196, 167, 0.06); border: 1px solid rgba(0, 196, 167, 0.28);">
+              <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+                <strong style="color: #5eead4; font-size: 0.94rem;" data-i18n="fp_title">💰 Founding Worker Stipend (Limited Whitelist Slots • Vast.ai −20%)</strong>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <label for="fpGpuSelect" style="font-size: 0.78rem; color: var(--text-muted);" data-i18n="fp_gpu_lbl">Estimate your GPU:</label>
+                  <select id="fpGpuSelect" style="background: #070A0F; color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 10px; font-family: var(--font-mono); font-size: 0.8rem;">
+                    <option value="m8">RTX 3060 Ti / 3070 / 4060 (8 GB)</option>
+                    <option value="m12">RTX 3060 12G / 4070 (12 GB)</option>
+                    <option value="m16">RTX 4080 / 4070 Ti S (16 GB)</option>
+                    <option value="l24_3090">RTX 3090 (24 GB)</option>
+                    <option value="l24_4090">RTX 4090 (24 GB)</option>
+                    <option value="l32">RTX 5090 / A6000 (32–48 GB)</option>
+                    <option value="xl">H100 / B300 (80 GB+ QVAC Grid)</option>
+                  </select>
+                  <span class="pill-tag pill-teal" id="fpRatePill">€0.055/verified hr • Cap €20/mo</span>
+                </div>
+              </div>
+              <ul style="margin: 0; padding-left: 18px; font-size: 0.83rem; color: var(--text-muted); line-height: 1.55;">
+                <li data-i18n="fp_r1">Whitelist-only Founding Slots: guaranteed hourly stipend applies strictly to Operator-approved Founding Slots (share your MAGMA-XXXX code on GitHub Discussions or DM @MarcoCerux). All other GPUs join in Standard 80% CU pay-per-use mode with zero false promises.</li>
+                <li data-i18n="fp_r2">Anti-Sybil Verification: live inference spot-checks run every 15 min (&ge; 25 tok/s, &le; 15s); only verified real GPU hours accrue rewards.</li>
+                <li data-i18n="fp_r3">Weekly Sunday Payouts (&ge; €5) with Public Arbiscan Proof: paid in real USDt on Arbitrum One directly to your local WDK 0x... wallet (or Steam Gift Card on request), with clickable arbiscan.io/tx receipts in your Gamer Dashboard.</li>
+              </ul>
+            </div>
+
             <div class="worker-join-grid">
               <div class="wj-field">
                 <label for="wjOs" data-i18n="wj_lbl_os">Environment / OS</label>
@@ -2888,6 +2913,11 @@
           wj_download: '⬇ Download 1-Click File',
           wj_note: 'No token needed to start: launch the 1-click file to get an automatic 1-hour Pairing Code (MAGMA-XXXX) approved by the Operator in 1 click, with Auto-Pause Gaming (0 FPS loss) & Desktop Shortcut.',
           wj_telemetry: 'Verify Live EU Workers ↗',
+          fp_title: '💰 Founding Worker Stipend (Limited Whitelist Slots • Vast.ai −20%)',
+          fp_gpu_lbl: 'Estimate your GPU:',
+          fp_r1: 'Whitelist-only Founding Slots: guaranteed hourly stipend applies strictly to Operator-approved Founding Slots (share your MAGMA-XXXX code on GitHub Discussions or DM @MarcoCerux). All other GPUs join in Standard 80% CU pay-per-use mode with zero false promises.',
+          fp_r2: 'Anti-Sybil Verification: live inference spot-checks run every 15 min (>= 25 tok/s, <= 15s); only verified real GPU hours accrue rewards.',
+          fp_r3: 'Weekly Sunday Payouts (>= €5) with Public Arbiscan Proof: paid in real USDt on Arbitrum One directly to your local WDK 0x... wallet (or Steam Gift Card on request), with clickable arbiscan.io/tx receipts in your Gamer Dashboard.',
           net_eyebrow: 'Section 04 • On-Chain Proof & Open-Source',
           net_title: 'Verified Live Testnets & Contributor Tracks',
           net_desc: 'Inspect live SafeERC20 Escrow deployments and verified E2E USDt settlement transactions directly on Etherscan and Arbiscan, then pick a contributor track.',
@@ -3081,6 +3111,11 @@
           wj_download: '⬇ Scarica File 1-Click',
           wj_note: 'Nessun token obbligatorio per partire: avvia il file 1-click per ricevere un Codice Pairing automatico da 1 ora (MAGMA-XXXX) approvato dall’Operatore in 1 clic, con Auto-Pausa Gaming (0 FPS persi) e collegamento Desktop.',
           wj_telemetry: 'Verifica Worker Live EU ↗',
+          fp_title: '💰 Stipendio Founding Worker (Slot Whitelist Limitati • Vast.ai −20%)',
+          fp_gpu_lbl: 'Stima la tua GPU:',
+          fp_r1: 'Slot Founding a numero chiuso (Whitelist): lo stipendio orario garantito vale solo per gli slot approvati dall’Operatore (scrivi il tuo codice MAGMA-XXXX su GitHub Discussions o DM @MarcoCerux). Tutte le altre GPU partecipano in modalità Standard 80% CU a consumo, senza promesse ambigue.',
+          fp_r2: 'Verifica Anti-Sybil: ogni 15 minuti il Trust Node esegue uno spot-check reale di inferenza (>= 25 tok/s, <= 15s); maturano credito solo le ore verificate su GPU reale.',
+          fp_r3: 'Pagamenti ogni domenica (>= €5) con prova pubblica su Arbiscan: inviati in USDt reali su Arbitrum One al tuo wallet WDK 0x... (o Buono Steam su richiesta), con ricevuta cliccabile arbiscan.io/tx nella tua Dashboard Gamer.',
           net_eyebrow: 'Sezione 04 • Prove On-Chain & Open-Source',
           net_title: 'Testnet Live Verificate & Track Open-Source',
           net_desc: 'Verifica i contratti SafeERC20 Escrow e le transazioni E2E in USDt direttamente su Etherscan e Arbiscan, poi scegli una track di contribuzione.',
@@ -3494,6 +3529,8 @@
         renderHarnessTab(currentTab);
         renderRole(currentRole);
         renderCalculator();
+        var fpSelSync = document.getElementById('fpGpuSelect');
+        if (fpSelSync) fpSelSync.dispatchEvent(new Event('change'));
       }
 
       function initFilters() {
@@ -4108,6 +4145,30 @@
             document.body.removeChild(a);
             setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
           });
+        }
+
+        var fpSel = document.getElementById('fpGpuSelect');
+        var fpPill = document.getElementById('fpRatePill');
+        var FP_RATES = {
+          m8: { eur: '€0.055', vast: '€0.069', cap: '€20' },
+          m12: { eur: '€0.088', vast: '€0.110', cap: '€20' },
+          m16: { eur: '€0.132', vast: '€0.166', cap: '€20' },
+          l24_3090: { eur: '€0.147', vast: '€0.184', cap: '€20' },
+          l24_4090: { eur: '€0.294', vast: '€0.368', cap: '€20' },
+          l32: { eur: '€0.478', vast: '€0.598', cap: '€20' },
+          xl: { eur: '€1.472', vast: '€1.840', cap: 'Custom' }
+        };
+        function renderFpEstimate() {
+          if (!fpSel || !fpPill) return;
+          var r = FP_RATES[fpSel.value] || FP_RATES.m8;
+          fpPill.textContent =
+            currentLang === 'it'
+              ? r.eur + '/ora verificata (Vast ' + r.vast + ') • Cap ' + r.cap + '/mese'
+              : r.eur + '/verified hr (Vast ' + r.vast + ') • Cap ' + r.cap + '/mo';
+        }
+        if (fpSel) {
+          fpSel.addEventListener('change', renderFpEstimate);
+          renderFpEstimate();
         }
 
         renderJoinSnippet();
