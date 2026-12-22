@@ -390,7 +390,7 @@ const uptimeStipendLedger = new UptimeStipendLedger({
   useAutoGpuPricing: String(process.env.MAGMA_UPTIME_AUTO_GPU_PRICING || 'true').toLowerCase() !== 'false',
   enrollMode: String(process.env.MAGMA_UPTIME_ENROLL_MODE || 'whitelist').trim().toLowerCase(),
   intervalSecs: Number(process.env.MAGMA_UPTIME_INTERVAL_SECS ?? 900),
-  minTokPerSec: Number(process.env.MAGMA_UPTIME_MIN_TOK_PER_SEC ?? 25),
+  minTokPerSec: Number(process.env.MAGMA_UPTIME_MIN_TOK_PER_SEC ?? 15),
   maxLatencyMs: Number(process.env.MAGMA_UPTIME_MAX_LATENCY_MS ?? 15000),
 });
 const reverseWorkerHub = new ReverseWorkerHub({

@@ -130,7 +130,7 @@ test('4. Anti-Sybil: slow/CPU-faked or high-latency enrolled worker earns €0 a
   assert.equal(slowRes.verified, false);
   assert.equal(slowRes.credited_usd, 0);
   assert.equal(slowRes.summary.failed_checks, 1);
-  assert.match(slowRes.summary.last_reason, /below min 25/);
+  assert.match(slowRes.summary.last_reason, /below min 15/);
 
   const timeoutRes = ledger.recordCheckResult({
     worker: workerFake,

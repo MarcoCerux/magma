@@ -27,14 +27,16 @@ RUN cd /app/qvac-runtime \
 COPY --chown=magma:magma qvac-runtime/*.mjs ./qvac-runtime/
 COPY --chown=magma:magma web ./web
 COPY --chown=magma:magma workspace/CLIENT_CONFIG_MATRIX.yaml ./workspace/CLIENT_CONFIG_MATRIX.yaml
-RUN chown -R magma:magma /app/qvac-runtime
+RUN mkdir -p /data && chown -R magma:magma /app/qvac-runtime /data
 
 ENV NODE_ENV=production \
     MAGMA_NO_LOCAL_GPU=true \
     MAGMA_PUBLIC_DEMO_MODE=true \
     MAGMA_CONSOLE_HOST=0.0.0.0 \
     MAGMA_CONSOLE_BIND=0.0.0.0 \
-    MAGMA_CONSOLE_PORT=7710
+    MAGMA_CONSOLE_PORT=7710 \
+    MAGMA_WORKER_REGISTRY_PATH=/data/worker-registry.json \
+    MAGMA_UPTIME_LEDGER_PATH=/data/uptime-ledger.json
 
 EXPOSE 7710
 

@@ -35,6 +35,10 @@ services:
       MAGMA_CONSOLE_HOST: "0.0.0.0"
       MAGMA_CONSOLE_BIND: "0.0.0.0"
       MAGMA_CONSOLE_PORT: "7710"
+      MAGMA_WORKER_REGISTRY_PATH: "/data/worker-registry.json"
+      MAGMA_UPTIME_LEDGER_PATH: "/data/uptime-ledger.json"
+    volumes:
+      - magma_trust_state:/data
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7710/health"]
       interval: 30s
@@ -101,5 +105,6 @@ services:
       - no-new-privileges:true
 
 volumes:
+  magma_trust_state:
   caddy_data:
   caddy_config:

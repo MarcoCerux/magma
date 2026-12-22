@@ -96,7 +96,7 @@ export class UptimeStipendLedger {
     useAutoGpuPricing = true,
     enrollMode = 'whitelist', // 'whitelist' (only explicitly enrolled workers) | 'auto_community'
     intervalSecs = 900,
-    minTokPerSec = 25,
+    minTokPerSec = 15,
     maxLatencyMs = 15000,
   } = {}) {
     this.persistPath = persistPath ? path.resolve(persistPath) : '';
@@ -112,7 +112,7 @@ export class UptimeStipendLedger {
     this.useAutoGpuPricing = rateUsdPerHour !== undefined ? false : Boolean(useAutoGpuPricing);
     this.enrollMode = enrollMode === 'auto_community' ? 'auto_community' : 'whitelist';
     this.intervalSecs = Math.max(60, Math.min(3600, Math.floor(Number(intervalSecs ?? 900))));
-    this.minTokPerSec = Math.max(1, Number(minTokPerSec ?? 25));
+    this.minTokPerSec = Math.max(1, Number(minTokPerSec ?? 15));
     this.maxLatencyMs = Math.max(1000, Number(maxLatencyMs ?? 15000));
     this.workers = new Map(); // addrLower -> record
     this.payouts = []; // audit log of settled USDt / EUR / Steam Gift Card payouts
