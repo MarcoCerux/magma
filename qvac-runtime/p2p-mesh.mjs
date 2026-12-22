@@ -206,7 +206,8 @@ export class P2PWorkerPool {
 
     const existing = this.peers.get(key);
     const incomingNonce = Number(payload.nonce ?? 0);
-    if (existing && Number.isFinite(incomingNonce) && incomingNonce <= existing.lastNonce) {
+    const existingIsStale = Boolean(existing && nowSecs - existing.lastSeenSecs > DEFAULT_HEARTBEAT_TTL_SECS);
+    if (existing && !existingIsStale && Number.isFinite(incomingNonce) && incomingNonce <= existing.lastNonce) {
       return {
         ok: false,
         status: 409,
@@ -215,7 +216,12 @@ export class P2PWorkerPool {
     }
 
     const rawTransport = String(payload.transport_mode || 'direct-http').trim().toLowerCase();
-    const transportMode = rawTransport === 'holepunch-relay' ? 'holepunch-relay' : 'direct-http';
+    const transportMode =
+      rawTransport === 'holepunch-relay'
+        ? 'holepunch-relay'
+        : rawTransport === 'reverse-ws'
+          ? 'reverse-ws'
+          : 'direct-http';
 
     const vramTotal = Number(payload.vram_total_mib ?? 0);
     const vramFree = Number(payload.vram_free_mib ?? 0);
