@@ -383,8 +383,12 @@ const UPTIME_LEDGER_PATH = String(
 const UPTIME_STIPEND_ENABLED = String(process.env.MAGMA_UPTIME_STIPEND_ENABLED || 'true').toLowerCase() !== 'false';
 const uptimeStipendLedger = new UptimeStipendLedger({
   persistPath: UPTIME_LEDGER_PATH,
-  rateUsdPerHour: Number(process.env.MAGMA_UPTIME_RATE_USD_HR ?? 0.04),
-  monthlyCapUsd: Number(process.env.MAGMA_UPTIME_MONTHLY_CAP_USD ?? 25),
+  currency: String(process.env.MAGMA_UPTIME_CURRENCY || 'EUR').trim().toUpperCase(),
+  fleetMonthlyBudget: Number(process.env.MAGMA_UPTIME_FLEET_BUDGET ?? 60),
+  perWorkerMonthlyCap: Number(process.env.MAGMA_UPTIME_MONTHLY_CAP_USD ?? process.env.MAGMA_UPTIME_WORKER_CAP ?? 20),
+  discountVsVastPct: Number(process.env.MAGMA_UPTIME_DISCOUNT_VS_VAST_PCT ?? 20),
+  useAutoGpuPricing: String(process.env.MAGMA_UPTIME_AUTO_GPU_PRICING || 'true').toLowerCase() !== 'false',
+  enrollMode: String(process.env.MAGMA_UPTIME_ENROLL_MODE || 'whitelist').trim().toLowerCase(),
   intervalSecs: Number(process.env.MAGMA_UPTIME_INTERVAL_SECS ?? 900),
   minTokPerSec: Number(process.env.MAGMA_UPTIME_MIN_TOK_PER_SEC ?? 25),
   maxLatencyMs: Number(process.env.MAGMA_UPTIME_MAX_LATENCY_MS ?? 15000),
@@ -1026,7 +1030,13 @@ async function runVerifiedUptimeSpotChecks({ creditMinutes } = {}) {
     const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
     const healthyRemotePeers = p2pPool
       .listPeers({ maxTempC })
-      .filter((p) => p.healthy && isRemoteWorkerPeer(p) && Number(p.active_jobs || 0) === 0);
+      .filter(
+        (p) =>
+          p.healthy &&
+          isRemoteWorkerPeer(p) &&
+          Number(p.active_jobs || 0) === 0 &&
+          uptimeStipendLedger.isWorkerEnrolled(p.worker, { transportMode: p.transport_mode })
+      );
 
     for (const peer of healthyRemotePeers) {
       const eligible = Array.isArray(peer.eligible_models) ? peer.eligible_models : [];
@@ -1061,6 +1071,8 @@ async function runVerifiedUptimeSpotChecks({ creditMinutes } = {}) {
         const rec = uptimeStipendLedger.recordCheckResult({
           worker: peer.worker,
           gpu: stats.gpu || peer.gpu,
+          vramTotalMib: peer.vram_total_mib,
+          transportMode: peer.transport_mode,
           passed: hasOutput,
           tokPerSec: measuredTps,
           elapsedMs,
@@ -1082,6 +1094,8 @@ async function runVerifiedUptimeSpotChecks({ creditMinutes } = {}) {
         const rec = uptimeStipendLedger.recordCheckResult({
           worker: peer.worker,
           gpu: peer.gpu,
+          vramTotalMib: peer.vram_total_mib,
+          transportMode: peer.transport_mode,
           passed: false,
           tokPerSec: 0,
           elapsedMs,
@@ -2610,7 +2624,13 @@ const server = http.createServer(async (req, res) => {
       }
       const signature = body.signature || '';
       const result = p2pPool.registerHeartbeat(hbPayload, signature, { requireSignature: true });
-      const stipend = workerAddr ? uptimeStipendLedger.getWorkerSummary(workerAddr) : null;
+      const stipend = workerAddr
+        ? uptimeStipendLedger.getWorkerSummary(workerAddr, {
+            gpu: hbPayload.gpu,
+            vramTotalMib: hbPayload.vram_total_mib,
+            transportMode: hbPayload.transport_mode || 'direct-http',
+          })
+        : null;
       return sendJson(res, result.status || (result.ok ? 200 : 400), { ...result, stipend });
     }
 
@@ -2629,6 +2649,11 @@ const server = http.createServer(async (req, res) => {
         healthy: Boolean(p.healthy),
         stale: Boolean(p.stale),
         reverse_ws_connected: reverseWorkerHub.hasConnectedWorker(p.worker),
+        stipend_preview: uptimeStipendLedger.getWorkerSummary(p.worker, {
+          gpu: p.gpu,
+          vramTotalMib: p.vram_total_mib,
+          transportMode: p.transport_mode,
+        }),
       }));
       return sendJson(res, 200, {
         ok: true,
@@ -2658,16 +2683,53 @@ const server = http.createServer(async (req, res) => {
         workerInviteRegistry.autoApprove = body.auto_approve;
       }
       let stipendCfg = null;
-      if (body.rate_usd_hr !== undefined || body.monthly_cap_usd !== undefined) {
+      if (
+        body.currency !== undefined ||
+        body.fleet_monthly_budget !== undefined ||
+        body.per_worker_monthly_cap !== undefined ||
+        body.rate_usd_hr !== undefined ||
+        body.monthly_cap_usd !== undefined ||
+        body.discount_vs_vast_pct !== undefined ||
+        body.use_auto_gpu_pricing !== undefined ||
+        body.enroll_mode !== undefined
+      ) {
         stipendCfg = uptimeStipendLedger.updateConfig({
+          currency: body.currency,
+          fleetMonthlyBudget: body.fleet_monthly_budget,
+          perWorkerMonthlyCap: body.per_worker_monthly_cap,
           rateUsdPerHour: body.rate_usd_hr,
           monthlyCapUsd: body.monthly_cap_usd,
+          discountVsVastPct: body.discount_vs_vast_pct,
+          useAutoGpuPricing: body.use_auto_gpu_pricing,
+          enrollMode: body.enroll_mode,
         });
       }
       return sendJson(res, 200, {
         ok: true,
         auto_approve: workerInviteRegistry.autoApprove,
         ...(stipendCfg ? { stipend_config: stipendCfg } : {}),
+        stipend: uptimeStipendLedger.getFleetSummary(),
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/stipend/enroll') {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const peerRec = p2pPool.peers.get(String(body.worker || '').trim().toLowerCase());
+      const updated = uptimeStipendLedger.setWorkerEnrollment({
+        worker: body.worker || '',
+        enrolled: body.enrolled,
+        gpu: body.gpu || peerRec?.gpu || '',
+        vramTotalMib: body.vram_total_mib ?? peerRec?.vram_total_mib ?? 0,
+        transportMode: body.transport_mode || peerRec?.transport_mode || '',
+        tag: body.tag,
+        customRateHr: body.custom_rate_hr,
+        customMonthlyCap: body.custom_monthly_cap,
+      });
+      if (!updated.ok) {
+        return sendJson(res, updated.status || 400, updated);
+      }
+      return sendJson(res, 200, {
+        ...updated,
         stipend: uptimeStipendLedger.getFleetSummary(),
       });
     }

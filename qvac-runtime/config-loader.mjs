@@ -398,6 +398,7 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
     p === '/operator/stipend' ||
     p === '/operator/stipend/check-now' ||
     p === '/operator/stipend/mark-paid' ||
+    p === '/operator/stipend/enroll' ||
     p.startsWith('/operator/plans/') ||
     p.startsWith('/operator/free-tier/')
   ) {

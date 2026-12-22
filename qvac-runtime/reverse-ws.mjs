@@ -696,7 +696,13 @@ export class ReverseWorkerHub {
         worker: workerAddr,
         transport_mode: 'reverse-ws',
         approved: true,
-        stipend: this.stipendLedger ? this.stipendLedger.getWorkerSummary(workerAddr) : null,
+        stipend: this.stipendLedger
+          ? this.stipendLedger.getWorkerSummary(workerAddr, {
+              gpu: hbPayload.gpu,
+              vramTotalMib: hbPayload.vram_total_mib,
+              transportMode: 'reverse-ws',
+            })
+          : null,
         ...extraFlags,
       });
       return true;
@@ -828,7 +834,13 @@ export class ReverseWorkerHub {
                     invite_redeemed: false,
                     operator_approved: true,
                     pairing_code: entry.pairingCode,
-                    stipend: this.stipendLedger ? this.stipendLedger.getWorkerSummary(workerAddr) : null,
+                    stipend: this.stipendLedger
+                      ? this.stipendLedger.getWorkerSummary(workerAddr, {
+                          gpu: hbPayload.gpu,
+                          vramTotalMib: hbPayload.vram_total_mib,
+                          transportMode: 'reverse-ws',
+                        })
+                      : null,
                   });
                   return true;
                 },
@@ -862,7 +874,13 @@ export class ReverseWorkerHub {
           type: 'heartbeat_ack',
           ok: Boolean(reg.ok),
           status: reg.status || 200,
-          stipend: this.stipendLedger ? this.stipendLedger.getWorkerSummary(workerAddr) : null,
+          stipend: this.stipendLedger
+            ? this.stipendLedger.getWorkerSummary(workerAddr, {
+                gpu: hbPayload.gpu,
+                vramTotalMib: hbPayload.vram_total_mib,
+                transportMode: 'reverse-ws',
+              })
+            : null,
         });
         return;
       }

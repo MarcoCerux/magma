@@ -387,17 +387,28 @@
 
             if (s.stipend) {
               var stp = s.stipend;
+              var sym = stp.currency_symbol || '€';
               document.getElementById('statVHours').textContent = Number(stp.verified_hours || 0).toFixed(2) + ' h';
-              document.getElementById('statAccrued').textContent = '$' + Number(stp.accrued_usd || 0).toFixed(2);
-              document.getElementById('statUnpaid').textContent = '$' + Number(stp.unpaid_usd || 0).toFixed(2);
+              document.getElementById('statAccrued').textContent = sym + Number(stp.accrued_usd || 0).toFixed(2);
+              document.getElementById('statUnpaid').textContent = sym + Number(stp.unpaid_usd || 0).toFixed(2);
               document.getElementById('statChecks').textContent = (stp.passed_checks || 0) + ' pass / ' + (stp.failed_checks || 0) + ' fail';
-              document.getElementById('stipendStatusPill').textContent = stp.last_status || 'pending';
-              var rateTxt = '$' + Number(stp.rate_usd_hr || 0.04).toFixed(2);
-              var capTxt = '$' + Number(stp.monthly_cap_usd || 25).toFixed(0);
-              document.getElementById('stipendMeta').textContent =
-                lang === 'it'
-                  ? 'Spot-check ogni 15 min • ' + rateTxt + '/ora verificata • Cap ' + capTxt + '/mese (USDt Arbitrum o Steam Card)'
-                  : 'Spot-check every 15 min • ' + rateTxt + '/verified hr • Cap ' + capTxt + '/mo (Arbitrum USDt or Steam Card)';
+              var rateTxt = sym + Number(stp.rate_usd_hr || 0.055).toFixed(3);
+              var capTxt = sym + Number(stp.monthly_cap_usd || 20).toFixed(0);
+              var tierTxt = stp.tier || 'M8';
+              if (!stp.enrolled) {
+                document.getElementById('stipendStatusPill').textContent =
+                  lang === 'it' ? 'Standard 80% CU' : 'Standard 80% CU';
+                document.getElementById('stipendMeta').textContent =
+                  lang === 'it'
+                    ? 'Modalità Standard (80% CU a consumo) • Valutazione GPU ' + tierTxt + ': ' + rateTxt + '/h (Vast.ai −20%)'
+                    : 'Standard Pay-per-CU (80% CU) • GPU ' + tierTxt + ' estimate: ' + rateTxt + '/hr (Vast.ai −20%)';
+              } else {
+                document.getElementById('stipendStatusPill').textContent = stp.last_status || 'enrolled';
+                document.getElementById('stipendMeta').textContent =
+                  lang === 'it'
+                    ? 'Founding Stipend ATTIVO (' + tierTxt + ') • ' + rateTxt + '/ora verificata (Vast.ai −20%) • Cap ' + capTxt + '/mese'
+                    : 'Founding Stipend ACTIVE (' + tierTxt + ') • ' + rateTxt + '/verified hr (Vast.ai −20%) • Cap ' + capTxt + '/mo';
+              }
             }
 
             var dot = document.getElementById('statusDot');

@@ -325,7 +325,7 @@ product_versions:
     release_date: "2026-12-22"
     kaizen_cards:
       - "KZ-028"
-    notes: "Founding GPU Worker Verified Uptime & Stipend Ledger (`qvac-runtime/uptime-stipend-ledger.mjs`, Anti-Sybil live inference spot-checks every 15 min, `>= 25 tok/s`, default `$0.04/verified hr`, hard monthly cap `$25/worker`, fail-closed `403` Operator API `/operator/stipend*`, NiceHash-style live earnings card on `worker-dashboard.html`, and Founding Worker Stipend Ledger panel on `site/operator/index.html`)."
+    notes: "Founding GPU Worker Verified Uptime & Hybrid Stipend Ledger (`qvac-runtime/uptime-stipend-ledger.mjs`, auto GPU tier pricing at -20% vs Vast.ai median from signed `nvidia-smi` telemetry, strict Double Cap: Host Fleet Monthly Budget €60/mo + Per-Worker Cap €20/mo, Hybrid Whitelist keeping Vast.ai H24 excluded at €0 while enrolling specific community GPUs via `/operator/stipend/enroll`, Anti-Sybil live inference spot-checks every 15 min >= 25 tok/s, Gamer & Operator live UIs)."
 
   v0.9.5-qvac-grid-adapter:
     branch: "main"

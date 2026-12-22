@@ -151,18 +151,31 @@
 
       <section class="card">
         <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
-          <h2 style="margin: 0;">💰 Founding Worker Stipend Ledger (Anti-Sybil)</h2>
+          <h2 style="margin: 0;">💰 Host Stipend Budget &amp; Auto-Valutazione GPU (Vast.ai −20%)</h2>
           <div class="row">
-            <span class="pill pill-ok" id="stipendTotalsBadge">0.00 h • $0.00 maturato • $0.00 da pagare</span>
+            <span class="pill pill-ok" id="stipendTotalsBadge">€0.00 / €60.00 budget • 3 slot da €20</span>
             <button type="button" class="btn btn-ember" id="spotCheckNowBtn">⚡ Verifica Ora (Spot-Check)</button>
           </div>
         </div>
-        <div class="row" style="margin-bottom: 12px;">
-          <label class="sub" for="stipendRateInput">Tariffa ($/ora verificata):</label>
-          <input id="stipendRateInput" type="text" value="0.04" style="flex: 0 1 95px;" />
-          <label class="sub" for="stipendCapInput">Cap mensile ($/worker):</label>
-          <input id="stipendCapInput" type="text" value="25" style="flex: 0 1 95px;" />
-          <button type="button" class="btn" id="saveStipendCfgBtn">💾 Salva Tariffa</button>
+        <div class="row" style="margin-bottom: 10px;">
+          <select id="stipendCurrency" style="flex: 0 1 92px;">
+            <option value="EUR" selected>EUR €</option>
+            <option value="USD">USD $</option>
+          </select>
+          <label class="sub" for="stipendFleetBudgetInput">Budget Host/mese:</label>
+          <input id="stipendFleetBudgetInput" type="text" value="60" style="flex: 0 1 82px;" />
+          <label class="sub" for="stipendCapInput">Cap/Worker:</label>
+          <input id="stipendCapInput" type="text" value="20" style="flex: 0 1 82px;" />
+          <label class="sub" for="stipendDiscountInput">vs Vast (%):</label>
+          <input id="stipendDiscountInput" type="text" value="20" style="flex: 0 1 64px;" />
+          <select id="stipendEnrollMode" style="flex: 1 1 200px;">
+            <option value="whitelist" selected>Whitelist (Solo GPU scelte da te)</option>
+            <option value="auto_community">Auto-Includi Gamer (Esclude Vast.ai)</option>
+          </select>
+          <button type="button" class="btn btn-ok" id="saveStipendCfgBtn">💾 Salva Budget</button>
+        </div>
+        <div class="sub" style="margin-bottom: 8px;">
+          Modalità Ibrida: mantieni il tuo nodo <strong>Vast.ai H24</strong> su <em>Escluso (€0 budget)</em> e attiva <strong>💰 Includi in Budget</strong> solo sulle GPU community a cui vuoi garantire lo stipendio orario automatico (−20% vs Vast.ai).
         </div>
         <div class="banner" id="stipendBanner"></div>
         <div class="list" id="stipendList" style="margin-top: 10px;"></div>
@@ -348,6 +361,38 @@
 
           var actions = document.createElement('div');
           actions.className = 'row';
+          if (entry.live && entry.live.stipend_preview) {
+            var sp = entry.live.stipend_preview;
+            var sym = sp.currency_symbol || '€';
+            var enrBtn = document.createElement('button');
+            enrBtn.type = 'button';
+            enrBtn.className = sp.enrolled ? 'btn' : 'btn btn-ok';
+            enrBtn.textContent = sp.enrolled
+              ? '🏠 Escludi dal Budget'
+              : '💰 Includi in Budget (' + sym + Number(sp.rate_usd_hr || 0).toFixed(3) + '/h)';
+            enrBtn.addEventListener('click', function () {
+              api('POST', '/operator/stipend/enroll', {
+                worker: entry.worker,
+                enrolled: !sp.enrolled,
+                gpu: entry.live.gpu,
+                vram_total_mib: entry.live.vram_total_mib,
+                transport_mode: entry.live.transport_mode,
+                tag: !sp.enrolled ? 'Founding Worker' : 'Self-Hosted / Vast.ai',
+              })
+                .then(function () {
+                  showBanner(
+                    document.getElementById('stipendBanner'),
+                    true,
+                    (!sp.enrolled ? '💰 GPU inclusa nel Budget Stipendio' : '🏠 GPU esclusa dal Budget (Self-Hosted / €0)') + ' ✅'
+                  );
+                  return refreshFleet();
+                })
+                .catch(function (e) {
+                  showBanner(document.getElementById('stipendBanner'), false, e.message);
+                });
+            });
+            actions.appendChild(enrBtn);
+          }
           var isRevoked = Boolean(entry.approved && entry.approved.revoked);
           if (!isRevoked) {
             var revBtn = document.createElement('button');
@@ -368,76 +413,146 @@
         });
       }
 
-      function renderStipend(stipend) {
+      function renderStipend(stipend, livePeers) {
         var badge = document.getElementById('stipendTotalsBadge');
         var box = document.getElementById('stipendList');
-        var rateInp = document.getElementById('stipendRateInput');
+        var curSel = document.getElementById('stipendCurrency');
+        var budgetInp = document.getElementById('stipendFleetBudgetInput');
         var capInp = document.getElementById('stipendCapInput');
+        var discInp = document.getElementById('stipendDiscountInput');
+        var modeSel = document.getElementById('stipendEnrollMode');
         if (!stipend || !box) return;
 
-        var totH = Number(stipend.total_verified_hours || 0).toFixed(2);
+        var sym = stipend.currency_symbol || '€';
         var totA = Number(stipend.total_accrued_usd || 0).toFixed(2);
-        var totU = Number(stipend.total_unpaid_usd || 0).toFixed(2);
-        badge.textContent = totH + ' h • $' + totA + ' maturato • $' + totU + ' da pagare';
+        var totB = Number(stipend.fleet_monthly_budget || 60).toFixed(2);
+        var capW = Number(stipend.per_worker_monthly_cap || 20).toFixed(0);
+        var slots = Number(stipend.founding_slots || 0);
+        var enrCount = Number(stipend.enrolled_count || 0);
+        badge.textContent =
+          sym + totA + ' / ' + sym + totB + ' budget • ' + enrCount + '/' + slots + ' GPU (cap ' + sym + capW + ')';
 
         if (!stipendCfgInitialized) {
           stipendCfgInitialized = true;
-          rateInp.value = String(stipend.rate_usd_hr ?? 0.04);
-          capInp.value = String(stipend.monthly_cap_usd ?? 25);
+          curSel.value = stipend.currency || 'EUR';
+          budgetInp.value = String(stipend.fleet_monthly_budget ?? 60);
+          capInp.value = String(stipend.per_worker_monthly_cap ?? 20);
+          discInp.value = String(stipend.discount_vs_vast_pct ?? 20);
+          modeSel.value = stipend.enroll_mode || 'whitelist';
         }
 
         clearNode(box);
-        var list = Array.isArray(stipend.workers) ? stipend.workers : [];
-        if (!list.length) {
+        // Merge persisted stipend workers with livePeers so Vast.ai & newly joined GPUs are always toggleable in 1 click
+        var byAddr = {};
+        var merged = [];
+        (stipend.workers || []).forEach(function (w) {
+          var k = String(w.worker || '').toLowerCase();
+          byAddr[k] = w;
+          merged.push(w);
+        });
+        (livePeers || []).forEach(function (lp) {
+          var k = String(lp.worker || '').toLowerCase();
+          if (!byAddr[k] && lp.stipend_preview) {
+            byAddr[k] = lp.stipend_preview;
+            merged.push(lp.stipend_preview);
+          }
+        });
+
+        if (!merged.length) {
           var empty = document.createElement('div');
           empty.className = 'sub';
           empty.textContent =
-            'Nessun spot-check ancora registrato. Clicca "⚡ Verifica Ora (Spot-Check)" o attendi il ciclo automatico ogni 15 min.';
+            'Nessun worker rilevato. Appena si collega una GPU, potrai includerla o escluderla dal budget con 1 click.';
           box.appendChild(empty);
           return;
         }
 
-        list.forEach(function (w) {
+        merged.forEach(function (w) {
           var row = document.createElement('div');
           row.className = 'item';
 
           var meta = document.createElement('div');
           meta.className = 'item-meta';
           var title = document.createElement('strong');
-          var icon = w.last_status === 'verified' ? '✅' : w.last_status === 'capped' ? '🏁' : '⚠️';
+          var wSym = w.currency_symbol || sym;
+          var statusIcon = !w.enrolled
+            ? '🏠 ESCLUSO'
+            : w.last_status === 'verified'
+              ? '💰 IN BUDGET'
+              : w.last_status === 'fleet_budget_reached'
+                ? '🛑 BUDGET MESE PIENO'
+                : w.last_status === 'capped'
+                  ? '🏁 CAP WORKER'
+                  : '⏳ IN BUDGET';
           title.textContent =
-            icon +
-            ' ' +
-            (w.gpu || 'NVIDIA GPU') +
+            statusIcon +
             '  •  ' +
+            (w.gpu || 'NVIDIA GPU') +
+            ' [' +
+            (w.tier || 'M8') +
+            ' • ' +
+            wSym +
+            Number(w.rate_usd_hr || 0).toFixed(3) +
+            '/h vs Vast ' +
+            wSym +
+            Number(w.vast_ref_hr || 0).toFixed(3) +
+            '/h]  •  ' +
             Number(w.verified_hours || 0).toFixed(2) +
-            ' h verificate  •  $' +
+            ' h  •  ' +
+            wSym +
             Number(w.unpaid_usd || 0).toFixed(2) +
-            ' da pagare (tot $' +
-            Number(w.accrued_usd || 0).toFixed(2) +
-            ')';
+            ' da pagare';
           var sub = document.createElement('div');
           sub.className = 'mono';
           sub.textContent =
             w.worker +
-            '  •  ' +
+            '  •  cap ' +
+            wSym +
+            Number(w.monthly_cap_usd || 20).toFixed(0) +
+            '/mese  •  ' +
             (w.passed_checks || 0) +
             ' pass / ' +
             (w.failed_checks || 0) +
-            ' fail  •  ' +
-            (w.last_tok_per_sec || 0) +
-            ' tok/s' +
-            (w.last_reason ? ' (' + w.last_reason + ')' : '');
+            ' fail' +
+            (w.tag ? '  •  [' + w.tag + ']' : '') +
+            (w.last_reason ? '  •  ' + w.last_reason : '');
           meta.appendChild(title);
           meta.appendChild(sub);
 
           var actions = document.createElement('div');
           actions.className = 'row';
+
+          var toggleEnr = document.createElement('button');
+          toggleEnr.type = 'button';
+          toggleEnr.className = w.enrolled ? 'btn' : 'btn btn-ok';
+          toggleEnr.textContent = w.enrolled ? '🏠 Escludi (Vast.ai/Mio)' : '💰 Includi in Budget';
+          toggleEnr.addEventListener('click', function () {
+            api('POST', '/operator/stipend/enroll', {
+              worker: w.worker,
+              enrolled: !w.enrolled,
+              gpu: w.gpu,
+              vram_total_mib: w.vram_total_mib,
+              tag: !w.enrolled ? 'Founding Worker' : 'Self-Hosted / Vast.ai',
+            })
+              .then(function () {
+                showBanner(
+                  document.getElementById('stipendBanner'),
+                  true,
+                  (!w.enrolled ? '💰 Worker inserito nel Budget Stipendio' : '🏠 Worker escluso dal Budget (€0)') + ' ✅'
+                );
+                return refreshFleet();
+              })
+              .catch(function (e) {
+                showBanner(document.getElementById('stipendBanner'), false, e.message);
+              });
+          });
+          actions.appendChild(toggleEnr);
+
           if (Number(w.unpaid_usd || 0) > 0) {
             var payBtn = document.createElement('button');
             payBtn.type = 'button';
             payBtn.className = 'btn btn-ok';
-            payBtn.textContent = '✅ Segna Pagato ($' + Number(w.unpaid_usd).toFixed(2) + ')';
+            payBtn.textContent = '✅ Segna Pagato (' + wSym + Number(w.unpaid_usd).toFixed(2) + ')';
             payBtn.addEventListener('click', function () {
               var ref = window.prompt('Riferimento pagamento (es. Arbitrum TX hash o Steam Card #):', 'usdt-arbitrum-weekly');
               if (ref === null) return;
@@ -454,11 +569,6 @@
                 });
             });
             actions.appendChild(payBtn);
-          } else {
-            var paidPill = document.createElement('span');
-            paidPill.className = 'pill pill-ok';
-            paidPill.textContent = 'Saldato ($' + Number(w.paid_usd || 0).toFixed(2) + ')';
-            actions.appendChild(paidPill);
           }
 
           row.appendChild(meta);
@@ -475,7 +585,7 @@
         document.getElementById('autoApproveToggle').checked = Boolean(data.auto_approve);
         renderPending(data.pending || []);
         renderFleet(data.live_peers || [], data.workers || []);
-        if (data.stipend) renderStipend(data.stipend);
+        if (data.stipend) renderStipend(data.stipend, data.live_peers || []);
       }
 
       function unlock() {
@@ -518,13 +628,28 @@
           .catch(function (err) { showBanner(authBanner, false, err.message); });
       });
       document.getElementById('saveStipendCfgBtn').addEventListener('click', function () {
-        var rate = Number(document.getElementById('stipendRateInput').value);
+        var cur = document.getElementById('stipendCurrency').value;
+        var budget = Number(document.getElementById('stipendFleetBudgetInput').value);
         var cap = Number(document.getElementById('stipendCapInput').value);
+        var disc = Number(document.getElementById('stipendDiscountInput').value);
+        var mode = document.getElementById('stipendEnrollMode').value;
         var stBan = document.getElementById('stipendBanner');
-        api('POST', '/operator/settings', { rate_usd_hr: rate, monthly_cap_usd: cap })
+        var sym = cur === 'USD' ? '$' : '€';
+        api('POST', '/operator/settings', {
+          currency: cur,
+          fleet_monthly_budget: budget,
+          per_worker_monthly_cap: cap,
+          discount_vs_vast_pct: disc,
+          use_auto_gpu_pricing: true,
+          enroll_mode: mode,
+        })
           .then(function () {
             stipendCfgInitialized = false;
-            showBanner(stBan, true, 'Tariffa aggiornata: $' + rate.toFixed(2) + '/h • Cap $' + cap.toFixed(0) + '/mese ✅');
+            showBanner(
+              stBan,
+              true,
+              'Budget Host salvato: ' + sym + budget.toFixed(0) + '/mese • Cap ' + sym + cap.toFixed(0) + '/worker • Vast −' + disc + '% ✅'
+            );
             return refreshFleet();
           })
           .catch(function (err) { showBanner(stBan, false, err.message); });

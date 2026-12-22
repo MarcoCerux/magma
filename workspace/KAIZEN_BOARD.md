@@ -73,7 +73,7 @@
 | **KZ-024** | RM-06 | `v0.9.1-audit-pack-sync` → **`v0.9.2-cloud-pilot`** (`main`) | `v0.9.2-cloud-pilot` | `2026-12-17 14:36` | `2026-12-17 14:52` | `~16 min` | ✅ PASS *(15/15 Node, 16/16 403, 176/176 site)* |
 | **KZ-025** | RM-06 | `v0.9.2-cloud-pilot` → **`v0.9.3-gamer-join`** (`main`) | `v0.9.3-gamer-join` | `2026-12-18 18:11` | `2026-12-18 18:22` | `~11 min` | ✅ PASS *(7/7 Reverse-WS E2E, 6/6 Cloud, 190/190 site)* |
 | **KZ-027** | RM-06 / RM-07 | `v0.9.3-gamer-join` → **`v0.9.5-qvac-grid-adapter`** (`main`) | `v0.9.5-qvac-grid-adapter` | `2026-12-22 13:02` | `2026-12-22 13:09` | `~7 min` | ✅ PASS *(47/47 Rust, 20/20 Forge, 5/5 Grid E2E, 8/8 WS E2E)* |
-| **KZ-028** | RM-06 | `v0.9.5-qvac-grid-adapter` → **`v0.9.6-verified-stipend`** (`main`) | `v0.9.6-verified-stipend` | `2026-12-22 18:18` | `2026-12-22 18:28` | `~10 min` | ✅ PASS *(47/47 Rust, 20/20 Forge, 7/7 Stipend E2E, 21/21 Node)* |
+| **KZ-028** | RM-06 | `v0.9.5-qvac-grid-adapter` → **`v0.9.6-verified-stipend`** (`main`) | `v0.9.6-verified-stipend` | `2026-12-22 18:18` | `2026-12-22 18:36` | `~14 min` | ✅ PASS *(47/47 Rust, 20/20 Forge, 10/10 Stipend E2E, 21/21 Node)* |
 
 *Totale Cicli `RM-01`..`RM-08` (**28 Kaizen Card chiuse**): **~316 min** di esecuzione attiva complessiva su **23 rilasci certificati** (`v0.1.0-mvp` → ... → `v0.9.5-qvac-grid-adapter` → `v0.9.6-verified-stipend`).*
 
@@ -447,4 +447,4 @@
   - [x] Scheduler spot-check automatico ogni 15 min sul Trust Node + API fail-closed `403` (`/operator/stipend`, `/operator/stipend/check-now`, `/operator/stipend/mark-paid`, rate/cap in `/operator/settings`) e payload `stipend` su `auth_ok`/`heartbeat_ack`/`/p2p/heartbeat`
   - [x] Card live *"Ore Verificate & Premio Founding Worker"* sulla Local Gamer Dashboard (`worker-dashboard.html`, EN/IT, `0` `innerHTML`/`0` CDN) e pannello *"💰 Founding Worker Stipend Ledger"* su `site/operator/index.html` con bottone `⚡ Verifica Ora (Spot-Check)` e `✅ Segna Pagato`
   - [x] Suite E2E `qvac-runtime/test-uptime-stipend.mjs` (`7/7 PASS`) integrata in `scripts/qa-regression.ps1` + **QA Gate: 4/4 PASS** (`0 P0, 0 P1, 0 P2`)
-- **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.9.6-verified-stipend` — `47/47` Rust `0` warning, `20/20` Foundry `23,893 B` EIP-170 `0` diff Solidity, `21/21` Node syntax + `7/7` Stipend E2E + `8/8` Reverse-WS + `6/6` Cloud Pilot + `5/5` QVAC Grid, `258/258` Console i18n, `0` XSS/`0` CDN/`0` secret).
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.9.6-verified-stipend` — `47/47` Rust `0` warning, `20/20` Foundry `23,893 B` EIP-170 `0` diff Solidity, `21/21` Node syntax + `10/10` Stipend Hybrid/GPU-Tier/Double-Cap E2E + `8/8` Reverse-WS + `6/6` Cloud Pilot + `5/5` QVAC Grid, `258/258` Console i18n, `0` XSS/`0` CDN/`0` secret).
