@@ -17,6 +17,7 @@ node_modules/
 .env
 .env.*
 .magma-worker-registry.json
+.magma-uptime-ledger.json
 !.env.example
 !.env.*.example
 

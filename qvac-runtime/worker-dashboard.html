@@ -205,6 +205,34 @@
       <div class="banner" id="stateBanner"></div>
     </section>
 
+    <section class="card" id="stipendCard">
+      <div class="hero-row" style="margin-bottom: 10px;">
+        <div>
+          <h2 style="margin: 0; font-size: 1rem;" data-i18n="stipend_title">Founding Worker Verified Uptime &amp; Stipend</h2>
+          <div class="sub" id="stipendMeta">Auto spot-check every 15 min • $0.04/verified hr • Cap $25/mo</div>
+        </div>
+        <span class="pill" id="stipendStatusPill">pending</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-lbl" data-i18n="st_vhours">Verified Hours</div>
+          <div class="stat-val" id="statVHours">0.00 h</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl" data-i18n="st_accrued">Accrued Reward</div>
+          <div class="stat-val" style="color: #5eead4;" id="statAccrued">$0.00</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl" data-i18n="st_unpaid">Unpaid Balance</div>
+          <div class="stat-val" style="color: #fde68a;" id="statUnpaid">$0.00</div>
+        </div>
+        <div class="stat">
+          <div class="stat-lbl" data-i18n="st_checks">Spot-Checks</div>
+          <div class="stat-val" id="statChecks">0 pass / 0 fail</div>
+        </div>
+      </div>
+    </section>
+
     <section class="card">
       <h2 style="margin: 0 0 14px; font-size: 1rem;" data-i18n="cfg_title">Network Connection &amp; Gamer-Safe Guardrails</h2>
       <div class="form-grid">
@@ -268,6 +296,11 @@
           st_vram: 'Free VRAM',
           st_speed: 'Last Speed',
           st_jobs: 'Jobs Served',
+          stipend_title: 'Founding Worker Verified Uptime & Stipend',
+          st_vhours: 'Verified Hours',
+          st_accrued: 'Accrued Reward',
+          st_unpaid: 'Unpaid Balance',
+          st_checks: 'Spot-Checks',
           cfg_title: 'Network Connection & Gamer-Safe Guardrails',
           lbl_node: 'Trust Network URL',
           lbl_invite: 'One-Time Invite Code (or Join Token)',
@@ -289,6 +322,11 @@
           st_vram: 'VRAM Libera',
           st_speed: 'Velocità',
           st_jobs: 'Job Serviti',
+          stipend_title: 'Ore Verificate & Premio Founding Worker',
+          st_vhours: 'Ore Verificate',
+          st_accrued: 'Premio Maturato',
+          st_unpaid: 'Saldo Da Pagare',
+          st_checks: 'Spot-Check',
           cfg_title: 'Connessione Network & Protezioni Gamer-Safe',
           lbl_node: 'URL Trust Network',
           lbl_invite: 'Invite Code Monouso (o Join Token)',
@@ -346,6 +384,21 @@
             document.getElementById('statSpeed').textContent = (s.tok_per_sec || 0) + ' tok/s';
             document.getElementById('statJobs').textContent = String(s.jobs_served || 0);
             document.getElementById('transportPill').textContent = s.transport_mode || 'reverse-ws';
+
+            if (s.stipend) {
+              var stp = s.stipend;
+              document.getElementById('statVHours').textContent = Number(stp.verified_hours || 0).toFixed(2) + ' h';
+              document.getElementById('statAccrued').textContent = '$' + Number(stp.accrued_usd || 0).toFixed(2);
+              document.getElementById('statUnpaid').textContent = '$' + Number(stp.unpaid_usd || 0).toFixed(2);
+              document.getElementById('statChecks').textContent = (stp.passed_checks || 0) + ' pass / ' + (stp.failed_checks || 0) + ' fail';
+              document.getElementById('stipendStatusPill').textContent = stp.last_status || 'pending';
+              var rateTxt = '$' + Number(stp.rate_usd_hr || 0.04).toFixed(2);
+              var capTxt = '$' + Number(stp.monthly_cap_usd || 25).toFixed(0);
+              document.getElementById('stipendMeta').textContent =
+                lang === 'it'
+                  ? 'Spot-check ogni 15 min • ' + rateTxt + '/ora verificata • Cap ' + capTxt + '/mese (USDt Arbitrum o Steam Card)'
+                  : 'Spot-check every 15 min • ' + rateTxt + '/verified hr • Cap ' + capTxt + '/mo (Arbitrum USDt or Steam Card)';
+            }
 
             var dot = document.getElementById('statusDot');
             var sub = document.getElementById('statusSubtitle');

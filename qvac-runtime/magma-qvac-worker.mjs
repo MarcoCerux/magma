@@ -354,6 +354,7 @@ async function startWorkerDaemon() {
   let lastError = '';
   let pairingCode = '';
   let pairingExpiresAtSecs = 0;
+  let stipendSummary = null;
 
   let reverseWs = null;
   let reverseAuthed = false;
@@ -723,6 +724,9 @@ async function startWorkerDaemon() {
         lastError = '';
         pairingCode = '';
         pairingExpiresAtSecs = 0;
+        if (msg.stipend && typeof msg.stipend === 'object') {
+          stipendSummary = msg.stipend;
+        }
         if (msg.invite_redeemed && inviteCode) {
           inviteCode = '';
           console.log('[MAGMA-WORKER] One-time invite code redeemed and bound to local EIP-191 identity!');
@@ -747,6 +751,13 @@ async function startWorkerDaemon() {
         pairingCode = String(msg.pairing_code || '');
         pairingExpiresAtSecs = Number(msg.expires_at_secs || 0);
         console.log(`[MAGMA-WORKER] Pairing request active: ${pairingCode} (waiting for 1-click Operator approval, valid 1h).`);
+        return;
+      }
+
+      if (msg.type === 'heartbeat_ack') {
+        if (msg.stipend && typeof msg.stipend === 'object') {
+          stipendSummary = msg.stipend;
+        }
         return;
       }
 
@@ -842,6 +853,12 @@ async function startWorkerDaemon() {
       if (resp.ok) {
         connectionState = 'connected';
         lastError = '';
+        try {
+          const hbResp = await resp.json();
+          if (hbResp && hbResp.stipend && typeof hbResp.stipend === 'object') {
+            stipendSummary = hbResp.stipend;
+          }
+        } catch {}
       } else {
         const bodyTxt = await resp.text().catch(() => '');
         lastError = sanitizeErr(bodyTxt.slice(0, 200));
@@ -905,6 +922,7 @@ async function startWorkerDaemon() {
             utilization_pct: tel.utilization_pct,
             max_temp_c: maxTempC,
             eligible_models: tel.eligible_models,
+            stipend: stipendSummary,
           });
         }
 

@@ -72,6 +72,7 @@ import {
   ReverseWorkerHub,
   WorkerInviteRegistry,
 } from './reverse-ws.mjs';
+import { UptimeStipendLedger } from './uptime-stipend-ledger.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -376,9 +377,22 @@ const workerInviteRegistry = new WorkerInviteRegistry({
   autoApprove: String(process.env.MAGMA_AUTO_APPROVE_WORKERS || '').toLowerCase() === 'true',
   pendingTtlSecs: Number(process.env.MAGMA_PENDING_PAIRING_TTL_SECS || 3600),
 });
+const UPTIME_LEDGER_PATH = String(
+  process.env.MAGMA_UPTIME_LEDGER_PATH || path.join(ROOT, '.magma-uptime-ledger.json')
+).trim();
+const UPTIME_STIPEND_ENABLED = String(process.env.MAGMA_UPTIME_STIPEND_ENABLED || 'true').toLowerCase() !== 'false';
+const uptimeStipendLedger = new UptimeStipendLedger({
+  persistPath: UPTIME_LEDGER_PATH,
+  rateUsdPerHour: Number(process.env.MAGMA_UPTIME_RATE_USD_HR ?? 0.04),
+  monthlyCapUsd: Number(process.env.MAGMA_UPTIME_MONTHLY_CAP_USD ?? 25),
+  intervalSecs: Number(process.env.MAGMA_UPTIME_INTERVAL_SECS ?? 900),
+  minTokPerSec: Number(process.env.MAGMA_UPTIME_MIN_TOK_PER_SEC ?? 25),
+  maxLatencyMs: Number(process.env.MAGMA_UPTIME_MAX_LATENCY_MS ?? 15000),
+});
 const reverseWorkerHub = new ReverseWorkerHub({
   p2pPool,
   inviteRegistry: workerInviteRegistry,
+  stipendLedger: uptimeStipendLedger,
   sharedJoinToken: WORKER_JOIN_TOKEN,
 });
 const FREE_ROUTING_SECRET = process.env.MAGMA_FREE_ROUTING_SECRET || crypto.randomBytes(32).toString('hex');
@@ -998,6 +1012,101 @@ async function dispatchRemoteInferStream({
     gpu,
     tempC,
   };
+}
+
+let stipendSpotCheckInFlight = false;
+
+async function runVerifiedUptimeSpotChecks({ creditMinutes } = {}) {
+  if (stipendSpotCheckInFlight) {
+    return { skipped: true, reason: 'spot-check already in progress', results: [] };
+  }
+  stipendSpotCheckInFlight = true;
+  const results = [];
+  try {
+    const maxTempC = Number(clientConfig.customOverrides?.console_max_temp_c || 78);
+    const healthyRemotePeers = p2pPool
+      .listPeers({ maxTempC })
+      .filter((p) => p.healthy && isRemoteWorkerPeer(p) && Number(p.active_jobs || 0) === 0);
+
+    for (const peer of healthyRemotePeers) {
+      const eligible = Array.isArray(peer.eligible_models) ? peer.eligible_models : [];
+      let targetModel = '';
+      if (peer.active_model && eligible.includes(peer.active_model)) {
+        targetModel = peer.active_model;
+      } else if (eligible.includes('GEMMA4_4B_MULTIMODAL_Q4_K_M')) {
+        targetModel = 'GEMMA4_4B_MULTIMODAL_Q4_K_M';
+      } else if (eligible.includes('QWEN3_600M_INST_Q4')) {
+        targetModel = 'QWEN3_600M_INST_Q4';
+      } else if (eligible.length > 0) {
+        targetModel = eligible[0];
+      }
+      if (!targetModel) continue;
+
+      const t0 = Date.now();
+      p2pPool.incrementWorkerLoad(peer.worker, 1);
+      try {
+        const stats = await dispatchRemoteInferStream({
+          peer,
+          modelId: targetModel,
+          system: 'Be concise. Output only the requested sequence.',
+          prompt: 'Count from 1 to 10 separated by commas.',
+          maxTokens: 32,
+        });
+        const elapsedMs = Math.max(1, Date.now() - t0);
+        const measuredTps =
+          Number(stats.tokPerSec || 0) > 0
+            ? Number(stats.tokPerSec)
+            : Number(((Math.max(1, stats.completionTokens || 1) * 1000) / elapsedMs).toFixed(1));
+        const hasOutput = String(stats.content || '').trim().length > 0;
+        const rec = uptimeStipendLedger.recordCheckResult({
+          worker: peer.worker,
+          gpu: stats.gpu || peer.gpu,
+          passed: hasOutput,
+          tokPerSec: measuredTps,
+          elapsedMs,
+          reason: hasOutput ? '' : 'empty completion output',
+          ...(Number.isFinite(Number(creditMinutes)) ? { creditMinutes: Number(creditMinutes) } : {}),
+        });
+        results.push({
+          worker: peer.worker,
+          gpu: stats.gpu || peer.gpu,
+          model: targetModel,
+          elapsed_ms: elapsedMs,
+          tok_per_sec: measuredTps,
+          verified: rec.verified,
+          credited_usd: rec.credited_usd,
+          summary: rec.summary,
+        });
+      } catch (err) {
+        const elapsedMs = Math.max(1, Date.now() - t0);
+        const rec = uptimeStipendLedger.recordCheckResult({
+          worker: peer.worker,
+          gpu: peer.gpu,
+          passed: false,
+          tokPerSec: 0,
+          elapsedMs,
+          reason: sanitizeSecretText(err?.message || 'spot-check error').slice(0, 140),
+          ...(Number.isFinite(Number(creditMinutes)) ? { creditMinutes: Number(creditMinutes) } : {}),
+        });
+        results.push({
+          worker: peer.worker,
+          gpu: peer.gpu,
+          model: targetModel,
+          elapsed_ms: elapsedMs,
+          tok_per_sec: 0,
+          verified: false,
+          credited_usd: 0,
+          error: sanitizeSecretText(err?.message || 'spot-check error'),
+          summary: rec.summary,
+        });
+      } finally {
+        p2pPool.incrementWorkerLoad(peer.worker, -1);
+      }
+    }
+    return { skipped: false, checked: results.length, results };
+  } finally {
+    stipendSpotCheckInFlight = false;
+  }
 }
 
 function decodeWorkloadMask(mask) {
@@ -2501,7 +2610,8 @@ const server = http.createServer(async (req, res) => {
       }
       const signature = body.signature || '';
       const result = p2pPool.registerHeartbeat(hbPayload, signature, { requireSignature: true });
-      return sendJson(res, result.status || (result.ok ? 200 : 400), result);
+      const stipend = workerAddr ? uptimeStipendLedger.getWorkerSummary(workerAddr) : null;
+      return sendJson(res, result.status || (result.ok ? 200 : 400), { ...result, stipend });
     }
 
     if (req.method === 'GET' && pathname === '/operator/invites') {
@@ -2529,6 +2639,7 @@ const server = http.createServer(async (req, res) => {
         live_peers: livePeers,
         invites: summary.invites,
         workers: summary.workers,
+        stipend: uptimeStipendLedger.getFleetSummary(),
       });
     }
 
@@ -2546,9 +2657,54 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.auto_approve === 'boolean') {
         workerInviteRegistry.autoApprove = body.auto_approve;
       }
+      let stipendCfg = null;
+      if (body.rate_usd_hr !== undefined || body.monthly_cap_usd !== undefined) {
+        stipendCfg = uptimeStipendLedger.updateConfig({
+          rateUsdPerHour: body.rate_usd_hr,
+          monthlyCapUsd: body.monthly_cap_usd,
+        });
+      }
       return sendJson(res, 200, {
         ok: true,
         auto_approve: workerInviteRegistry.autoApprove,
+        ...(stipendCfg ? { stipend_config: stipendCfg } : {}),
+        stipend: uptimeStipendLedger.getFleetSummary(),
+      });
+    }
+
+    if (req.method === 'GET' && pathname === '/operator/stipend') {
+      return sendJson(res, 200, {
+        ok: true,
+        enabled: UPTIME_STIPEND_ENABLED,
+        ...uptimeStipendLedger.getFleetSummary(),
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/stipend/check-now') {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const run = await runVerifiedUptimeSpotChecks({
+        creditMinutes: body.credit_minutes,
+      });
+      return sendJson(res, 200, {
+        ok: true,
+        ...run,
+        stipend: uptimeStipendLedger.getFleetSummary(),
+      });
+    }
+
+    if (req.method === 'POST' && pathname === '/operator/stipend/mark-paid') {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const settled = uptimeStipendLedger.markPaid({
+        worker: body.worker || '',
+        amountUsd: body.amount_usd,
+        txRef: body.tx_ref || 'usdt-arbitrum-payout',
+      });
+      if (!settled.ok) {
+        return sendJson(res, settled.status || 400, settled);
+      }
+      return sendJson(res, 200, {
+        ...settled,
+        stipend: uptimeStipendLedger.getFleetSummary(),
       });
     }
 
@@ -3254,7 +3410,18 @@ server.on('upgrade', (req, socket, head) => {
   socket.destroy();
 });
 
+let uptimeStipendTimer = null;
+if (UPTIME_STIPEND_ENABLED) {
+  uptimeStipendTimer = setInterval(() => {
+    runVerifiedUptimeSpotChecks().catch((err) => {
+      console.error('[MAGMA-STIPEND] Scheduled spot-check error:', sanitizeSecretText(err?.message || err));
+    });
+  }, uptimeStipendLedger.intervalSecs * 1000);
+  if (typeof uptimeStipendTimer.unref === 'function') uptimeStipendTimer.unref();
+}
+
 async function shutdown() {
+  if (uptimeStipendTimer) clearInterval(uptimeStipendTimer);
   reverseWorkerHub.close();
   server.close();
   if (modelId && qvacSdk) { try { await qvacSdk.unloadModel({ modelId, clearStorage: false }); } catch {} }

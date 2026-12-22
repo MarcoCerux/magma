@@ -319,6 +319,14 @@ product_versions:
     eip170_runtime_bytes: 23893
     audit_pack: "docs/AUDIT-PACK-v0.9.0.md"
 
+  v0.9.6-verified-stipend:
+    branch: "main"
+    status: "active-verified-uptime-stipend"
+    release_date: "2026-12-22"
+    kaizen_cards:
+      - "KZ-028"
+    notes: "Founding GPU Worker Verified Uptime & Stipend Ledger (`qvac-runtime/uptime-stipend-ledger.mjs`, Anti-Sybil live inference spot-checks every 15 min, `>= 25 tok/s`, default `$0.04/verified hr`, hard monthly cap `$25/worker`, fail-closed `403` Operator API `/operator/stipend*`, NiceHash-style live earnings card on `worker-dashboard.html`, and Founding Worker Stipend Ledger panel on `site/operator/index.html`)."
+
   v0.9.5-qvac-grid-adapter:
     branch: "main"
     status: "active-dual-engine-qvac-grid"
@@ -428,7 +436,7 @@ distribution_artifacts:
       - "deploy/cloud-pilot/Dockerfile.vast-worker"
       - "deploy/cloud-pilot/start-vast-worker.sh"
       - "docs/CLOUD-PILOT-SETUP-GUIDE.md"
-    status: "active-v0.9.5-qvac-grid-adapter"
+    status: "active-v0.9.6-verified-stipend"
 
 feature_flag_registry:
   ff_pro_rata_cu_settlement:
@@ -723,11 +731,24 @@ feature_flag_registry:
       - "crates/magma-qvac/src/lib.rs"
       - "site/index.html"
 
+  ff_verified_uptime_stipend:
+    status: "active"
+    default_enabled: true
+    introduced_in: "v0.9.6-verified-stipend"
+    layer: "trust-node + reverse-ws + worker-dashboard + operator-console"
+    description: "Traccia le ore verificate e lo stipendio orario garantito dei Founding GPU Worker tramite spot-check di inferenza automatici anti-Sybil (ogni 15 min, >= 25 tok/s, cap mensile $25/worker, API /operator/stipend* fail-closed 403)."
+    code_refs:
+      - "qvac-runtime/uptime-stipend-ledger.mjs"
+      - "qvac-runtime/magma-console-server.mjs"
+      - "qvac-runtime/reverse-ws.mjs"
+      - "qvac-runtime/worker-dashboard.html"
+      - "site/operator/index.html"
+
 clients:
   internal-staging:
     client_name: "Magma Internal Staging (Local Workstation)"
     environment: "local-dev-staging"
-    deployed_version: "v0.9.5-qvac-grid-adapter"
+    deployed_version: "v0.9.6-verified-stipend"
     branch: "main"
     sla_tier: "internal"
     trust_network:
@@ -787,7 +808,7 @@ clients:
   sepolia-alpha:
     client_name: "Magma Sepolia Alpha (Public Testnet)"
     environment: "public-testnet-sepolia"
-    deployed_version: "v0.9.5-qvac-grid-adapter"
+    deployed_version: "v0.9.6-verified-stipend"
     branch: "main"
     sla_tier: "testnet-alpha"
     trust_network:
@@ -846,7 +867,7 @@ clients:
   arbitrum-sepolia-gasless:
     client_name: "Magma Arbitrum Sepolia Gasless (L2 Zero-ETH Preview)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.9.5-qvac-grid-adapter"
+    deployed_version: "v0.9.6-verified-stipend"
     branch: "main"
     sla_tier: "testnet-l2-gasless"
     trust_network:
@@ -913,7 +934,7 @@ clients:
   arbitrum-sepolia-eoa:
     client_name: "Magma Arbitrum Sepolia EOA (L2 Explicit Tether WDK EOA)"
     environment: "public-l2-testnet-arbitrum-sepolia"
-    deployed_version: "v0.9.5-qvac-grid-adapter"
+    deployed_version: "v0.9.6-verified-stipend"
     branch: "main"
     sla_tier: "testnet-l2-eoa"
     trust_network:

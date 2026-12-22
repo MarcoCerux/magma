@@ -151,6 +151,25 @@
 
       <section class="card">
         <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <h2 style="margin: 0;">💰 Founding Worker Stipend Ledger (Anti-Sybil)</h2>
+          <div class="row">
+            <span class="pill pill-ok" id="stipendTotalsBadge">0.00 h • $0.00 maturato • $0.00 da pagare</span>
+            <button type="button" class="btn btn-ember" id="spotCheckNowBtn">⚡ Verifica Ora (Spot-Check)</button>
+          </div>
+        </div>
+        <div class="row" style="margin-bottom: 12px;">
+          <label class="sub" for="stipendRateInput">Tariffa ($/ora verificata):</label>
+          <input id="stipendRateInput" type="text" value="0.04" style="flex: 0 1 95px;" />
+          <label class="sub" for="stipendCapInput">Cap mensile ($/worker):</label>
+          <input id="stipendCapInput" type="text" value="25" style="flex: 0 1 95px;" />
+          <button type="button" class="btn" id="saveStipendCfgBtn">💾 Salva Tariffa</button>
+        </div>
+        <div class="banner" id="stipendBanner"></div>
+        <div class="list" id="stipendList" style="margin-top: 10px;"></div>
+      </section>
+
+      <section class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
           <h2 style="margin: 0;">⚙️ Modalità Pairing &amp; VIP Invite Monouso</h2>
           <label class="pill" style="cursor: pointer;">
             <input type="checkbox" id="autoApproveToggle" />
@@ -180,6 +199,7 @@
   <script>
     (function () {
       var pollTimer = null;
+      var stipendCfgInitialized = false;
       var nodeInput = document.getElementById('nodeUrl');
       var tokInput = document.getElementById('adminTok');
       var authBanner = document.getElementById('authBanner');
@@ -348,6 +368,105 @@
         });
       }
 
+      function renderStipend(stipend) {
+        var badge = document.getElementById('stipendTotalsBadge');
+        var box = document.getElementById('stipendList');
+        var rateInp = document.getElementById('stipendRateInput');
+        var capInp = document.getElementById('stipendCapInput');
+        if (!stipend || !box) return;
+
+        var totH = Number(stipend.total_verified_hours || 0).toFixed(2);
+        var totA = Number(stipend.total_accrued_usd || 0).toFixed(2);
+        var totU = Number(stipend.total_unpaid_usd || 0).toFixed(2);
+        badge.textContent = totH + ' h • $' + totA + ' maturato • $' + totU + ' da pagare';
+
+        if (!stipendCfgInitialized) {
+          stipendCfgInitialized = true;
+          rateInp.value = String(stipend.rate_usd_hr ?? 0.04);
+          capInp.value = String(stipend.monthly_cap_usd ?? 25);
+        }
+
+        clearNode(box);
+        var list = Array.isArray(stipend.workers) ? stipend.workers : [];
+        if (!list.length) {
+          var empty = document.createElement('div');
+          empty.className = 'sub';
+          empty.textContent =
+            'Nessun spot-check ancora registrato. Clicca "⚡ Verifica Ora (Spot-Check)" o attendi il ciclo automatico ogni 15 min.';
+          box.appendChild(empty);
+          return;
+        }
+
+        list.forEach(function (w) {
+          var row = document.createElement('div');
+          row.className = 'item';
+
+          var meta = document.createElement('div');
+          meta.className = 'item-meta';
+          var title = document.createElement('strong');
+          var icon = w.last_status === 'verified' ? '✅' : w.last_status === 'capped' ? '🏁' : '⚠️';
+          title.textContent =
+            icon +
+            ' ' +
+            (w.gpu || 'NVIDIA GPU') +
+            '  •  ' +
+            Number(w.verified_hours || 0).toFixed(2) +
+            ' h verificate  •  $' +
+            Number(w.unpaid_usd || 0).toFixed(2) +
+            ' da pagare (tot $' +
+            Number(w.accrued_usd || 0).toFixed(2) +
+            ')';
+          var sub = document.createElement('div');
+          sub.className = 'mono';
+          sub.textContent =
+            w.worker +
+            '  •  ' +
+            (w.passed_checks || 0) +
+            ' pass / ' +
+            (w.failed_checks || 0) +
+            ' fail  •  ' +
+            (w.last_tok_per_sec || 0) +
+            ' tok/s' +
+            (w.last_reason ? ' (' + w.last_reason + ')' : '');
+          meta.appendChild(title);
+          meta.appendChild(sub);
+
+          var actions = document.createElement('div');
+          actions.className = 'row';
+          if (Number(w.unpaid_usd || 0) > 0) {
+            var payBtn = document.createElement('button');
+            payBtn.type = 'button';
+            payBtn.className = 'btn btn-ok';
+            payBtn.textContent = '✅ Segna Pagato ($' + Number(w.unpaid_usd).toFixed(2) + ')';
+            payBtn.addEventListener('click', function () {
+              var ref = window.prompt('Riferimento pagamento (es. Arbitrum TX hash o Steam Card #):', 'usdt-arbitrum-weekly');
+              if (ref === null) return;
+              api('POST', '/operator/stipend/mark-paid', {
+                worker: w.worker,
+                tx_ref: ref.trim() || 'manual-payout',
+              })
+                .then(function () {
+                  showBanner(document.getElementById('stipendBanner'), true, 'Pagamento registrato per ' + w.worker + ' ✅');
+                  return refreshFleet();
+                })
+                .catch(function (e) {
+                  showBanner(document.getElementById('stipendBanner'), false, e.message);
+                });
+            });
+            actions.appendChild(payBtn);
+          } else {
+            var paidPill = document.createElement('span');
+            paidPill.className = 'pill pill-ok';
+            paidPill.textContent = 'Saldato ($' + Number(w.paid_usd || 0).toFixed(2) + ')';
+            actions.appendChild(paidPill);
+          }
+
+          row.appendChild(meta);
+          row.appendChild(actions);
+          box.appendChild(row);
+        });
+      }
+
       async function refreshFleet() {
         var data = await api('GET', '/operator/invites');
         fleetArea.classList.remove('hidden');
@@ -356,6 +475,7 @@
         document.getElementById('autoApproveToggle').checked = Boolean(data.auto_approve);
         renderPending(data.pending || []);
         renderFleet(data.live_peers || [], data.workers || []);
+        if (data.stipend) renderStipend(data.stipend);
       }
 
       function unlock() {
@@ -396,6 +516,37 @@
         api('POST', '/operator/settings', { auto_approve: Boolean(e.target.checked) })
           .then(function () { refreshFleet(); })
           .catch(function (err) { showBanner(authBanner, false, err.message); });
+      });
+      document.getElementById('saveStipendCfgBtn').addEventListener('click', function () {
+        var rate = Number(document.getElementById('stipendRateInput').value);
+        var cap = Number(document.getElementById('stipendCapInput').value);
+        var stBan = document.getElementById('stipendBanner');
+        api('POST', '/operator/settings', { rate_usd_hr: rate, monthly_cap_usd: cap })
+          .then(function () {
+            stipendCfgInitialized = false;
+            showBanner(stBan, true, 'Tariffa aggiornata: $' + rate.toFixed(2) + '/h • Cap $' + cap.toFixed(0) + '/mese ✅');
+            return refreshFleet();
+          })
+          .catch(function (err) { showBanner(stBan, false, err.message); });
+      });
+      document.getElementById('spotCheckNowBtn').addEventListener('click', function () {
+        var btn = document.getElementById('spotCheckNowBtn');
+        var stBan = document.getElementById('stipendBanner');
+        btn.disabled = true;
+        btn.textContent = '⏳ Verifica GPU in corso...';
+        api('POST', '/operator/stipend/check-now', {})
+          .then(function (res) {
+            var checked = Number(res.checked || 0);
+            var passed = (res.results || []).filter(function (r) { return r.verified; }).length;
+            showBanner(stBan, true, 'Spot-Check completato: ' + passed + '/' + checked + ' GPU verificate ✅');
+            if (res.stipend) renderStipend(res.stipend);
+            return refreshFleet();
+          })
+          .catch(function (err) { showBanner(stBan, false, 'Errore Spot-Check: ' + err.message); })
+          .finally(function () {
+            btn.disabled = false;
+            btn.textContent = '⚡ Verifica Ora (Spot-Check)';
+          });
       });
       document.getElementById('genInviteBtn').addEventListener('click', function () {
         var label = document.getElementById('invLabel').value.trim() || 'Founding GPU Worker';

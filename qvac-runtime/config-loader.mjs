@@ -395,6 +395,9 @@ export function checkSurfaceAccess(surfaceHeader, pathname) {
     p === '/operator/workers/approve' ||
     p === '/operator/workers/reject' ||
     p === '/operator/workers/revoke' ||
+    p === '/operator/stipend' ||
+    p === '/operator/stipend/check-now' ||
+    p === '/operator/stipend/mark-paid' ||
     p.startsWith('/operator/plans/') ||
     p.startsWith('/operator/free-tier/')
   ) {

@@ -16,7 +16,7 @@
 ---
 
 ## IN PROGRESS
-*(Nessun task in corso — `KZ-027` (`v0.9.5-qvac-grid-adapter`) certificata ✅; infrastruttura live H24 su `https://magmafoundry.org` & `https://eu.magmafoundry.org` con Boost USA su X attivo e supporto Dual-Engine `@qvac/sdk` + **Tether QVAC Grid** H100/B300!)*
+*(Nessun task in corso — `KZ-028` (`v0.9.6-verified-stipend`) certificata ✅; infrastruttura live H24 su `https://magmafoundry.org` & `https://eu.magmafoundry.org` con Dual-Engine `@qvac/sdk` + **Tether QVAC Grid** e **Founding Worker Verified Uptime Stipend Ledger** anti-Sybil pronto per reclutare i primi 5–10 GPU Worker!)*
 
 ---
 
@@ -73,8 +73,9 @@
 | **KZ-024** | RM-06 | `v0.9.1-audit-pack-sync` → **`v0.9.2-cloud-pilot`** (`main`) | `v0.9.2-cloud-pilot` | `2026-12-17 14:36` | `2026-12-17 14:52` | `~16 min` | ✅ PASS *(15/15 Node, 16/16 403, 176/176 site)* |
 | **KZ-025** | RM-06 | `v0.9.2-cloud-pilot` → **`v0.9.3-gamer-join`** (`main`) | `v0.9.3-gamer-join` | `2026-12-18 18:11` | `2026-12-18 18:22` | `~11 min` | ✅ PASS *(7/7 Reverse-WS E2E, 6/6 Cloud, 190/190 site)* |
 | **KZ-027** | RM-06 / RM-07 | `v0.9.3-gamer-join` → **`v0.9.5-qvac-grid-adapter`** (`main`) | `v0.9.5-qvac-grid-adapter` | `2026-12-22 13:02` | `2026-12-22 13:09` | `~7 min` | ✅ PASS *(47/47 Rust, 20/20 Forge, 5/5 Grid E2E, 8/8 WS E2E)* |
+| **KZ-028** | RM-06 | `v0.9.5-qvac-grid-adapter` → **`v0.9.6-verified-stipend`** (`main`) | `v0.9.6-verified-stipend` | `2026-12-22 18:18` | `2026-12-22 18:28` | `~10 min` | ✅ PASS *(47/47 Rust, 20/20 Forge, 7/7 Stipend E2E, 21/21 Node)* |
 
-*Totale Cicli `RM-01`..`RM-08` (**27 Kaizen Card chiuse**): **~306 min** di esecuzione attiva complessiva su **22 rilasci certificati** (`v0.1.0-mvp` → ... → `v0.9.3-gamer-join` → `v0.9.5-qvac-grid-adapter`).*
+*Totale Cicli `RM-01`..`RM-08` (**28 Kaizen Card chiuse**): **~316 min** di esecuzione attiva complessiva su **23 rilasci certificati** (`v0.1.0-mvp` → ... → `v0.9.5-qvac-grid-adapter` → `v0.9.6-verified-stipend`).*
 
 ---
 
@@ -433,3 +434,17 @@
   - [x] Widget interattivo *Try Magma Live* in `site/index.html` (`176/176` EN/IT, `0` XSS, `0` CDN esterni, `0` `.crypto`, path relativi IPFS-ready) + sincronizzazione guide `docs/WORKER-PILOT-ONBOARDING.md` & `docs/OPERATOR-VPS-GUIDE.md`
   - [x] **QA Gate: PASS definitivo (`0 P0, 0 P1, 0 P2`)** certificato su `QA Agent`
 - **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.9.2-cloud-pilot` — `0 P0`, `0 P1`, `0 P2`, `46/46` Rust `0` warning, `20/20` Foundry `23,893 B` EIP-170 `0` diff Solidity, `15/15` Node + `6/6` `test-cloud-pilot.mjs`, `16/16` rotte mutanti fail-closed `403` via `timingSafeEqual`, `258/258` Console i18n, `176/176` Landing `site/index.html` EN/IT `0` XSS/`0` CDN/`0` `.crypto`, `deploy/cloud-pilot/*` YAML/bash/non-root PASS, `0` segreti/PII).
+
+- **ID:** KZ-028
+- **Collegato a Roadmap:** RM-06
+- **Titolo:** Founding GPU Worker Verified Uptime & Anti-Sybil Stipend Ledger (`$0.04/verified hr`, cap `$25/mo`, Live Spot-Checks 15m, Gamer & Operator Earnings UI) (`v0.9.6-verified-stipend`)
+- **Versione CM (`CLIENT_CONFIG_MATRIX.yaml`):** `v0.9.5-qvac-grid-adapter` → **`v0.9.6-verified-stipend`** (`main`, tag `v0.9.6-verified-stipend`)
+- **Tracciamento Temporale:** Avvio: `2026-12-22 18:18` | Fine: `2026-12-22 18:28` | Durata Attiva: `~10 min`
+- **Ipotesi PDCA (Plan):** Se introduciamo uno stipendio orario garantito anti-Sybil (`$0.04/ora verificata`, cap mensile `$25/worker`) accreditato solo al superamento di spot-check live di inferenza ogni 15 minuti (`>= 25 tok/s`, latenza `<= 15s`) con contatore guadagni live stile NiceHash sulla Dashboard Gamer e pannello Ledger/Settlement sull'Operator Fleet Console, potremo reclutare i primi 5–10 Founding GPU Worker pagando quasi la metà rispetto a Vast.ai (`$0.076/h`) con zero rischio di idle-farming entro `v0.9.6-verified-stipend`.
+- **Scope Tecnico:** Full-Stack Runtime & UI (`qvac-runtime/uptime-stipend-ledger.mjs`, `qvac-runtime/magma-console-server.mjs`, `qvac-runtime/reverse-ws.mjs`, `qvac-runtime/config-loader.mjs`, `qvac-runtime/magma-qvac-worker.mjs`, `qvac-runtime/worker-dashboard.html`, `site/operator/index.html`, `qvac-runtime/test-uptime-stipend.mjs`, `scripts/qa-regression.ps1`, `workspace/CLIENT_CONFIG_MATRIX.yaml`) | **Feature Flag:** `ff_verified_uptime_stipend`
+- **Criteri di Accettazione (Do & Check):**
+  - [x] `UptimeStipendLedger` persistito con `0600` (`.magma-uptime-ledger.json` in `.gitignore`), cap mensile hard-clamped, audit log payout e soglie anti-Sybil (`>= 25 tok/s`, `<= 15s`)
+  - [x] Scheduler spot-check automatico ogni 15 min sul Trust Node + API fail-closed `403` (`/operator/stipend`, `/operator/stipend/check-now`, `/operator/stipend/mark-paid`, rate/cap in `/operator/settings`) e payload `stipend` su `auth_ok`/`heartbeat_ack`/`/p2p/heartbeat`
+  - [x] Card live *"Ore Verificate & Premio Founding Worker"* sulla Local Gamer Dashboard (`worker-dashboard.html`, EN/IT, `0` `innerHTML`/`0` CDN) e pannello *"💰 Founding Worker Stipend Ledger"* su `site/operator/index.html` con bottone `⚡ Verifica Ora (Spot-Check)` e `✅ Segna Pagato`
+  - [x] Suite E2E `qvac-runtime/test-uptime-stipend.mjs` (`7/7 PASS`) integrata in `scripts/qa-regression.ps1` + **QA Gate: 4/4 PASS** (`0 P0, 0 P1, 0 P2`)
+- **Esito Post-Rilascio (Act):** **QA Gate: PASS definitivo** (`v0.9.6-verified-stipend` — `47/47` Rust `0` warning, `20/20` Foundry `23,893 B` EIP-170 `0` diff Solidity, `21/21` Node syntax + `7/7` Stipend E2E + `8/8` Reverse-WS + `6/6` Cloud Pilot + `5/5` QVAC Grid, `258/258` Console i18n, `0` XSS/`0` CDN/`0` secret).

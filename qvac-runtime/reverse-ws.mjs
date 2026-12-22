@@ -558,9 +558,10 @@ export class WorkerInviteRegistry {
  * Hub managing outbound-only reverse WebSocket connections from home/gaming GPU workers.
  */
 export class ReverseWorkerHub {
-  constructor({ p2pPool, inviteRegistry, sharedJoinToken = '', pingIntervalMs = 25000 } = {}) {
+  constructor({ p2pPool, inviteRegistry, stipendLedger = null, sharedJoinToken = '', pingIntervalMs = 25000 } = {}) {
     this.p2pPool = p2pPool;
     this.inviteRegistry = inviteRegistry;
+    this.stipendLedger = stipendLedger;
     this.sharedJoinToken = String(sharedJoinToken || '').trim();
     this.sessions = new Map(); // workerLower -> { ws, worker, peerIp, connectedAtSecs }
     this.pendingSessions = new Map(); // workerLower -> { ws, worker, peerIp, lastHbPayload, lastSignature, authTimeout }
@@ -695,6 +696,7 @@ export class ReverseWorkerHub {
         worker: workerAddr,
         transport_mode: 'reverse-ws',
         approved: true,
+        stipend: this.stipendLedger ? this.stipendLedger.getWorkerSummary(workerAddr) : null,
         ...extraFlags,
       });
       return true;
@@ -826,6 +828,7 @@ export class ReverseWorkerHub {
                     invite_redeemed: false,
                     operator_approved: true,
                     pairing_code: entry.pairingCode,
+                    stipend: this.stipendLedger ? this.stipendLedger.getWorkerSummary(workerAddr) : null,
                   });
                   return true;
                 },
@@ -855,7 +858,12 @@ export class ReverseWorkerHub {
         hbPayload.endpoint = `reverse-ws://${workerAddr}`;
         hbPayload.peer_ip = peerIp || hbPayload.peer_ip || '';
         const reg = this.p2pPool.registerHeartbeat(hbPayload, signature, { requireSignature: true });
-        ws.sendJson({ type: 'heartbeat_ack', ok: Boolean(reg.ok), status: reg.status || 200 });
+        ws.sendJson({
+          type: 'heartbeat_ack',
+          ok: Boolean(reg.ok),
+          status: reg.status || 200,
+          stipend: this.stipendLedger ? this.stipendLedger.getWorkerSummary(workerAddr) : null,
+        });
         return;
       }
 
